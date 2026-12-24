@@ -14,7 +14,8 @@ export type User = {
 
 export type Auth = {
     user: User;
-    isAdmin: boolean;
+    /** Names of everything this user may do, from all their roles. */
+    permissions: string[];
 };
 
 /* @chisel-passkeys */

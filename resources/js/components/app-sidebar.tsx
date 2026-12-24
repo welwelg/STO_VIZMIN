@@ -1,5 +1,11 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BookOpen, FolderGit2, LayoutGrid, Users } from 'lucide-react';
+import {
+    BookOpen,
+    FolderGit2,
+    LayoutGrid,
+    ShieldCheck,
+    Users,
+} from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
@@ -14,22 +20,30 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { index as rolesIndex } from '@/routes/admin/roles';
 import { index as usersIndex } from '@/routes/admin/users';
 import type { NavItem } from '@/types';
 
-const mainNavItems: NavItem[] = [
+/** Leave out the permission for pages that everyone may open. */
+type GuardedNavItem = NavItem & { permission?: string };
+
+const mainNavItems: GuardedNavItem[] = [
     {
         title: 'Dashboard',
         href: dashboard(),
         icon: LayoutGrid,
     },
-];
-
-const adminNavItems: NavItem[] = [
     {
         title: 'Users',
         href: usersIndex(),
         icon: Users,
+        permission: 'users.manage',
+    },
+    {
+        title: 'Roles',
+        href: rolesIndex(),
+        icon: ShieldCheck,
+        permission: 'roles.manage',
     },
 ];
 
@@ -47,7 +61,7 @@ const footerNavItems: NavItem[] = [
 ];
 
 export function AppSidebar() {
-    const { isAdmin } = usePage().props.auth;
+    const { permissions } = usePage().props.auth;
 
     return (
         <Sidebar collapsible="icon" variant="inset">
@@ -65,11 +79,10 @@ export function AppSidebar() {
 
             <SidebarContent>
                 <NavMain
-                    items={
-                        isAdmin
-                            ? [...mainNavItems, ...adminNavItems]
-                            : mainNavItems
-                    }
+                    items={mainNavItems.filter(
+                        ({ permission }) =>
+                            !permission || permissions.includes(permission),
+                    )}
                 />
             </SidebarContent>
 
