@@ -16,18 +16,18 @@ import {
 import { DeleteUserDialog } from '@/components/users/delete-user-dialog';
 import { UserFormDialog } from '@/components/users/user-form-dialog';
 import { index } from '@/routes/admin/users';
-import type { ManagedUser, Paginated } from '@/types';
+import type { Branch, ManagedUser, Paginated } from '@/types';
 
 type Props = {
     users: Paginated<ManagedUser>;
     filters: { search: string };
-    roles: string[];
-    passwordRules: string;
-};
+} & FormOptions;
 
-type RowProps = {
-    user: ManagedUser;
+/** What the user form needs to know, passed along to each row. */
+type FormOptions = {
     roles: string[];
+    canAssignRoles: boolean;
+    branches: Branch[];
     passwordRules: string;
 };
 
@@ -35,8 +35,12 @@ export default function UsersIndex({
     users,
     filters,
     roles,
+    canAssignRoles,
+    branches,
     passwordRules,
 }: Props) {
+    const formOptions = { roles, canAssignRoles, branches, passwordRules };
+
     return (
         <>
             <Head title="Users" />
@@ -48,8 +52,7 @@ export default function UsersIndex({
                         description="Manage who can log in and what they can do"
                     />
                     <UserFormDialog
-                        roles={roles}
-                        passwordRules={passwordRules}
+                        {...formOptions}
                         trigger={
                             <Button>
                                 <Plus />
@@ -69,7 +72,7 @@ export default function UsersIndex({
                     </p>
                 ) : (
                     <>
-                        <ul className="grid gap-3 @3xl:hidden">
+                        <ul className="grid gap-3 @4xl:hidden">
                             {users.data.map((user) => (
                                 <li
                                     key={user.id}
@@ -84,26 +87,28 @@ export default function UsersIndex({
                                             <UserRoles user={user} />
                                         </dd>
                                         <dt className="text-muted-foreground">
-                                            Email
+                                            Branch
+                                        </dt>
+                                        <dd className="min-w-0 wrap-anywhere">
+                                            <UserBranch user={user} />
+                                        </dd>
+                                        <dt className="text-muted-foreground">
+                                            Status
                                         </dt>
                                         <dd>
-                                            <EmailStatus user={user} />
+                                            <UserStatus user={user} />
                                         </dd>
                                         <dt className="text-muted-foreground">
                                             Joined
                                         </dt>
                                         <dd>{user.joined}</dd>
                                     </dl>
-                                    <UserActions
-                                        user={user}
-                                        roles={roles}
-                                        passwordRules={passwordRules}
-                                    />
+                                    <UserActions user={user} {...formOptions} />
                                 </li>
                             ))}
                         </ul>
 
-                        <div className="hidden rounded-lg border @3xl:block">
+                        <div className="hidden rounded-lg border @4xl:block">
                             <Table>
                                 <TableHeader>
                                     <TableRow>
@@ -111,7 +116,8 @@ export default function UsersIndex({
                                             User
                                         </TableHead>
                                         <TableHead>Roles</TableHead>
-                                        <TableHead>Email</TableHead>
+                                        <TableHead>Branch</TableHead>
+                                        <TableHead>Status</TableHead>
                                         <TableHead>Joined</TableHead>
                                         <TableHead className="pr-4 text-right">
                                             Actions
@@ -127,17 +133,17 @@ export default function UsersIndex({
                                             <TableCell className="whitespace-normal">
                                                 <UserRoles user={user} />
                                             </TableCell>
-                                            <TableCell>
-                                                <EmailStatus user={user} />
+                                            <TableCell className="whitespace-normal">
+                                                <UserBranch user={user} />
+                                            </TableCell>
+                                            <TableCell className="whitespace-normal">
+                                                <UserStatus user={user} />
                                             </TableCell>
                                             <TableCell>{user.joined}</TableCell>
                                             <TableCell className="pr-4">
                                                 <UserActions
                                                     user={user}
-                                                    roles={roles}
-                                                    passwordRules={
-                                                        passwordRules
-                                                    }
+                                                    {...formOptions}
                                                 />
                                             </TableCell>
                                         </TableRow>
@@ -230,7 +236,11 @@ function UserRoles({ user }: { user: ManagedUser }) {
     return (
         <div className="flex flex-wrap gap-1">
             {user.roles.map((role) => (
-                <Badge key={role} variant="secondary" className="capitalize">
+                <Badge
+                    key={role}
+                    variant="secondary"
+                    className={role === 'admin' ? 'capitalize' : undefined}
+                >
                     {role}
                 </Badge>
             ))}
@@ -238,27 +248,44 @@ function UserRoles({ user }: { user: ManagedUser }) {
     );
 }
 
-function EmailStatus({ user }: { user: ManagedUser }) {
-    return (
-        <Badge variant="outline">
-            {user.verified ? 'Verified' : 'Unverified'}
-        </Badge>
+function UserBranch({ user }: { user: ManagedUser }) {
+    return user.branch ? (
+        user.branch.name
+    ) : (
+        <span className="text-muted-foreground">None</span>
     );
 }
 
-function UserActions({ user, roles, passwordRules }: RowProps) {
-    const { auth } = usePage().props;
+function UserStatus({ user }: { user: ManagedUser }) {
+    return (
+        <div className="flex flex-wrap gap-1">
+            <Badge variant={user.active ? 'outline' : 'destructive'}>
+                {user.active ? 'Active' : 'Inactive'}
+            </Badge>
+            {!user.verified && (
+                <Badge variant="outline">Email not verified</Badge>
+            )}
+        </div>
+    );
+}
+
+function UserActions({
+    user,
+    ...formOptions
+}: { user: ManagedUser } & FormOptions) {
+    if (!user.can.update) {
+        return null;
+    }
 
     return (
-        <div className="flex gap-2 @3xl:justify-end">
+        <div className="flex gap-2 @4xl:justify-end">
             <UserFormDialog
                 user={user}
-                roles={roles}
-                passwordRules={passwordRules}
+                {...formOptions}
                 trigger={
                     <Button
                         variant="outline"
-                        className="flex-1 @3xl:flex-none"
+                        className="flex-1 @4xl:flex-none"
                         aria-label={`Edit ${user.name}`}
                     >
                         <Pencil />
@@ -266,13 +293,13 @@ function UserActions({ user, roles, passwordRules }: RowProps) {
                     </Button>
                 }
             />
-            {user.id !== auth.user.id && (
+            {user.can.delete && (
                 <DeleteUserDialog
                     user={user}
                     trigger={
                         <Button
                             variant="outline"
-                            className="flex-1 text-red-600 hover:text-red-600 @3xl:flex-none dark:text-red-400 dark:hover:text-red-400"
+                            className="flex-1 text-red-600 hover:text-red-600 @4xl:flex-none dark:text-red-400 dark:hover:text-red-400"
                             aria-label={`Delete ${user.name}`}
                         >
                             <Trash2 />

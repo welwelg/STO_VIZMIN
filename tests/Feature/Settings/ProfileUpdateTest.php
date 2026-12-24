@@ -3,6 +3,7 @@
 namespace Tests\Feature\Settings;
 
 use App\Models\User;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -120,6 +121,20 @@ class ProfileUpdateTest extends TestCase
 
         $this->assertGuest();
         $this->assertNull($user->fresh());
+    }
+
+    public function test_the_last_active_admin_cannot_delete_their_account()
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $admin = User::factory()->create()->assignRole(User::ADMIN_ROLE);
+
+        $this
+            ->actingAs($admin)
+            ->delete(route('profile.destroy'), ['password' => 'password'])
+            ->assertSessionHasErrors(['password' => 'This is the last active admin. Make someone else an admin first.']);
+
+        $this->assertModelExists($admin);
+        $this->assertAuthenticatedAs($admin);
     }
 
     public function test_correct_password_must_be_provided_to_delete_account()

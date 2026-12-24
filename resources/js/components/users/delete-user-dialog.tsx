@@ -2,6 +2,7 @@ import { Form } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import UserController from '@/actions/App/Http/Controllers/Admin/UserController';
+import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -40,23 +41,27 @@ export function DeleteUserDialog({ user, trigger }: Props) {
                     {...UserController.destroy.form(user.id)}
                     options={{ preserveScroll: true, preserveState: true }}
                     onSuccess={() => setOpen(false)}
+                    className="grid gap-4"
                 >
-                    {({ processing }) => (
-                        <DialogFooter>
-                            <DialogClose asChild>
-                                <Button type="button" variant="secondary">
-                                    Cancel
+                    {({ processing, errors }) => (
+                        <>
+                            <InputError role="alert" message={errors.user} />
+                            <DialogFooter>
+                                <DialogClose asChild>
+                                    <Button type="button" variant="secondary">
+                                        Cancel
+                                    </Button>
+                                </DialogClose>
+                                <Button
+                                    type="submit"
+                                    variant="destructive"
+                                    disabled={processing}
+                                >
+                                    {processing && <Spinner />}
+                                    Delete user
                                 </Button>
-                            </DialogClose>
-                            <Button
-                                type="submit"
-                                variant="destructive"
-                                disabled={processing}
-                            >
-                                {processing && <Spinner />}
-                                Delete user
-                            </Button>
-                        </DialogFooter>
+                            </DialogFooter>
+                        </>
                     )}
                 </Form>
             </DialogContent>

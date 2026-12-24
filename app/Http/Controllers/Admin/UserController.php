@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\Users\DeleteUser;
+use App\Actions\Users\SaveUser;
+use App\Enums\PermissionName;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveUserRequest;
+use App\Models\Branch;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -24,7 +28,7 @@ class UserController extends Controller
         $search = $request->string('search')->trim()->toString();
 
         $users = User::query()
-            ->with('roles:id,name')
+            ->with(['roles', 'permissions', 'branch:id,name'])
             ->when($search !== '', fn (Builder $query) => $query->whereAny(
                 ['name', 'email'],
                 'like',
@@ -40,6 +44,8 @@ class UserController extends Controller
             return redirect($users->url($users->lastPage()));
         }
 
+        $canAssignRoles = $request->user()->can(PermissionName::ManageRoles);
+
         return Inertia::render('admin/users/index', [
             'users' => $users->through(fn (User $user) => [
                 'id' => $user->id,
@@ -47,60 +53,47 @@ class UserController extends Controller
                 'email' => $user->email,
                 'verified' => $user->hasVerifiedEmail(),
                 'roles' => $user->roles->pluck('name'),
+                'branch' => $user->branch?->only(['id', 'name']),
+                'active' => $user->is_active,
                 'joined' => $user->created_at?->format('M j, Y'),
+                'can' => [
+                    'update' => $request->user()->can('update', $user),
+                    'delete' => $request->user()->can('delete', $user),
+                ],
             ]),
             'filters' => ['search' => $search],
-            'roles' => Role::where('guard_name', 'web')->orderBy('name')->pluck('name'),
+            'canAssignRoles' => $canAssignRoles,
+            'roles' => $canAssignRoles
+                ? Role::where('guard_name', 'web')->orderBy('name')->pluck('name')
+                : [],
+            'branches' => Branch::query()->orderBy('name')->get(['id', 'name']),
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
         ]);
     }
 
-    /**
-     * Create a user. Accounts made by an admin skip email verification.
-     */
-    public function store(SaveUserRequest $request): RedirectResponse
+    public function store(SaveUserRequest $request, SaveUser $saveUser): RedirectResponse
     {
-        DB::transaction(function () use ($request): void {
-            $user = User::create($request->safe()->only(['name', 'email', 'password']));
-            $user->markEmailAsVerified();
-            $user->syncRoles($request->validated('roles', []));
-        });
+        $saveUser->handle($request->userAttributes(), $request->roles());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('User created.')]);
 
         return back();
     }
 
-    /**
-     * Update a user. A blank password keeps the current one.
-     */
-    public function update(SaveUserRequest $request, User $user): RedirectResponse
+    public function update(SaveUserRequest $request, User $user, SaveUser $saveUser): RedirectResponse
     {
-        DB::transaction(function () use ($request, $user): void {
-            $user->fill($request->safe()->only(['name', 'email']));
-
-            if ($request->filled('password')) {
-                $user->password = $request->validated('password');
-            }
-
-            $user->save();
-
-            $user->syncRoles($request->validated('roles', []));
-        });
+        $saveUser->handle($request->userAttributes(), $request->roles(), $user);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('User updated.')]);
 
         return back();
     }
 
-    /**
-     * Delete a user other than the one signed in.
-     */
-    public function destroy(Request $request, User $user): RedirectResponse
+    public function destroy(User $user, DeleteUser $deleteUser): RedirectResponse
     {
-        abort_if($user->is($request->user()), 403, __('You cannot delete your own account here.'));
+        Gate::authorize('delete', $user);
 
-        $user->delete();
+        $deleteUser->handle($user);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('User deleted.')]);
 
