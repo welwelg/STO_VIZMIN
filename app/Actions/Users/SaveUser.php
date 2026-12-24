@@ -2,11 +2,15 @@
 
 namespace App\Actions\Users;
 
+use App\Actions\History\RecordListChange;
 use App\Models\User;
 
 class SaveUser
 {
-    public function __construct(private KeepActiveAdmin $keepActiveAdmin) {}
+    public function __construct(
+        private KeepActiveAdmin $keepActiveAdmin,
+        private RecordListChange $recordListChange,
+    ) {}
 
     /**
      * Create a user, or update the given one.
@@ -30,7 +34,11 @@ class SaveUser
             }
 
             if ($roles !== null) {
+                $oldRoles = $user->roles()->pluck('name')->all();
+
                 $user->syncRoles($roles);
+
+                $this->recordListChange->handle($user, 'roles', $oldRoles, $roles);
             }
 
             return $user;

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\RecordsHistory;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -36,7 +37,7 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+    use HasFactory, HasRoles, Notifiable, PasskeyAuthenticatable, RecordsHistory, TwoFactorAuthenticatable;
 
     /**
      * The one role fixed in the code. It has every permission.
@@ -56,6 +57,27 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
+    }
+
+    public function historyLabel(): string
+    {
+        return "{$this->name} ({$this->email})";
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected function historyAttributes(): array
+    {
+        return ['name', 'email', 'branch.name', 'is_active', 'two_factor_confirmed_at'];
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected function secretHistoryAttributes(): array
+    {
+        return ['password'];
     }
 
     public function isAdmin(): bool

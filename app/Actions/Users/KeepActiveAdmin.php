@@ -2,11 +2,11 @@
 
 namespace App\Actions\Users;
 
+use App\Models\Role;
 use App\Models\User;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use Spatie\Permission\Models\Role;
 
 class KeepActiveAdmin
 {

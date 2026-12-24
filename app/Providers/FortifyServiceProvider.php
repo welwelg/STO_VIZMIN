@@ -68,7 +68,8 @@ class FortifyServiceProvider extends ServiceProvider
                 ]);
             }
 
-            $provider->rehashPasswordIfRequired($user, $credentials);
+            // This only stores the same password in a newer format, so it is not a change to record.
+            activity()->withoutLogging(fn () => $provider->rehashPasswordIfRequired($user, $credentials));
 
             return $user;
         });

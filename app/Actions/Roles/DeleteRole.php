@@ -2,12 +2,15 @@
 
 namespace App\Actions\Roles;
 
+use App\Actions\History\RecordListChange;
+use App\Models\Role;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use Spatie\Permission\Models\Role;
 
 class DeleteRole
 {
+    public function __construct(private RecordListChange $recordListChange) {}
+
     /**
      * Delete a role that nobody has.
      *
@@ -29,6 +32,8 @@ class DeleteRole
                     ),
                 ]);
             }
+
+            $this->recordListChange->handle($role, 'permissions', $role->permissions()->pluck('name')->all(), []);
 
             $role->delete();
         });
