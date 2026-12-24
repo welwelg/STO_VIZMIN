@@ -1,7 +1,8 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import Heading from '@/components/heading';
+import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -152,7 +153,7 @@ export default function UsersIndex({
                             </Table>
                         </div>
 
-                        <Pagination users={users} />
+                        <Pagination page={users} only={['users', 'filters']} />
                     </>
                 )}
             </div>
@@ -309,48 +310,5 @@ function UserActions({
                 />
             )}
         </div>
-    );
-}
-
-function Pagination({ users }: { users: Paginated<ManagedUser> }) {
-    return (
-        <nav
-            aria-label="Pagination"
-            className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground"
-        >
-            <p>
-                Showing {users.from}–{users.to} of {users.total}
-            </p>
-            {users.last_page > 1 && (
-                <div className="flex gap-2">
-                    <PageLink href={users.prev_page_url}>Previous</PageLink>
-                    <PageLink href={users.next_page_url}>Next</PageLink>
-                </div>
-            )}
-        </nav>
-    );
-}
-
-function PageLink({
-    href,
-    children,
-}: {
-    href: string | null;
-    children: string;
-}) {
-    if (!href) {
-        return (
-            <Button variant="outline" disabled>
-                {children}
-            </Button>
-        );
-    }
-
-    return (
-        <Button variant="outline" asChild>
-            <Link href={href} only={['users', 'filters']} preserveState>
-                {children}
-            </Link>
-        </Button>
     );
 }
