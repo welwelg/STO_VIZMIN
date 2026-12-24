@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import {
     BookOpen,
     FolderGit2,
+    History,
     LayoutGrid,
     ShieldCheck,
     Users,
@@ -20,6 +21,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { index as historyIndex } from '@/routes/admin/history';
 import { index as rolesIndex } from '@/routes/admin/roles';
 import { index as usersIndex } from '@/routes/admin/users';
 import type { NavItem } from '@/types';
@@ -44,6 +46,12 @@ const mainNavItems: GuardedNavItem[] = [
         href: rolesIndex(),
         icon: ShieldCheck,
         permission: 'roles.manage',
+    },
+    {
+        title: 'History',
+        href: historyIndex(),
+        icon: History,
+        permission: 'activity.view',
     },
 ];
 

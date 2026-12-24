@@ -28,6 +28,19 @@ export type PermissionGroup = {
     permissions: { name: string; label: string }[];
 };
 
+export type HistoryEntry = {
+    id: number;
+    date: string;
+    /** The names as they were when the change was made. */
+    user: string | null;
+    branch: string | null;
+    event: string | null;
+    type: string | null;
+    record: string | null;
+    /** A secret field, such as a password, has no old value. */
+    changes: { field: string; old?: string | null; new: string | null }[];
+};
+
 export type Paginated<T> = {
     data: T[];
     from: number | null;
