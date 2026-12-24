@@ -69,8 +69,6 @@ function chiselRemoveNpmPackages(Chisel $c, string ...$packages): void
  *
  * @var array{
  *     login: string,
- *     register: string,
- *     welcome: string,
  *     profile: string,
  *     security: string,
  *     verify_email: string,
@@ -91,43 +89,14 @@ return Chisel::script(__DIR__)
             label: 'Which authentication features would you like to enable?',
             options: [
                 'email-verification' => 'Email verification',
-                'registration' => 'Registration',
                 '2fa' => 'Two-factor authentication',
                 'passkeys' => 'Passkeys',
                 'password-confirmation' => 'Password confirmation',
             ],
-            default: ['email-verification', 'registration', '2fa', 'passkeys', 'password-confirmation'],
+            default: ['email-verification', '2fa', 'passkeys', 'password-confirmation'],
             hint: 'Use space to select, enter to confirm.',
         ),
     ])
-    ->selected(
-        'auth_features',
-        'registration',
-        then: function (Chisel $c) use ($paths) {
-            $c->files(
-                'config/fortify.php',
-                'app/Providers/FortifyServiceProvider.php',
-                $paths['login'],
-                $paths['welcome'],
-            )->removeSectionMarkers('registration');
-        },
-        else: function (Chisel $c) use ($paths) {
-            $c->file('config/fortify.php')->removeSection('registration');
-
-            $c->files(
-                'app/Providers/FortifyServiceProvider.php',
-                $paths['login'],
-                $paths['welcome'],
-            )->removeSection('registration');
-
-            $c->files(
-                'app/Actions/Fortify/CreateNewUser.php',
-                'app/Http/Responses/RegisterResponse.php',
-                $paths['register'],
-                'tests/Feature/Auth/RegistrationTest.php',
-            )->delete();
-        },
-    )
     ->selected(
         'auth_features',
         'email-verification',
