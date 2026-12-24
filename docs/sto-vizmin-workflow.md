@@ -326,7 +326,7 @@ Sources: Laravel starter kits, Laravel broadcasting, Spatie Permission, Spatie A
 
 Build the data and rules first, and finish each phase with passing tests before starting the next.
 
-- [ ] **Phase 1: Login and roles.** Done when an admin can create a Planner role on screen and give a user two roles.
+- [x] **Phase 1: Login and roles.** Done when an admin can create a Planner role on screen and give a user two roles.
 - [ ] **Phase 2: Master data.** Done when plants, destinations, branches, shipping lines, truckers and statuses can be added without code.
 - [ ] **Phase 3: STOs, DRs and items.** Done when an STO can be saved with a to-follow DR and with repeated items.
 - [ ] **Phase 4: Trips and allocations.** Done when one CV holds two STOs, and one item is split 600 and 400 across two containers.
