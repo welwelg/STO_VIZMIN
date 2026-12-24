@@ -2,11 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Enums\PermissionName;
+use App\Models\Branch;
 use App\Models\User;
 use Database\Seeders\AdminUserSeeder;
+use Database\Seeders\BranchSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
 class RolesAndPermissionsTest extends TestCase
@@ -41,10 +48,75 @@ class RolesAndPermissionsTest extends TestCase
     {
         $admin = User::where('email', 'admin@example.com')->sole();
 
-        $this->assertTrue($admin->hasRole('admin'));
-        $this->assertTrue($admin->can('manage users'));
-        $this->assertTrue($admin->can('manage roles'));
-        $this->assertFalse(User::factory()->create()->can('manage users'));
+        $this->assertTrue($admin->isAdmin());
+        $this->assertFalse(User::factory()->create()->can('users.manage'));
+
+        foreach (PermissionName::cases() as $permission) {
+            $this->assertTrue($admin->can($permission), $permission->value);
+        }
+    }
+
+    /**
+     * @param  list<string>  $permissions
+     */
+    #[DataProvider('startingRoles')]
+    public function test_starting_roles_have_the_permissions_in_the_workflow(string $role, array $permissions)
+    {
+        $this->assertEqualsCanonicalizing($permissions, Role::findByName($role)->permissions->pluck('name')->all());
+    }
+
+    /**
+     * @return array<string, array{string, list<string>}>
+     */
+    public static function startingRoles(): array
+    {
+        return [
+            'planner' => ['Planner', ['shipments.view', 'stos.manage', 'critical_rdd.edit', 'reports.view', 'reports.export', 'branches.view_all']],
+            'monitoring' => ['Monitoring', ['shipments.view', 'stos.manage', 'critical_rdd.edit', 'shipments.manage', 'dispatch.manage', 'sap.import', 'reports.view', 'reports.export', 'branches.view_all']],
+            'branch' => ['Branch', ['shipments.view', 'arrivals.update', 'reports.view', 'reports.export']],
+            'viewer' => ['Viewer', ['shipments.view', 'reports.view', 'reports.export', 'branches.view_all']],
+        ];
+    }
+
+    public function test_reseeding_keeps_the_admins_changes_to_roles_and_branches()
+    {
+        $this->seed(BranchSeeder::class);
+        Role::findByName('Planner')->update(['name' => 'Planning']);
+        Role::findByName('Monitoring')->syncPermissions(['shipments.view']);
+        Role::findByName('Viewer')->delete();
+        Branch::where('name', 'Cagayan')->sole()->update(['name' => 'Cagayan de Oro']);
+
+        $this->seed([BranchSeeder::class, RolesAndPermissionsSeeder::class]);
+
+        $this->assertEqualsCanonicalizing(['admin', 'Planning', 'Monitoring', 'Branch'], Role::pluck('name')->all());
+        $this->assertSame(['shipments.view'], Role::findByName('Monitoring')->permissions->pluck('name')->all());
+        $this->assertEqualsCanonicalizing(['Cebu', 'Iloilo', 'Cagayan de Oro'], Branch::pluck('name')->all());
+    }
+
+    public function test_a_new_database_can_be_seeded_and_seeded_again()
+    {
+        Role::query()->delete();
+        Permission::query()->delete();
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $this->seed();
+        $this->seed();
+
+        $this->assertEqualsCanonicalizing(['admin', 'Planner', 'Monitoring', 'Branch', 'Viewer'], Role::pluck('name')->all());
+        $this->assertTrue(User::where('email', 'admin@example.com')->sole()->can('users.manage'));
+        $this->assertSame(2, User::count());
+        $this->assertSame(3, Branch::count());
+    }
+
+    public function test_reseeding_restores_the_admin_role_and_removes_unknown_permissions()
+    {
+        Role::findByName('admin')->revokePermissionTo('sap.import');
+        Permission::create(['name' => 'manage users']);
+
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $this->assertTrue(Role::findByName('admin')->hasPermissionTo('sap.import'));
+        $this->assertEqualsCanonicalizing(array_column(PermissionName::cases(), 'value'), Permission::pluck('name')->all());
     }
 
     public function test_role_middleware_only_lets_admins_through()

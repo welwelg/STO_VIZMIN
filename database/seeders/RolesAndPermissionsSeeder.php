@@ -2,7 +2,10 @@
 
 namespace Database\Seeders;
 
+use App\Enums\PermissionName;
+use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -10,28 +13,78 @@ use Spatie\Permission\PermissionRegistrar;
 class RolesAndPermissionsSeeder extends Seeder
 {
     /**
-     * Permissions granted to each role. Safe to extend and re-run.
+     * The roles a new system starts with. After that they belong to the admin.
      *
-     * @var array<string, list<string>>
+     * @var array<string, list<PermissionName>>
      */
-    private const ROLES = [
-        'admin' => ['manage users', 'manage roles'],
+    private const STARTING_ROLES = [
+        'Planner' => [
+            PermissionName::ViewShipments,
+            PermissionName::ManageStos,
+            PermissionName::EditCriticalRdd,
+            PermissionName::ViewReports,
+            PermissionName::ExportReports,
+            PermissionName::ViewAllBranches,
+        ],
+        'Monitoring' => [
+            PermissionName::ViewShipments,
+            PermissionName::ManageStos,
+            PermissionName::EditCriticalRdd,
+            PermissionName::ManageShipments,
+            PermissionName::ManageDispatch,
+            PermissionName::ImportSap,
+            PermissionName::ViewReports,
+            PermissionName::ExportReports,
+            PermissionName::ViewAllBranches,
+        ],
+        'Branch' => [
+            PermissionName::ViewShipments,
+            PermissionName::UpdateArrivals,
+            PermissionName::ViewReports,
+            PermissionName::ExportReports,
+        ],
+        'Viewer' => [
+            PermissionName::ViewShipments,
+            PermissionName::ViewReports,
+            PermissionName::ExportReports,
+            PermissionName::ViewAllBranches,
+        ],
     ];
 
-    public function run(): void
+    /**
+     * Safe to re-run: it adds new permissions and gives them to the admin role,
+     * but leaves every other role as the admin set it on screen.
+     */
+    public function run(PermissionRegistrar $registrar): void
     {
-        $registrar = app(PermissionRegistrar::class);
+        // All or nothing: a half-finished first run would look like a later one
+        // and never get its starting roles.
+        DB::transaction(fn () => $this->sync($registrar));
+
         $registrar->forgetCachedPermissions();
+    }
 
-        foreach (self::ROLES as $roleName => $permissions) {
-            foreach ($permissions as $permission) {
-                Permission::findOrCreate($permission, 'web');
-            }
+    private function sync(PermissionRegistrar $registrar): void
+    {
+        $names = array_column(PermissionName::cases(), 'value');
+        $isFirstRun = Permission::query()->whereIn('name', $names)->doesntExist();
 
-            Role::findOrCreate($roleName, 'web')->givePermissionTo($permissions);
+        // Permissions that no longer exist in the code protect nothing.
+        Permission::query()->whereNotIn('name', $names)->delete();
+
+        foreach ($names as $name) {
+            Permission::query()->firstOrCreate(['name' => $name, 'guard_name' => 'web']);
         }
 
-        // DatabaseSeeder mutes model events, so the cache is not cleared for us.
+        // DatabaseSeeder mutes the model events that normally clear this cache.
         $registrar->forgetCachedPermissions();
+
+        Role::findOrCreate(User::ADMIN_ROLE, 'web')->syncPermissions($names);
+
+        if ($isFirstRun) {
+            foreach (self::STARTING_ROLES as $role => $permissions) {
+                Role::findOrCreate($role, 'web')->syncPermissions($permissions);
+            }
+        }
     }
 }

@@ -28,6 +28,6 @@ class AdminUserSeeder extends Seeder
             ])->save();
         }
 
-        $admin->assignRole('admin');
+        $admin->assignRole(User::ADMIN_ROLE);
     }
 }
