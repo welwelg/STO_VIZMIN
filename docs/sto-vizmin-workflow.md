@@ -122,6 +122,25 @@ The user downloads the Excel file from SAP and uploads it. The system fills in t
 
 If the CV is already on an open trip from an earlier month, ask whether it is the same trip or a new one. The system never picks for the user.
 
+These cases are also left to the user:
+
+- The CV is on another open trip of any month, or SAP gives it to two trips in the same file.
+- The STO is in the system but not loaded on a trip yet.
+- One CV was found, but the STO or DR is loaded on several trips. The result is MULTIPLE_MATCH.
+- SAP has several CVs or SD Refs. for one trip. The result is MULTIPLE_MATCH.
+- The SD Ref. differs from the saved one. The result is CONFLICT.
+
+### Reading the file
+
+- **Required columns:** STO #, DR # and CV Ref. SD Ref., item code and quantity are optional.
+- **Unknown titles** are chosen once by the user, then remembered. Two columns that fit the same field are also asked.
+- **One sheet is read:** the visible one with the most known titles. The page names the sheets that were left out.
+- **Hidden and filtered rows are read too**, because a missing row can make a split container look like a clear match.
+- **Limits:** 10 MB and 50,000 rows.
+- **The same file again** is not added twice. It is compared with the system as it is now.
+
+The user needs `sap.import` and `branches.view_all`, because the file holds every branch.
+
 ## 5. Dispatch, branches and months
 
 ### Dispatch plan
@@ -227,6 +246,7 @@ An allocation links each item quantity to its trip.
 | `shipment_events` | Timeline of each movement and schedule change | |
 | `sap_imports` | One row per uploaded file; user, time and result | `sap_import_rows` |
 | `sap_import_rows` | Match result, old and new value, user decision | |
+| `sap_column_titles` | Column titles the users chose, for the next SAP file | |
 | `replen_imports` | One row per replen file; user, time, and number of STOs and containers added | |
 
 Supporting tables are `products`, `source_plants`, `destinations`, `shipping_lines`, `truckers`, `warehouse_statuses`, `pier_statuses`, `users`, the role and permission tables, and `activity_log`. Each destination belongs to one branch.
@@ -359,7 +379,9 @@ These do not block phases 1 to 4. Until they are answered, build with the assump
 - [ ] Does ONSITE mean the truck is at the warehouse but has not left? Assumed yes.
 - [ ] Can one truck have two trips with the same call time? Assumed yes, without a warning.
 - [ ] Are repeated items under one DR correct, or double entries? Assumed correct.
-- [ ] What are the exact SAP Excel columns? A sample file is needed before phase 7.
+- [ ] What are the exact SAP Excel columns? Phase 7A was built without a sample file. Assumed one row per item, with an STO #, a DR # and a CV Ref. column.
+- [ ] Is the SD Ref. one per container? Assumed yes. If it is one per DR, rows of a shared container will show as MULTIPLE_MATCH.
+- [ ] Does SAP write STO and DR numbers with zeros at the front? Assumed the same as in the system, because 0080000001 and 80000001 are treated as different.
 
 ## 12. Replen upload
 
