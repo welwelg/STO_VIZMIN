@@ -3,16 +3,22 @@ import { cn } from '@/lib/utils';
 
 type Props = {
     size?: 'sm' | 'lg';
+    showIcon?: boolean;
 };
 
-export default function AppLogo({ size = 'sm' }: Props) {
+export default function AppLogo({ size = 'sm', showIcon = true }: Props) {
     const isLarge = size === 'lg';
 
     return (
         <div className={cn('flex items-center', isLarge ? 'gap-3.5' : 'gap-2')}>
-            <AppLogoIcon
-                className={cn('shrink-0', isLarge ? 'h-auto w-20' : 'size-8')}
-            />
+            {showIcon && (
+                <AppLogoIcon
+                    className={cn(
+                        'shrink-0',
+                        isLarge ? 'h-auto w-20' : 'size-8',
+                    )}
+                />
+            )}
             <div className="grid text-left font-logo whitespace-nowrap">
                 <span
                     className={cn(
