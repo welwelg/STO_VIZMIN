@@ -1,0 +1,159 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Actions\Replens\ImportReplen;
+use App\Actions\Replens\PlanReplen;
+use App\Actions\Replens\ReadReplenFile;
+use App\Http\Requests\ImportReplenRequest;
+use App\Http\Requests\UploadReplenRequest;
+use App\Models\MonitoringPeriod;
+use App\Models\ReplenImport;
+use App\Models\ShippingLine;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Upload the Planner's file, check what it adds, then confirm.
+ *
+ * @phpstan-import-type Plan from PlanReplen
+ * @phpstan-import-type ReplenRow from ReadReplenFile
+ */
+class ReplenController extends Controller
+{
+    public function index(): Response
+    {
+        Gate::authorize('viewAny', ReplenImport::class);
+
+        return Inertia::render('replens/index', [
+            'uploads' => ReplenImport::query()->orderByDesc('id')->limit(20)->get()
+                ->map(fn (ReplenImport $replen): array => [
+                    'id' => $replen->id,
+                    'fileName' => $replen->file_name,
+                    'user' => $replen->user_name,
+                    'date' => $replen->created_at?->format('M j, Y g:i A'),
+                    'stosAdded' => $replen->stos_added,
+                    'containersAdded' => $replen->containers_added,
+                ]),
+        ]);
+    }
+
+    public function store(UploadReplenRequest $request): RedirectResponse
+    {
+        $file = $request->file('file');
+
+        $replen = ReplenImport::create([
+            'user_id' => $request->user()->id,
+            'user_name' => $request->user()->name,
+            'file_name' => Str::limit($file->getClientOriginalName(), 250),
+            'path' => $file->storeAs('replens', Str::uuid().'.xlsx', 'local'),
+        ]);
+
+        return to_route('replens.show', $replen);
+    }
+
+    /**
+     * What the file adds, checked against the system as it is now.
+     */
+    public function show(ReplenImport $replen, PlanReplen $planReplen): Response|RedirectResponse
+    {
+        Gate::authorize('view', $replen);
+
+        if ($replen->imported_at !== null) {
+            return to_route('replens.index');
+        }
+
+        $plan = $planReplen->handle($replen->fullPath());
+        $month = substr((string) max(['', ...array_filter(array_column($plan['stos'], 'date'))]), 0, 7) ?: now()->format('Y-m');
+
+        return Inertia::render('replens/show', [
+            'replen' => ['id' => $replen->id, 'fileName' => $replen->file_name, 'sheets' => $plan['sheets']],
+            'errorNotes' => $plan['errors'],
+            'warningNotes' => $plan['warnings'],
+            'counts' => [
+                'stos' => count($plan['stos']),
+                'drs' => array_sum(array_map(fn (array $sto): int => count(array_filter(array_column($sto['drs'], 'number'))), $plan['stos'])),
+                'containers' => count($plan['containers']),
+                'newProducts' => count($plan['newProducts']),
+                'existingStos' => count($plan['existingStos']),
+            ],
+            'containers' => $this->containers($plan),
+            'waiting' => $plan['waiting'] === [] ? null : $this->group($plan['waiting'], $plan),
+            'month' => $month,
+            'months' => MonitoringPeriod::options([$month, now()->startOfMonth()->addMonth()->format('Y-m')]),
+        ]);
+    }
+
+    public function import(ImportReplenRequest $request, ReplenImport $replen, ImportReplen $importReplen): RedirectResponse
+    {
+        $replen = $importReplen->handle($replen, $request->validated('month'), $request->user());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __(':stos STOs and :containers containers added.', [
+            'stos' => $replen->stos_added,
+            'containers' => $replen->containers_added,
+        ])]);
+
+        return to_route('shipments.index', ['month' => $request->validated('month')]);
+    }
+
+    public function destroy(ReplenImport $replen): RedirectResponse
+    {
+        Gate::authorize('delete', $replen);
+
+        $replen->delete();
+        Storage::disk('local')->delete($replen->path);
+
+        return to_route('replens.index');
+    }
+
+    /**
+     * @param  Plan  $plan
+     * @return list<array<string, mixed>>
+     */
+    private function containers(array $plan): array
+    {
+        $lines = ShippingLine::query()->pluck('name', 'id');
+
+        return array_map(fn (array $container): array => [
+            ...$this->group($container['rows'], $plan),
+            'shippingLine' => $lines->get($container['shippingLineId']),
+            'requestedLine' => $container['requestedLine'],
+            'schedule' => $container['schedule'] === null ? null : CarbonImmutable::parse($container['schedule'])->format('M j, Y'),
+            'remarks' => $container['remarks'],
+        ], $plan['containers']);
+    }
+
+    /**
+     * Items that travel together, by STO.
+     *
+     * @param  list<ReplenRow>  $rows
+     * @param  Plan  $plan
+     * @return array<string, mixed>
+     */
+    private function group(array $rows, array $plan): array
+    {
+        $stos = array_column($plan['stos'], null, 'number');
+
+        return [
+            'line' => $rows[0]['line'],
+            'quantity' => array_sum(array_column($rows, 'quantity')),
+            'stos' => collect($rows)->groupBy('sto')->map(fn ($stoRows, string|int $number): array => [
+                'number' => (string) $number,
+                'route' => isset($stos[$number]) ? "{$stos[$number]['sourcePlant']} to {$stos[$number]['destination']}" : null,
+                'drs' => $stoRows->pluck('dr')->unique()->map(fn (string $dr): ?string => $dr === '' ? null : $dr)->values(),
+                'items' => $stoRows->map(fn (array $row): array => [
+                    'line' => $row['line'],
+                    'code' => $row['item'],
+                    'description' => $row['description'],
+                    'quantity' => $row['quantity'],
+                    'isNew' => isset($plan['newProducts'][Str::upper($row['item'])]),
+                ])->values(),
+            ])->values(),
+        ];
+    }
+}
