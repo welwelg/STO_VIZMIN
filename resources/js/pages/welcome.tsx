@@ -1,5 +1,7 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import AppLogo from '@/components/app-logo';
+import Logo3D from '@/components/logo-3d';
+import ShipVoyage from '@/components/welcome/ship-voyage';
 import { dashboard, login } from '@/routes';
 
 export default function Welcome() {
@@ -8,8 +10,9 @@ export default function Welcome() {
     return (
         <>
             <Head title="Welcome" />
-            <div className="flex min-h-screen flex-col items-center bg-[#FDFDFC] p-6 text-[#1b1b18] lg:justify-center lg:p-8 dark:bg-[#0a0a0a]">
-                <header className="mb-6 w-full max-w-[335px] text-sm not-has-[nav]:hidden lg:max-w-4xl">
+            <ShipVoyage>
+                <header className="absolute inset-x-0 top-0 flex items-center justify-between gap-4 p-6 text-sm lg:p-8">
+                    <AppLogo />
                     <nav className="flex items-center justify-end gap-4">
                         {auth.user ? (
                             <Link
@@ -30,6 +33,8 @@ export default function Welcome() {
                         )}
                     </nav>
                 </header>
+            </ShipVoyage>
+            <div className="flex min-h-screen flex-col items-center bg-[#FDFDFC] p-6 text-[#1b1b18] lg:justify-center lg:p-8 dark:bg-[#0a0a0a]">
                 <div className="flex w-full items-center justify-center opacity-100 transition-opacity duration-750 lg:grow starting:opacity-0">
                     <main className="flex w-full max-w-[335px] flex-col-reverse lg:max-w-4xl lg:flex-row">
                         <div className="flex-1 rounded-br-lg rounded-bl-lg bg-white p-6 pb-12 text-[13px] leading-[20px] shadow-[inset_0px_0px_0px_1px_rgba(26,26,0,0.16)] lg:rounded-tl-lg lg:rounded-br-none lg:p-20 dark:bg-[#161615] dark:text-[#EDEDEC] dark:shadow-[inset_0px_0px_0px_1px_#fffaed2d]">
@@ -117,8 +122,9 @@ export default function Welcome() {
                                 </li>
                             </ul>
                         </div>
-                        <div className="relative -mb-px flex w-full shrink-0 items-center justify-center overflow-hidden rounded-t-lg bg-white px-6 py-16 lg:mb-0 lg:-ml-px lg:w-[438px] lg:rounded-t-none lg:rounded-r-lg dark:bg-[#14532d]">
-                            <AppLogo size="lg" />
+                        <div className="relative -mb-px flex w-full shrink-0 flex-col items-center justify-center gap-4 overflow-hidden rounded-t-lg bg-white px-6 py-16 lg:mb-0 lg:-ml-px lg:w-[438px] lg:rounded-t-none lg:rounded-r-lg dark:bg-[#14532d]">
+                            <Logo3D />
+                            <AppLogo size="lg" showIcon={false} />
                             <div className="absolute inset-0 rounded-t-lg shadow-[inset_0px_0px_0px_1px_rgba(26,26,0,0.16)] lg:rounded-t-none lg:rounded-r-lg dark:shadow-[inset_0px_0px_0px_1px_#fffaed2d]"></div>
                         </div>
                     </main>
