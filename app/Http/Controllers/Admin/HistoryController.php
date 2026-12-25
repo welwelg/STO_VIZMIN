@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\History\LogActivity;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\FilterHistoryRequest;
 use App\Models\Activity;
@@ -48,6 +49,7 @@ class HistoryController extends Controller
                 'event' => $entry->event,
                 'type' => $entry->subject_type ? Activity::typeLabel($entry->subject_type) : null,
                 'record' => $entry->subject_label,
+                'isOldData' => $entry->log_name === LogActivity::OLD_DATA,
                 'changes' => $entry->fieldChanges(),
             ]),
             'filters' => [

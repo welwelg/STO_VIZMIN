@@ -16,6 +16,7 @@ Dec 23, 2026 · @Wel Wel
 10. [Build order](#10-build-order)
 11. [To confirm](#11-to-confirm)
 12. [Replen upload](#12-replen-upload)
+13. [Old data import](#13-old-data-import)
 
 ## 1. Scope
 
@@ -439,3 +440,35 @@ The Planner’s replenishment Excel file adds new STOs, so nobody types them aga
 - **An upload can be removed** until it is imported.
 
 The user needs `stos.manage`, `shipments.manage` and `branches.view_all`. Of the starting roles, only Monitoring and Admin have all three.
+
+## 13. Old data import
+
+The old monthly Excel files are imported once, with a command. It uses the same rules as the screens. Nothing is guessed: what is not clear is listed for a decision.
+
+1. Make a backup of the database.
+2. Put all months together in `storage/app/private/old-data/`, as .xlsx. The month must be in the name of the sheet or file, such as “December 2026”.
+3. Run `php artisan old-data:import --user=email`. This is a dry run and saves nothing.
+4. Read the report in `old-data/reports/`. Correct the Excel files or Master data, and run it again until it is right.
+5. Run it again with `--save`, and answer yes.
+
+### How rows become trips
+
+- **Same month, same CV Ref.:** one trip. The vessel, dates and plate may be on one row only, but different ones are unclear.
+- **A later month, same items and CV Ref.:** the same trip, carried over. It stays in its first month and takes the newer latest ETD, latest ETA, schedule and dates that were blank.
+- **A later month, same CV Ref. with other STOs:** a new trip.
+- **No CV Ref., vessel or other container details:** an item without a trip.
+- **Anything else is unclear**, such as container details without a CV Ref., or an item with another CV Ref. in the next month. Add a “Container Group” column and write the same number on the rows of one container.
+- **Each Excel row is one item line.** An STO on two containers becomes two lines, so the quantities stay as in Excel.
+
+### Rules
+
+- **An STO and all its containers are added together, or not at all.** One wrong row holds back only the group it belongs to.
+- **STOs already in the system are skipped**, so running it again adds only what was corrected.
+- **Plants, destinations, shipping lines, truckers and statuses** must be active in Master data. New products are added.
+- **Dates saved as text** are read only when they can mean one date. 12/05/2026 is unclear.
+- **Status at Pier comes from the dates.** DELIVERED needs a date, so add a “Delivered Date” column. Without it, an old trip stays open and is carried over every month.
+- **Hidden rows are included**, and hidden sheets are not. The report says so.
+- **Imported records** are marked in the change history, and the timeline of the trip shows the file and row.
+- **The totals** of the files and the system are compared by month, source plant and destination.
+
+The user in `--user` needs `stos.manage`, `critical_rdd.edit`, `shipments.manage`, `dispatch.manage`, `arrivals.update` and `branches.view_all`. Of the starting roles, only Admin has all of them.
