@@ -4,8 +4,6 @@ namespace App\Http\Requests;
 
 use App\Enums\PermissionName;
 use App\Models\Sto;
-use App\Models\StoDr;
-use App\Models\StoItem;
 use App\Models\User;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -78,15 +76,10 @@ class ChangeStoDetailRequest extends SaveStoRequest
             return null;
         }
 
-        return once(fn (): array => array_values($this->sto()->drs()->with('items')->get()
-            ->map(fn (StoDr $dr): array => [
-                'id' => $dr->id,
-                'dr_number' => $dr->id === $this->integer('dr.id') ? $this->input('dr.dr_number') : $dr->dr_number,
-                'items' => array_values($dr->items
-                    ->map(fn (StoItem $item): array => $item->only(['id', 'product_id', 'quantity']))
-                    ->all()),
-            ])
-            ->all()));
+        return once(fn (): array => array_map(
+            fn (array $dr): array => $dr['id'] === $this->integer('dr.id') ? [...$dr, 'dr_number' => $this->input('dr.dr_number')] : $dr,
+            $this->sto()->drInputs(),
+        ));
     }
 
     private function drOfThisSto(): Closure

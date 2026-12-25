@@ -8,7 +8,7 @@ use App\Models\SapImport;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Reads an upload again, unless it is being read already.
+ * Reads an upload again, unless it is being read or saved already.
  */
 class QueueSapFile
 {
@@ -20,7 +20,7 @@ class QueueSapFile
         return DB::transaction(function () use ($sapImport, $mapping): bool {
             $sapImport = SapImport::query()->lockForUpdate()->findOrFail($sapImport->id);
 
-            if ($sapImport->status->isInProgress()) {
+            if ($sapImport->status->isInProgress() || ($mapping !== null && $sapImport->hasDecisions())) {
                 return false;
             }
 
@@ -29,6 +29,7 @@ class QueueSapFile
                 'mapping' => $mapping ?? $sapImport->mapping,
                 'total_rows' => 0,
                 'checked_rows' => 0,
+                'rows_changed' => 0,
                 'error' => null,
             ]);
 

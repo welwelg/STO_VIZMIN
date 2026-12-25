@@ -251,7 +251,7 @@ class MatchSapRows
             ]);
 
         foreach ($matches as $index => $match) {
-            if (! in_array($match['result'], [SapMatchResult::Matched, SapMatchResult::ToFollowResolved], true)) {
+            if (! in_array($match['result'], SapMatchResult::clear(), true)) {
                 continue;
             }
 

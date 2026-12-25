@@ -3,6 +3,7 @@ export type SapImportStatus =
     | 'READING'
     | 'NEEDS_COLUMNS'
     | 'READY'
+    | 'SAVING'
     | 'FAILED';
 
 export type SapMatchResult =
@@ -22,6 +23,7 @@ export type SapValues = {
 export type SapTrip = { id: number; month: string | null };
 
 export type SapRow = {
+    id: number;
     /** The Excel row. */
     line: number;
     sto: string | null;
@@ -37,4 +39,7 @@ export type SapRow = {
     new: SapValues;
     trip: SapTrip | null;
     otherTrip: SapTrip | null;
+    needsDecision: boolean;
+    /** What was done with the row, or null while it is open. */
+    decision: { label: string; user: string | null; date: string } | null;
 };

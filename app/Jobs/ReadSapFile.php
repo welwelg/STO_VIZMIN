@@ -5,10 +5,12 @@ namespace App\Jobs;
 use App\Actions\Sap\FindSapColumns;
 use App\Actions\Sap\MatchSapRows;
 use App\Actions\Sap\ReadSapRows;
+use App\Actions\Sap\RecheckSapRows;
 use App\Enums\SapField;
 use App\Enums\SapImportStatus;
 use App\Models\SapImport;
 use App\Models\SapImportRow;
+use App\Models\Shipment;
 use DomainException;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -39,10 +41,19 @@ class ReadSapFile implements ShouldQueue
 
     public function __construct(public SapImport $sapImport) {}
 
-    public function handle(FindSapColumns $findColumns, ReadSapRows $readRows, MatchSapRows $matchRows): void
+    public function handle(FindSapColumns $findColumns, ReadSapRows $readRows, MatchSapRows $matchRows, RecheckSapRows $recheckRows): void
     {
         $sapImport = $this->sapImport;
         $sapImport->update(['status' => SapImportStatus::Reading]);
+
+        // The file is the same, and what was decided must stay.
+        if ($sapImport->hasDecisions()) {
+            $sapImport->update(['total_rows' => $sapImport->rows()->count()]);
+            $recheckRows->handle($sapImport);
+            $sapImport->update(['status' => SapImportStatus::Ready, 'finished_at' => now()]);
+
+            return;
+        }
 
         try {
             $rows = $this->read($findColumns, $readRows);
@@ -117,6 +128,15 @@ class ReadSapFile implements ShouldQueue
 
     public function failed(?Throwable $exception): void
     {
+        if ($this->sapImport->hasDecisions()) {
+            $this->sapImport->update([
+                'status' => SapImportStatus::Ready,
+                'error' => __('The rows could not be compared again. They show the last comparison.'),
+            ]);
+
+            return;
+        }
+
         $this->stop(__('This file could not be read. Upload it again. If it fails again, open it in Excel and save it as .xlsx first.'));
     }
 
@@ -154,6 +174,7 @@ class ReadSapFile implements ShouldQueue
                     'sto_number' => $row['sto'] ?: null,
                     'dr_number' => $row['dr'] ?: null,
                     'cv_ref' => $row['cv'] ?: null,
+                    'cv_ref_clean' => Shipment::cleanCvRef($row['cv']) ?: null,
                     'sd_ref' => $row['sd'] ?: null,
                     'item_code' => $row['item'] ?: null,
                     'quantity' => $row['quantity'] ?: null,

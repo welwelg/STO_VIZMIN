@@ -28,6 +28,16 @@ enum SapMatchResult: string
     }
 
     /**
+     * The results with one possible answer.
+     *
+     * @return list<self>
+     */
+    public static function clear(): array
+    {
+        return [self::Matched, self::ToFollowResolved];
+    }
+
+    /**
      * Whether the row has something to save in the system.
      */
     public function hasChange(): bool

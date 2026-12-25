@@ -9,12 +9,14 @@ use App\Actions\Sap\UploadSapFile;
 use App\Enums\SapField;
 use App\Enums\SapImportStatus;
 use App\Enums\SapMatchResult;
+use App\Http\Requests\FilterSapRowsRequest;
 use App\Http\Requests\MapSapColumnsRequest;
 use App\Http\Requests\UploadSapRequest;
 use App\Models\MonitoringPeriod;
 use App\Models\SapImport;
 use App\Models\SapImportRow;
 use App\Models\Shipment;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -23,24 +25,44 @@ use Inertia\Response;
 
 /**
  * Upload a SAP file, choose its columns if needed, and see how each row
- * compares with the system. Nothing is saved to the STOs or containers.
+ * compares with the system. This page saves nothing to the STOs or containers.
  */
 class SapImportController extends Controller
 {
-    public function index(): Response
+    public function index(): Response|RedirectResponse
     {
         Gate::authorize('viewAny', SapImport::class);
 
+        $uploads = SapImport::query()
+            ->withCount([
+                'rows as to_confirm_count' => fn ($query) => $query->clear(),
+                'rows as to_decide_count' => fn ($query) => $query->needingDecision(),
+                'rows as done_count' => fn ($query) => $query->whereNotNull('decision'),
+                'rows as no_change_count' => fn ($query) => $query->whereNull('decision')->where('result', SapMatchResult::NoChange),
+                'rows as unmatched_count' => fn ($query) => $query->whereNull('decision')->where('result', SapMatchResult::Unmatched),
+            ])
+            ->orderByDesc('id')
+            ->paginate(20);
+
+        if ($uploads->currentPage() > $uploads->lastPage()) {
+            return redirect($uploads->url($uploads->lastPage()));
+        }
+
         return Inertia::render('sap/index', [
-            'uploads' => SapImport::query()->orderByDesc('id')->limit(20)->get()
-                ->map(fn (SapImport $sapImport): array => [
-                    'id' => $sapImport->id,
-                    'fileName' => $sapImport->file_name,
-                    'user' => $sapImport->user_name,
-                    'date' => $sapImport->created_at?->format('M j, Y g:i A'),
-                    'status' => $sapImport->status,
-                    'totalRows' => $sapImport->total_rows,
-                ]),
+            'uploads' => $uploads->through(fn (SapImport $sapImport): array => [
+                'id' => $sapImport->id,
+                'fileName' => $sapImport->file_name,
+                'user' => $sapImport->user_name,
+                'date' => $sapImport->created_at?->format('M j, Y g:i A'),
+                'status' => $sapImport->status,
+                'counts' => $sapImport->status === SapImportStatus::Ready ? [
+                    ['label' => 'saved or kept', 'total' => $sapImport->getAttribute('done_count')],
+                    ['label' => 'to confirm', 'total' => $sapImport->getAttribute('to_confirm_count')],
+                    ['label' => 'to decide', 'total' => $sapImport->getAttribute('to_decide_count')],
+                    ['label' => 'no change', 'total' => $sapImport->getAttribute('no_change_count')],
+                    ['label' => 'not matched', 'total' => $sapImport->getAttribute('unmatched_count')],
+                ] : [],
+            ]),
         ]);
     }
 
@@ -58,11 +80,18 @@ class SapImportController extends Controller
         return to_route('sap.show', $sapImport);
     }
 
-    public function show(SapImport $sapImport, FindSapColumns $findColumns): Response|RedirectResponse
+    public function show(FilterSapRowsRequest $request, SapImport $sapImport, FindSapColumns $findColumns): Response|RedirectResponse
     {
         Gate::authorize('view', $sapImport);
 
+        $filter = $request->filter();
         $rows = $sapImport->rows()
+            ->when($filter !== '', fn (Builder $query) => match ($filter) {
+                FilterSapRowsRequest::TO_CONFIRM => $query->clear(),
+                FilterSapRowsRequest::TO_DECIDE => $query->needingDecision(),
+                FilterSapRowsRequest::DONE => $query->whereNotNull('decision'),
+                default => $query->where('result', $filter),
+            })
             ->with('shipment.period', 'otherShipment.period')
             ->paginate(50)
             ->withQueryString();
@@ -88,6 +117,11 @@ class SapImportController extends Controller
                 'checkedRows' => $sapImport->checked_rows,
                 'checkedAt' => $sapImport->finished_at?->format('M j, Y g:i A'),
                 'error' => $sapImport->error,
+                'rowsToSave' => $sapImport->rows_to_save,
+                'rowsDone' => $sapImport->rows_done,
+                'rowsChanged' => $sapImport->rows_changed,
+                'canChange' => Gate::allows('update', $sapImport),
+                'canConfirm' => Gate::allows('confirm', $sapImport),
             ],
             'columns' => array_map(fn (array $column): array => [
                 'value' => $column['letter'],
@@ -104,7 +138,13 @@ class SapImportController extends Controller
                 'label' => $result->label(),
                 'total' => (int) $counts->get($result->value, 0),
             ], SapMatchResult::cases()) : [],
-            'askedTrips' => $isReady ? $sapImport->rows()->where('asks_trip', true)->count() : 0,
+            'filter' => $filter,
+            'open' => $isReady ? [
+                '' => $sapImport->rows()->count(),
+                FilterSapRowsRequest::TO_CONFIRM => $sapImport->rows()->clear()->count(),
+                FilterSapRowsRequest::TO_DECIDE => $sapImport->rows()->needingDecision()->count(),
+                FilterSapRowsRequest::DONE => $sapImport->rows()->whereNotNull('decision')->count(),
+            ] : null,
             'rows' => $isReady ? $rows->through(fn (SapImportRow $row): array => $this->row($row)) : null,
         ]);
     }
@@ -141,6 +181,7 @@ class SapImportController extends Controller
     private function row(SapImportRow $row): array
     {
         return [
+            'id' => $row->id,
             'line' => $row->line,
             'sto' => $row->sto_number,
             'dr' => $row->dr_number,
@@ -154,6 +195,12 @@ class SapImportController extends Controller
             'new' => $row->new_values,
             'trip' => $this->trip($row->shipment),
             'otherTrip' => $this->trip($row->otherShipment),
+            'needsDecision' => $row->needsDecision(),
+            'decision' => $row->decision === null ? null : [
+                'label' => $row->decision->label(),
+                'user' => $row->decided_by_name,
+                'date' => $row->decided_at?->format('M j, Y g:i A'),
+            ],
         ];
     }
 

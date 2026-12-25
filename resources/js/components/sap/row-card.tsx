@@ -1,5 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { edit } from '@/routes/sap/rows';
 import { show } from '@/routes/shipments';
 import type { SapMatchResult, SapRow, SapTrip, SapValues } from '@/types';
 
@@ -21,7 +23,13 @@ const valueLabels: [keyof SapValues, string][] = [
     ['dr_number', 'DR #'],
 ];
 
-export function RowCard({ row }: { row: SapRow }) {
+type Props = {
+    row: SapRow;
+    uploadId: number;
+    canDecide: boolean;
+};
+
+export function RowCard({ row, uploadId, canDecide }: Props) {
     const values = valueLabels.filter(
         ([name]) => row.old[name] || row.new[name],
     );
@@ -62,13 +70,40 @@ export function RowCard({ row }: { row: SapRow }) {
             <div className="grid min-w-0 content-start gap-1.5">
                 <div className="flex flex-wrap gap-1.5">
                     <Badge variant={variants[row.result]}>{row.label}</Badge>
-                    {row.asksTrip && (
+                    {row.asksTrip && !row.decision && (
                         <Badge variant="outline">Which trip?</Badge>
                     )}
+                    {row.decision && (
+                        <Badge variant="secondary">{row.decision.label}</Badge>
+                    )}
                 </div>
-                {row.reason && <p className="wrap-anywhere">{row.reason}</p>}
+                {row.decision ? (
+                    <p className="wrap-anywhere text-muted-foreground">
+                        {row.decision.date}, {row.decision.user}
+                    </p>
+                ) : (
+                    row.reason && <p className="wrap-anywhere">{row.reason}</p>
+                )}
                 <TripLink label="Container" trip={row.trip} />
-                <TripLink label="Other container" trip={row.otherTrip} />
+                {!row.decision && (
+                    <TripLink label="Other container" trip={row.otherTrip} />
+                )}
+                {row.needsDecision && canDecide && (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-fit"
+                        asChild
+                    >
+                        <Link href={edit({ sapImport: uploadId, row: row.id })}>
+                            Choose
+                            <span className="sr-only">
+                                {' '}
+                                for Excel row {row.line}
+                            </span>
+                        </Link>
+                    </Button>
+                )}
             </div>
         </li>
     );

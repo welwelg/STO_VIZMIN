@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Enums\PermissionName;
+use App\Enums\SapImportStatus;
 use App\Models\SapImport;
 use App\Models\User;
 
@@ -27,13 +28,30 @@ class SapImportPolicy
         return $user->can(PermissionName::ImportSap) && $user->can(PermissionName::ViewAllBranches);
     }
 
-    public function update(User $user, SapImport $sapImport): bool
+    /**
+     * Save values from the file. It changes the same things as the STO and
+     * container pages, so it needs the same permissions.
+     */
+    public function confirm(User $user, SapImport $sapImport): bool
     {
-        return $this->create($user);
+        return $this->create($user)
+            && $user->can(PermissionName::ManageShipments)
+            && $user->can(PermissionName::ManageStos);
     }
 
+    /**
+     * Read the file again with other columns.
+     */
+    public function update(User $user, SapImport $sapImport): bool
+    {
+        return $this->create($user) && ! $sapImport->hasDecisions();
+    }
+
+    /**
+     * What was used stays, as the record of where the values came from.
+     */
     public function delete(User $user, SapImport $sapImport): bool
     {
-        return $this->create($user);
+        return $this->create($user) && $sapImport->status !== SapImportStatus::Saving && ! $sapImport->hasDecisions();
     }
 }

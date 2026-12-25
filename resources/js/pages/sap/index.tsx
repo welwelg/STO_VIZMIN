@@ -3,13 +3,14 @@ import { FileUp } from 'lucide-react';
 import SapImportController from '@/actions/App/Http/Controllers/SapImportController';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
+import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { index, show } from '@/routes/sap';
-import type { SapImportStatus } from '@/types';
+import type { Paginated, SapImportStatus } from '@/types';
 
 type Upload = {
     id: number;
@@ -17,7 +18,8 @@ type Upload = {
     user: string;
     date: string;
     status: SapImportStatus;
-    totalRows: number;
+    /** Every row once, by what still has to happen. Blank until compared. */
+    counts: { label: string; total: number }[];
 };
 
 const statusLabels: Record<SapImportStatus, string> = {
@@ -25,10 +27,11 @@ const statusLabels: Record<SapImportStatus, string> = {
     READING: 'Reading',
     NEEDS_COLUMNS: 'Needs columns',
     READY: 'Compared',
+    SAVING: 'Saving',
     FAILED: 'Failed',
 };
 
-export default function SapIndex({ uploads }: { uploads: Upload[] }) {
+export default function SapIndex({ uploads }: { uploads: Paginated<Upload> }) {
     return (
         <>
             <Head title="SAP upload" />
@@ -62,8 +65,8 @@ export default function SapIndex({ uploads }: { uploads: Upload[] }) {
                                     id="file-help"
                                     className="text-sm text-muted-foreground"
                                 >
-                                    This only shows what is different. It does
-                                    not change any STO or container.
+                                    You see what is different first. Nothing is
+                                    saved until you confirm it.
                                 </p>
                                 <InputError
                                     id="file-error"
@@ -84,14 +87,14 @@ export default function SapIndex({ uploads }: { uploads: Upload[] }) {
                 </Form>
 
                 <section className="grid gap-3">
-                    <h3 className="font-semibold">Last uploads</h3>
-                    {uploads.length === 0 ? (
+                    <h3 className="font-semibold">Past uploads</h3>
+                    {uploads.data.length === 0 ? (
                         <p className="text-sm text-muted-foreground">
                             No files uploaded yet.
                         </p>
                     ) : (
                         <ul className="divide-y rounded-xl border bg-card text-sm">
-                            {uploads.map((upload) => (
+                            {uploads.data.map((upload) => (
                                 <li
                                     key={upload.id}
                                     className="flex flex-wrap items-center justify-between gap-3 p-4"
@@ -102,9 +105,17 @@ export default function SapIndex({ uploads }: { uploads: Upload[] }) {
                                         </p>
                                         <p className="text-muted-foreground">
                                             {upload.date}, {upload.user}
-                                            {upload.status === 'READY' &&
-                                                `, ${upload.totalRows.toLocaleString('en-US')} rows`}
                                         </p>
+                                        {upload.counts.length > 0 && (
+                                            <p className="tabular-nums">
+                                                {upload.counts
+                                                    .map(
+                                                        ({ label, total }) =>
+                                                            `${total.toLocaleString('en-US')} ${label}`,
+                                                    )
+                                                    .join(', ')}
+                                            </p>
+                                        )}
                                     </div>
                                     <div className="flex items-center gap-3">
                                         <Badge
@@ -132,6 +143,9 @@ export default function SapIndex({ uploads }: { uploads: Upload[] }) {
                                 </li>
                             ))}
                         </ul>
+                    )}
+                    {uploads.last_page > 1 && (
+                        <Pagination page={uploads} only={['uploads']} />
                     )}
                 </section>
             </div>

@@ -3,7 +3,7 @@
 namespace App\Enums;
 
 /**
- * How far the reading of an uploaded SAP file is.
+ * What is happening with an uploaded SAP file.
  */
 enum SapImportStatus: string
 {
@@ -11,10 +11,11 @@ enum SapImportStatus: string
     case Reading = 'READING';
     case NeedsColumns = 'NEEDS_COLUMNS';
     case Ready = 'READY';
+    case Saving = 'SAVING';
     case Failed = 'FAILED';
 
     public function isInProgress(): bool
     {
-        return $this === self::Queued || $this === self::Reading;
+        return in_array($this, [self::Queued, self::Reading, self::Saving], true);
     }
 }

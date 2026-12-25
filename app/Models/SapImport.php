@@ -13,8 +13,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * One uploaded SAP file. Reading it only fills sap_import_rows. No STO or
- * container changes.
+ * One uploaded SAP file. Reading it only fills sap_import_rows. The STOs and
+ * containers change when a user confirms its rows.
  *
  * @property int $id
  * @property int|null $user_id
@@ -30,13 +30,16 @@ use Illuminate\Support\Facades\Storage;
  * @property array<string, string>|null $mapping The column letter of each SapField.
  * @property int $total_rows
  * @property int $checked_rows
+ * @property int $rows_to_save Of the last time clear matches were confirmed.
+ * @property int $rows_done
+ * @property int $rows_changed Not saved, because the system changed after the preview.
  * @property string|null $error
  * @property Carbon|null $finished_at
  * @property Carbon|null $created_at
  */
 #[Fillable([
     'user_id', 'user_name', 'file_name', 'path', 'file_hash', 'status', 'sheet', 'other_sheets', 'title_row', 'columns',
-    'mapping', 'total_rows', 'checked_rows', 'error', 'finished_at',
+    'mapping', 'total_rows', 'checked_rows', 'rows_to_save', 'rows_done', 'rows_changed', 'error', 'finished_at',
 ])]
 class SapImport extends Model
 {
@@ -49,6 +52,15 @@ class SapImport extends Model
     public function rows(): HasMany
     {
         return $this->hasMany(SapImportRow::class)->orderBy('line');
+    }
+
+    /**
+     * After the first decision, the file and its columns are the record of
+     * where the saved values came from.
+     */
+    public function hasDecisions(): bool
+    {
+        return $this->rows()->whereNotNull('decision')->exists();
     }
 
     public function fullPath(): string

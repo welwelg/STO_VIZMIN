@@ -81,6 +81,29 @@ class Sto extends Model
     }
 
     /**
+     * The DRs and items as they are, in the shape SaveSto expects, to change
+     * one of them.
+     *
+     * @return list<array{id: int, dr_number: string|null, items: list<array{id: int, product_id: int, quantity: int}>}>
+     */
+    public function drInputs(): array
+    {
+        return array_values($this->drs()->with('items')->get()
+            ->map(fn (StoDr $dr): array => [
+                'id' => $dr->id,
+                'dr_number' => $dr->dr_number,
+                'items' => array_values($dr->items
+                    ->map(fn (StoItem $item): array => [
+                        'id' => $item->id,
+                        'product_id' => $item->product_id,
+                        'quantity' => $item->quantity,
+                    ])
+                    ->all()),
+            ])
+            ->all());
+    }
+
+    /**
      * What is loaded from this STO, on any trip.
      *
      * @return Builder<ShipmentAllocation>
