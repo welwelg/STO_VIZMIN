@@ -244,6 +244,17 @@ Discharged trips count under at destination port until they are delivered. Count
 
 A trip counts under the plant and destination of its primary STO, in its own month. Trips carried over from earlier months are shown separately. Clicking a number opens the Containers page with exactly the trips behind it, for users who may view containers.
 
+### Full table and Excel export
+
+The full table is read-only. It has one row for each item loaded on a trip, plus the items that have no trip yet. Each row links to its trip or STO.
+
+- **Access:** `reports.view` opens the table, and `reports.export` allows the export. A branch user sees and exports only their own branch.
+- **Rows filter:** all rows, trips of the chosen month, trips carried over, or items without a trip. Trips of the month has the same trips as the dashboard.
+- **# of Trips:** shows 1 on only one row of each trip, so the sum of the column is the number of trips.
+- **Export:** writes the filtered and sorted rows with all 35 columns, even when the screen shows fewer. Dates are real Excel dates. STO #, DR # and CV Ref. are text.
+- **Large files:** up to 1,000 rows download at once. More rows are prepared in the background, up to 20,000 in one file. Each user has one prepared file, which only they can download, for one day.
+- **Monthly report:** the dashboard has its own export with the same tables and totals.
+
 ## 8. Database
 
 The 35 Excel columns are split across a few tables, so vessel and dates are stored once per trip instead of once per item.
@@ -266,6 +277,7 @@ An allocation links each item quantity to its trip.
 | `sap_import_rows`      | Match result, old and new value, user decision                               |                                           |
 | `sap_column_titles`    | Column titles the users chose, for the next SAP file                         |                                           |
 | `replen_imports`       | One row per replen file; user, time, and number of STOs and containers added |                                           |
+| `report_exports`       | One row per Excel file prepared in the background; user, filters and status  |                                           |
 
 Supporting tables are `products`, `source_plants`, `destinations`, `shipping_lines`, `truckers`, `warehouse_statuses`, `pier_statuses`, `users`, the role and permission tables, and `activity_log`. Each destination belongs to one branch.
 

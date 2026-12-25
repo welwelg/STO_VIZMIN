@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays, Download } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { DeliveredByBranch } from '@/components/dashboard/delivered-by-branch';
 import type { Source } from '@/components/dashboard/report-table';
@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { formatNumber } from '@/lib/trip-counts';
 import { dashboard } from '@/routes';
+import { exportMethod as exportReport } from '@/routes/dashboard';
 import { index as shipmentsIndex } from '@/routes/shipments';
 import { index as stosIndex } from '@/routes/stos';
 import type { MonthlyReport } from '@/types';
@@ -98,7 +99,17 @@ function Report({ report }: { report: MonthlyReport }) {
                     }
                     description="Trips and STO quantity by source plant and destination"
                 />
-                <MonthMenu month={month} months={months} />
+                <div className="flex flex-wrap gap-3">
+                    <MonthMenu month={month} months={months} />
+                    {report.canExport && (
+                        <Button variant="outline" asChild>
+                            <a href={exportReport.url({ query: { month } })}>
+                                <Download />
+                                Export to Excel
+                            </a>
+                        </Button>
+                    )}
+                </div>
             </div>
 
             <TripSummary trips={trips} month={month} canOpen={canOpenLists} />

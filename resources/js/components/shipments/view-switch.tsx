@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { cn } from '@/lib/utils';
 import { index, table } from '@/routes/shipments';
 
@@ -12,14 +12,31 @@ export function ViewSwitch({
     search: string;
     month: string;
 }) {
+    const { permissions } = usePage().props.auth;
     const query = { month, ...(search && { search }) };
+
+    const views = [
+        {
+            key: 'list',
+            label: 'Containers',
+            href: index({ query }),
+            permission: 'shipments.view',
+        },
+        {
+            key: 'table',
+            label: 'Full table',
+            href: table({ query }),
+            permission: 'reports.view',
+        },
+    ].filter(({ permission }) => permissions.includes(permission));
+
+    if (views.length < 2) {
+        return null;
+    }
 
     return (
         <nav aria-label="View" className="flex w-fit rounded-lg border p-1">
-            {[
-                { key: 'list', label: 'Containers', href: index({ query }) },
-                { key: 'table', label: 'Full table', href: table({ query }) },
-            ].map((view) => (
+            {views.map((view) => (
                 <Link
                     key={view.key}
                     href={view.href}

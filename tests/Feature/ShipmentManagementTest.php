@@ -471,7 +471,7 @@ class ShipmentManagementTest extends TestCase
             $rows,
         ));
         $this->assertSame('Dec 2, 2026', $rows[1]['values']['booking']);
-        $this->assertCount(34, $rows[0]['values']);
+        $this->assertCount(35, $rows[0]['values']);
     }
 
     public function test_only_items_with_quantity_left_are_offered_for_loading()
