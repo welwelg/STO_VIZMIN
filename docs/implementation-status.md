@@ -2,7 +2,7 @@
 
 What is already built, what is missing, and what to fix. The rules are in [sto-vizmin-workflow.md](sto-vizmin-workflow.md) and the steps are in [implementation-prompts.md](implementation-prompts.md).
 
-Last audit: December 25, 2026. Phase 7A was added the same day.
+Last audit: December 25, 2026. Phases 7A and 7B were added the same day.
 
 ## How to update
 
@@ -27,7 +27,7 @@ Status words: **Done** means its "Done when" is met. **Partial** means it can be
 | 6A   | Vessel dates and statuses        | Done        | Yes    |
 | 6B   | Branch arrivals and live updates | Done        | Yes    |
 | 7A   | SAP upload and matching          | Partial     | Yes    |
-| 7B   | SAP preview and confirm          | Not started | -      |
+| 7B   | SAP preview and confirm          | Partial     | Yes    |
 | 8A   | Dashboard                        | Partial     | Yes    |
 | 8B   | Full table and export            | Partial     | Yes    |
 | 9A   | Move the old data                | Not started | -      |
@@ -36,7 +36,7 @@ Status words: **Done** means its "Done when" is met. **Partial** means it can be
 
 ## Fix first
 
-- [ ] **Push phase 7A.** It is committed on the branch `feature/sap-upload`, but only on this computer. The earlier phases are merged into `main` on GitHub.
+- [ ] **Push phase 7.** 7A and 7B are committed on the branch `feature/sap-upload`, but only on this computer. The earlier phases are merged into `main` on GitHub.
 - [ ] **Protect finished trips from deletion.** Monitoring cannot change a delivered date, but can delete the whole delivered trip. The branch dates and the timeline are lost. Only the change history keeps a record. See [DeleteShipment.php](../app/Actions/Shipments/DeleteShipment.php).
 - [ ] **Stop a destination in use from moving to another branch.** If PFC CEBU is moved to Iloilo, its old trips stay with Cebu, but Iloilo can now open their STOs. Block the change, or move the trips too. See [SaveMasterRecord.php](../app/Actions/MasterData/SaveMasterRecord.php).
 - [ ] **Do not seed the test user on the real server.** `DatabaseSeeder` creates an active `test@example.com` account with an easy password. It has no role, but it can log in. See [DatabaseSeeder.php](../database/seeders/DatabaseSeeder.php).
@@ -132,10 +132,26 @@ Everything is built, but without a real SAP file. It becomes done when the resul
 - [x] Every row gets one result, with the old and new values. Each of the eight cases has a test
 - [x] A CV that is already on another open trip is marked, so the user decides
 - [x] The same file twice is compared again, not added twice
-- [x] Nothing changes in the STOs and containers yet. That is phase 7B
+- [x] Comparing changes nothing in the STOs and containers. Only phase 7B saves
 - [ ] Try a real SAP file, and compare 10 rows with the VLOOKUP
 
 The queue worker must run. `composer dev` starts it. On the real server, `php artisan queue:work` must always run.
+
+### Phase 7B: SAP preview and confirm (partial)
+
+Everything is built, but without a real SAP file. It becomes done together with phase 7A.
+
+- [x] The preview filters the rows by result, and by what is left to do, 50 on a page
+- [x] One button saves all clear matches in the queue, with the progress on the page
+- [x] Unclear rows are decided one by one: the quantity per container, keep the saved value or use SAP, the DR, and same trip or new trip. Nothing is chosen beforehand
+- [x] The CV Ref., SD Ref. and DR numbers are saved with the timeline of the container and the change history
+- [x] A row is compared again right before saving, so a newer value is never overwritten
+- [x] Confirming or deciding twice saves once
+- [x] Quantities and splits use the actions of phase 4
+- [x] Past uploads are listed with the user, the time and the counts
+- [x] Needs `shipments.manage` and `stos.manage` too, because it changes trips and STOs
+- [ ] Try a real SAP file, from upload to saved containers
+- [ ] Two people confirming at the same time on MySQL. The tests use SQLite and one request after the other
 
 ### Phase 8A: dashboard (partial)
 
@@ -166,7 +182,6 @@ This reads the Planner's replenishment Excel file. It is not the SAP upload of p
 
 ## Not started
 
-- [ ] **Phase 7B: SAP preview and confirm.** CV Ref., SD Ref. and to-follow DR numbers are typed by hand until this is built
 - [ ] **Phase 9A: move the old data.** Needs the old monthly Excel files
 - [ ] **Phase 9B: go-live check.** Needs a server, daily backups and a user guide
 
@@ -189,7 +204,7 @@ These are new questions from the audit. The older ones are in section 11 of the 
 
 | Check                              | Result                                                         |
 | ---------------------------------- | -------------------------------------------------------------- |
-| Tests                              | 324 passed                                                     |
+| Tests                              | 363 passed                                                     |
 | PHPStan                            | No errors                                                      |
 | TypeScript (`npm run types:check`) | No errors                                                      |
 | `npm run check`                    | Fails only on the formatting of the workflow and prompts files |
@@ -197,6 +212,8 @@ These are new questions from the audit. The older ones are in section 11 of the 
 Phase 6B was also tried in Chrome with a Cebu, an Iloilo and a Monitoring user, on a phone size and in dark mode.
 
 Phase 7A was tried in Chrome with a real queue worker, on a phone size and in dark mode. A made-up file of 20,000 rows took about 27 seconds.
+
+Phase 7B was tried the same way: confirm, keep a conflict, split 600 and 400, load on a returning container, and save from an old page. Saving takes about 0.08 seconds for each container, so 3,000 containers would take about 4 minutes.
 
 Not checked in this audit: a real SAP file; the other screens in a browser, on a phone and in dark mode; two people saving at the same time on MySQL; and the numbers against the real Excel file.
 
@@ -208,3 +225,4 @@ Not checked in this audit: a real SAP file; the other screens in a browser, on a
 | Dec 25, 2026 | Phase 6B done: branch arrivals page and live updates                                |
 | Dec 25, 2026 | Phases 2 to 8B committed. Replen upload and other built rules added to the workflow |
 | Dec 25, 2026 | Phase 7A built: SAP upload and matching. Still needs a check with a real SAP file   |
+| Dec 25, 2026 | Phase 7B built: SAP preview and confirm. Still needs a check with a real SAP file   |

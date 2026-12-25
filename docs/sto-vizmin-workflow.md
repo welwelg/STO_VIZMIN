@@ -141,6 +141,19 @@ These cases are also left to the user:
 
 The user needs `sap.import` and `branches.view_all`, because the file holds every branch.
 
+### Saving
+
+- **Confirm all** saves only the clear matches. It fills in blank fields and never replaces a saved value.
+- **Each row is compared again just before it is saved.** If the STO or container changed after the preview, the row is updated and left for the user.
+- **SAP has a row for each item**, so the rows with the same STO #, DR #, CV Ref. and SD Ref. are decided together.
+- **Choosing a DR** saves only its number. The row is then compared again, and can still need a confirm or a container.
+- **Keeping a saved CV** also leaves out the SD Ref. of the CV from SAP.
+- **Choosing a container** also sets the quantities. What is not loaded yet is used first, then what is in the container without a CV. A container that already has another CV of the same split gives nothing up.
+- **A container with nothing left is deleted**, but not when it already left the warehouse.
+- **After the first saved row**, the upload cannot be removed and its columns cannot be changed. It shows where the values came from.
+
+Saving needs `shipments.manage` and `stos.manage` too.
+
 ## 5. Dispatch, branches and months
 
 ### Dispatch plan
@@ -379,7 +392,8 @@ These do not block phases 1 to 4. Until they are answered, build with the assump
 - [ ] Does ONSITE mean the truck is at the warehouse but has not left? Assumed yes.
 - [ ] Can one truck have two trips with the same call time? Assumed yes, without a warning.
 - [ ] Are repeated items under one DR correct, or double entries? Assumed correct.
-- [ ] What are the exact SAP Excel columns? Phase 7A was built without a sample file. Assumed one row per item, with an STO #, a DR # and a CV Ref. column.
+- [ ] What are the exact SAP Excel columns? Phase 7 was built without a sample file. Assumed one row per item, with an STO #, a DR # and a CV Ref. column.
+- [ ] When the user keeps the saved CV, is the SD Ref. from SAP left out too? Assumed yes, because it belongs to the other CV.
 - [ ] Is the SD Ref. one per container? Assumed yes. If it is one per DR, rows of a shared container will show as MULTIPLE_MATCH.
 - [ ] Does SAP write STO and DR numbers with zeros at the front? Assumed the same as in the system, because 0080000001 and 80000001 are treated as different.
 
