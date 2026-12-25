@@ -11,6 +11,7 @@ use Database\Seeders\BranchSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
@@ -73,7 +74,7 @@ class RolesAndPermissionsTest extends TestCase
         return [
             'planner' => ['Planner', ['shipments.view', 'stos.manage', 'critical_rdd.edit', 'reports.view', 'reports.export', 'branches.view_all']],
             'monitoring' => ['Monitoring', ['shipments.view', 'stos.manage', 'critical_rdd.edit', 'shipments.manage', 'dispatch.manage', 'sap.import', 'reports.view', 'reports.export', 'branches.view_all']],
-            'branch' => ['Branch', ['shipments.view', 'arrivals.update', 'reports.view', 'reports.export']],
+            'branch' => ['Branch', ['shipments.view', 'arrivals.update', 'arrivals.correct', 'reports.view', 'reports.export']],
             'viewer' => ['Viewer', ['shipments.view', 'reports.view', 'reports.export', 'branches.view_all']],
         ];
     }
@@ -104,8 +105,19 @@ class RolesAndPermissionsTest extends TestCase
 
         $this->assertEqualsCanonicalizing(['admin', 'Planner', 'Monitoring', 'Branch', 'Viewer'], Role::pluck('name')->all());
         $this->assertTrue(User::where('email', 'admin@example.com')->sole()->can('users.manage'));
-        $this->assertSame(2, User::count());
+        $this->assertSame(1, User::count());
         $this->assertSame(3, Branch::count());
+    }
+
+    public function test_the_first_admin_needs_a_strong_password_on_a_real_server()
+    {
+        User::query()->delete();
+        config(['auth.admin.password' => 'weak-password']);
+        $this->app->detectEnvironment(fn (): string => 'production');
+
+        $this->assertThrows(fn () => app(AdminUserSeeder::class)->run(), ValidationException::class);
+
+        $this->assertSame(0, User::count());
     }
 
     public function test_reseeding_restores_the_admin_role_and_removes_unknown_permissions()

@@ -10,6 +10,7 @@ use App\Models\PierStatus;
 use App\Models\Product;
 use App\Models\Role;
 use App\Models\SourcePlant;
+use App\Models\Sto;
 use App\Models\Trucker;
 use App\Models\User;
 use App\Models\WarehouseStatus;
@@ -220,6 +221,23 @@ class MasterDataTest extends TestCase
         $this->assertModelExists($cebu);
         $this->get(route('admin.master-data.index', 'branches'))
             ->assertInertia(fn (Assert $page) => $page->where('records.data.1.usage', '1 user and 2 destinations'));
+    }
+
+    public function test_a_destination_with_stos_stays_in_its_branch()
+    {
+        $destination = Destination::where('name', 'ADSIA CEBU')->sole();
+        $iloilo = Branch::where('name', 'Iloilo')->sole();
+        $values = ['code' => $destination->code, 'name' => 'ADSIA CEBU 2', 'is_active' => true];
+        $update = route('admin.master-data.update', ['destinations', $destination]);
+        $this->actingAs($this->admin);
+
+        $this->put($update, [...$values, 'branch_id' => $iloilo->id])->assertSessionHasNoErrors();
+        Sto::factory()->for($destination)->create();
+        $this->put($update, [...$values, 'branch_id' => Branch::where('name', 'Cebu')->sole()->id])
+            ->assertSessionHasErrors(['branch_id' => 'This destination already has STOs, so its branch cannot change. Add a new destination instead.']);
+        $this->put($update, [...$values, 'name' => 'ADSIA ILOILO', 'branch_id' => $iloilo->id])->assertSessionHasNoErrors();
+
+        $this->assertSame(['ADSIA ILOILO', $iloilo->id], array_values($destination->refresh()->only(['name', 'branch_id'])));
     }
 
     public function test_an_unused_record_can_be_deleted()

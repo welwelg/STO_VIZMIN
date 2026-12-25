@@ -68,7 +68,8 @@ class StoItem extends Model
     }
 
     /**
-     * Search by STO #, DR #, item code or product description.
+     * Search by STO #, DR #, item code or product description. It looks these
+     * up first, because comparing every item with its own takes seconds.
      *
      * @param  Builder<StoItem>  $query
      */
@@ -77,10 +78,10 @@ class StoItem extends Model
         $pattern = '%'.addcslashes($search, '%_\\').'%';
 
         $query->where(fn (Builder $query) => $query
-            ->whereHas('product', fn (Builder $query) => $query->whereAny(['item_code', 'description'], 'like', $pattern))
-            ->orWhereHas('dr', fn (Builder $query) => $query
+            ->whereIn('sto_items.product_id', Product::query()->select('id')->whereAny(['item_code', 'description'], 'like', $pattern))
+            ->orWhereIn('sto_items.sto_dr_id', StoDr::query()->select('id')
                 ->whereLike('dr_number', $pattern)
-                ->orWhereRelation('sto', 'sto_number', 'like', $pattern)));
+                ->orWhereIn('sto_id', Sto::query()->select('id')->whereLike('sto_number', $pattern))));
     }
 
     /**

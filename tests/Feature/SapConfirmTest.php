@@ -226,6 +226,25 @@ class SapConfirmTest extends TestCase
         $this->assertSame([1, null], [Shipment::count(), $row->refresh()->decision]);
     }
 
+    public function test_a_delivered_container_gets_its_cv_but_keeps_its_load()
+    {
+        $dates = ['date_dispatched' => '2026-12-01', 'atd' => '2026-12-02', 'ata_port' => '2026-12-03', 'discharged_date' => '2026-12-04', 'delivered_date' => '2026-12-05'];
+        $clear = $this->trip([$this->dr('4700000001', '80000001')], $dates);
+        $dr = $this->dr('4700000002', '80000002');
+        $split = $this->trip([$dr], $dates, quantity: 1000);
+        $import = $this->upload([['4700000001', '80000001', 'CVAA1', 'SD-1'], ['4700000002', '80000002', 'CVAA2'], ['4700000002', '80000002', 'CVAA3']]);
+        $item = $dr->items()->sole()->id;
+        $message = ['quantities' => "Container {$split->id} is already delivered, so you cannot change what is loaded on it."];
+
+        $this->post(route('sap.confirm', $import));
+        $this->decide($import->rows[1], ['choice' => (string) $split->id, 'quantities' => [$item => 600]])->assertSessionHasErrors($message);
+        $this->decide($import->rows[1], ['choice' => 'new', 'month' => '2026-12', 'quantities' => [$item => 600]])->assertSessionHasErrors($message);
+
+        $this->assertSame([['CVAA1', 'SD-1', 1], [null, null, 1000], 2], [$this->loaded($clear), $this->loaded($split), Shipment::count()]);
+        $this->decide($import->rows[1], ['choice' => (string) $split->id, 'quantities' => [$item => 1000]])->assertSessionHasNoErrors();
+        $this->assertSame(['CVAA2', null, 1000], $this->loaded($split));
+    }
+
     public function test_the_phase_4_rules_for_quantities_apply()
     {
         $dr = $this->dr('4700000001', '80000001');

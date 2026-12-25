@@ -89,7 +89,8 @@ class Shipment extends Model
     ];
 
     /**
-     * What the branch enters once. After that, only an admin can correct it.
+     * What the branch enters. Changing a saved one needs arrivals.correct and a
+     * reason.
      */
     public const array ARRIVAL_FIELDS = ['ata_port', 'discharged_date', 'delivered_date'];
 
@@ -413,6 +414,15 @@ class Shipment extends Model
     }
 
     /**
+     * A delivered trip is done, so its load and details stay as they are. Only
+     * the branch dates can still be corrected.
+     */
+    public function isLockedFor(User $user): bool
+    {
+        return $this->delivered_date !== null && ! $user->can(PermissionName::ManageDelivered);
+    }
+
+    /**
      * The fields this user may change now, given the permissions and what is
      * already saved.
      *
@@ -421,12 +431,13 @@ class Shipment extends Model
     public function editableFields(User $user): array
     {
         $isOpen = fn (string $field): bool => $this->getAttribute($field) === null;
+        $isLocked = $this->isLockedFor($user);
 
         return [
-            ...($user->can(PermissionName::ManageShipments)
+            ...(! $isLocked && $user->can(PermissionName::ManageShipments)
                 ? array_diff(self::SHIPMENT_FIELDS, array_filter(self::ORIGINAL_FIELDS, fn (string $field): bool => ! $isOpen($field)))
                 : []),
-            ...($user->can(PermissionName::ManageDispatch) ? self::DISPATCH_FIELDS : []),
+            ...(! $isLocked && $user->can(PermissionName::ManageDispatch) ? self::DISPATCH_FIELDS : []),
             ...array_filter(self::ARRIVAL_FIELDS, fn (string $field): bool => $user->can(
                 $isOpen($field) ? PermissionName::UpdateArrivals : PermissionName::CorrectArrivals,
             )),

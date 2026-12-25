@@ -146,6 +146,16 @@ class UserManagementTest extends TestCase
         $this->assertFalse($user->hasRole('admin'));
     }
 
+    public function test_a_user_with_an_unverified_email_can_continue_after_an_admin_saves_it()
+    {
+        $user = User::factory()->unverified()->create();
+        $this->actingAs($user)->get(route('dashboard'))->assertRedirect(route('verification.notice'));
+
+        $this->actingAs($this->admin)->put(route('admin.users.update', $user), $this->payload())->assertSessionHasNoErrors();
+
+        $this->actingAs($user->fresh())->get(route('dashboard'))->assertOk();
+    }
+
     public function test_admin_can_set_a_new_password_for_a_user()
     {
         $user = User::factory()->create();

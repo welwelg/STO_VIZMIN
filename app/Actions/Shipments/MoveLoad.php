@@ -57,6 +57,10 @@ class MoveLoad
                 }
             }
 
+            if ($target !== null && $loads + $lower !== []) {
+                $this->keepDelivered($target, $user);
+            }
+
             $this->lowerOthers($taken, $user);
 
             if ($target === null) {
@@ -117,6 +121,7 @@ class MoveLoad
             ->get();
 
         foreach ($sources as $source) {
+            $this->keepDelivered($source, $user);
             $lower = array_intersect_key($quantities, array_flip($source->allocations->modelKeys()));
 
             if (array_sum($lower) > 0 || count($lower) < $source->allocations->count()) {
@@ -131,6 +136,17 @@ class MoveLoad
 
             // A container needs at least one item, so an empty one goes away.
             $this->deleteShipment->handle($source);
+        }
+    }
+
+    /**
+     * The pages do not let this user change the load of a delivered trip, so
+     * the answer to a SAP row does not either.
+     */
+    private function keepDelivered(Shipment $shipment, User $user): void
+    {
+        if ($shipment->isLockedFor($user)) {
+            $this->stop(__('Container :trip is already delivered, so you cannot change what is loaded on it.', ['trip' => $shipment->id]));
         }
     }
 

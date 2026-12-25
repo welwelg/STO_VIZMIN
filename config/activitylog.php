@@ -1,8 +1,8 @@
 <?php
 
+use App\Actions\History\KeepHistory;
 use App\Actions\History\LogActivity;
 use App\Models\Activity;
-use Spatie\Activitylog\Actions\CleanActivityLogAction;
 
 return [
 
@@ -13,7 +13,8 @@ return [
     'enabled' => true,
 
     /*
-     * The history is kept forever, so do not run or schedule activitylog:clean.
+     * The history is kept forever, so activitylog:clean is stopped by the
+     * clean_log action below.
      *
      * When the clean command is executed, all recording activities older than
      * the number of days specified here will be deleted.
@@ -78,6 +79,6 @@ return [
      */
     'actions' => [
         'log_activity' => LogActivity::class,
-        'clean_log' => CleanActivityLogAction::class,
+        'clean_log' => KeepHistory::class,
     ],
 ];

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\HasStoredFile;
 use App\Concerns\RecordsHistory;
 use App\Enums\SapImportStatus;
 use Database\Factories\SapImportFactory;
@@ -10,7 +11,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * One uploaded SAP file. Reading it only fills sap_import_rows. The STOs and
@@ -44,7 +44,7 @@ use Illuminate\Support\Facades\Storage;
 class SapImport extends Model
 {
     /** @use HasFactory<SapImportFactory> */
-    use HasFactory, RecordsHistory;
+    use HasFactory, HasStoredFile, RecordsHistory;
 
     /**
      * @return HasMany<SapImportRow, $this>
@@ -61,11 +61,6 @@ class SapImport extends Model
     public function hasDecisions(): bool
     {
         return $this->rows()->whereNotNull('decision')->exists();
-    }
-
-    public function fullPath(): string
-    {
-        return Storage::disk('local')->path($this->path);
     }
 
     public function historyLabel(): string

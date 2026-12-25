@@ -37,7 +37,7 @@ class QueueTableExport
             ]);
 
             ReportExport::query()->whereKey($earlier->modelKeys())->delete();
-            DB::afterCommit(fn () => Storage::disk('local')->delete($earlier->pluck('path')->all()));
+            DB::afterCommit(fn () => Storage::disk()->delete($earlier->pluck('path')->all()));
 
             WriteTableExport::dispatch($reportExport)->afterCommit();
         });

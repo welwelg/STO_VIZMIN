@@ -8,11 +8,14 @@ use App\Models\Branch;
 use App\Models\Destination;
 use App\Models\Product;
 use App\Models\Role;
+use App\Models\Shipment;
+use App\Models\ShipmentAllocation;
 use App\Models\SourcePlant;
 use App\Models\Sto;
 use App\Models\StoDr;
 use App\Models\StoItem;
 use App\Models\User;
+use Database\Seeders\MasterDataSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -271,6 +274,33 @@ class StoManagementTest extends TestCase
         $this->assertSame([[1, $this->tuna->id, 10], [3, $this->tuna->id, 35], [4, $this->tuna->id, 40]], $this->lines($dr->fresh()));
         $this->assertSame(['deleted', 'updated', 'created'], Activity::query()->where('subject_type', StoItem::class)->latest('id')->limit(3)->pluck('event')->reverse()->values()->all());
         $this->assertDatabaseHas('activity_log', ['subject_label' => 'STO 0045, DR DR-1, line 2', 'event' => 'deleted']);
+    }
+
+    public function test_the_product_of_a_delivered_item_only_changes_with_the_permission_for_it()
+    {
+        $this->seed(MasterDataSeeder::class);
+        $sto = $this->existingSto(quantities: [10, 20]);
+        $dr = $sto->drs->sole();
+        [$delivered, $open] = $dr->items->all();
+        ShipmentAllocation::factory()->for(Shipment::factory()->create(['delivered_date' => '2026-12-05']))->for($delivered, 'item')->create(['quantity' => 10]);
+        ShipmentAllocation::factory()->for(Shipment::factory()->create())->for($open, 'item')->create(['quantity' => 20]);
+        $salmon = Product::factory()->create();
+        $withProducts = fn (Product $first, Product $second): array => ['drs' => [$this->existingDr($dr, ['items' => [
+            ['id' => $delivered->id, 'product_id' => $first->id, 'quantity' => 10],
+            ['id' => $open->id, 'product_id' => $second->id, 'quantity' => 20],
+        ]])]];
+
+        $this->actingAs($this->planner)
+            ->put(route('stos.update', $sto), $this->payload(['version' => $sto->version, ...$withProducts($salmon, $salmon)]))
+            ->assertSessionHasErrors(['drs.0.items.0.product_id' => 'This item is already delivered, so its product cannot change. Ask an admin.'])
+            ->assertSessionDoesntHaveErrors('drs.0.items.1.product_id');
+        $this->get(route('stos.edit', $sto))->assertInertia(fn (Assert $page) => $page->where('sto.lockedItems', [$delivered->id]));
+
+        $this->save($sto, $withProducts($this->tuna, $salmon));
+        $this->assertSame([$this->tuna->id, $salmon->id], $dr->items()->pluck('product_id')->all());
+
+        $this->save($sto, $withProducts($salmon, $salmon), User::factory()->create()->assignRole('admin'));
+        $this->assertSame($salmon->id, $delivered->fresh()->product_id);
     }
 
     public function test_two_drs_of_one_sto_can_trade_numbers()

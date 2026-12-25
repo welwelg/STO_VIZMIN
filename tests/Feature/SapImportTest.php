@@ -331,6 +331,20 @@ class SapImportTest extends TestCase
         $this->assertCount(1, Storage::disk('local')->files('sap'));
     }
 
+    public function test_the_file_is_kept_on_the_default_disk_and_no_copy_stays_behind()
+    {
+        Storage::fake('online');
+        config(['filesystems.default' => 'online']);
+        $copies = fn (): array => glob(sys_get_temp_dir().'/upl*') ?: [];
+        $before = $copies();
+
+        $import = $this->upload([['4700000001', '80000001', 'CVAA1']]);
+
+        $this->assertResults([SapMatchResult::Unmatched], $import);
+        $this->assertSame([[$import->path], []], [Storage::disk('online')->files('sap'), Storage::disk('local')->files('sap')]);
+        $this->assertSame([], array_diff($copies(), $before));
+    }
+
     public function test_a_file_is_read_in_the_queue_and_never_by_two_jobs()
     {
         Queue::fake([ReadSapFile::class]);

@@ -22,9 +22,8 @@ class DatabaseSeeder extends Seeder
             AdminUserSeeder::class,
         ]);
 
-        // User::factory(10)->create();
-
-        if (User::where('email', 'test@example.com')->doesntExist()) {
+        // Anyone could log in with it on a real server.
+        if (app()->isLocal() && User::where('email', 'test@example.com')->doesntExist()) {
             User::factory()->create([
                 'name' => 'Test User',
                 'email' => 'test@example.com',

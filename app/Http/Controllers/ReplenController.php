@@ -15,6 +15,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -46,12 +47,17 @@ class ReplenController extends Controller
     public function store(UploadReplenRequest $request): RedirectResponse
     {
         $file = $request->file('file');
+        $path = $file->storeAs('replens', Str::uuid().'.xlsx');
+
+        if ($path === false) {
+            throw ValidationException::withMessages(['file' => __('The server could not save this file. Ask the admin to check the file storage.')]);
+        }
 
         $replen = ReplenImport::create([
             'user_id' => $request->user()->id,
             'user_name' => $request->user()->name,
             'file_name' => Str::limit($file->getClientOriginalName(), 250),
-            'path' => $file->storeAs('replens', Str::uuid().'.xlsx', 'local'),
+            'path' => $path,
         ]);
 
         return to_route('replens.show', $replen);
@@ -68,7 +74,7 @@ class ReplenController extends Controller
             return to_route('replens.index');
         }
 
-        $plan = $planReplen->handle($replen->fullPath());
+        $plan = $replen->readFile($planReplen->handle(...));
         $month = substr((string) max(['', ...array_filter(array_column($plan['stos'], 'date'))]), 0, 7) ?: now()->format('Y-m');
 
         return Inertia::render('replens/show', [
@@ -106,7 +112,7 @@ class ReplenController extends Controller
         Gate::authorize('delete', $replen);
 
         $replen->delete();
-        Storage::disk('local')->delete($replen->path);
+        Storage::disk()->delete($replen->path);
 
         return to_route('replens.index');
     }

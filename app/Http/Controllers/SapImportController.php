@@ -171,7 +171,7 @@ class SapImportController extends Controller
         Gate::authorize('delete', $sapImport);
 
         $sapImport->delete();
-        Storage::disk('local')->delete($sapImport->path);
+        Storage::disk()->delete($sapImport->path);
 
         return to_route('sap.index');
     }

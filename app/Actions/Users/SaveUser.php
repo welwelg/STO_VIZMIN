@@ -24,12 +24,12 @@ class SaveUser
 
         return $this->keepActiveAdmin->handle($errorKey, function () use ($attributes, $roles, $user): User {
             $user ??= new User;
-            $isNew = ! $user->exists;
 
             $user->fill($attributes)->save();
 
-            // Accounts made by an admin skip email verification.
-            if ($isNew) {
+            // The admin knows the user, so the account skips email verification.
+            // It also helps someone who changed their own email to a wrong one.
+            if (! $user->hasVerifiedEmail()) {
                 $user->markEmailAsVerified();
             }
 

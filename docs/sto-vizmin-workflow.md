@@ -2,6 +2,8 @@
 
 Dec 23, 2026 · @Wel Wel
 
+For the people who use the system: [user guide](user-guide.md) and [checklist for the parallel month](parallel-month-checklist.md).
+
 ## Contents
 
 1. [Scope](#1-scope)
@@ -134,6 +136,8 @@ These cases are also left to the user:
 
 SAP always wins over a different saved CV Ref. or SD Ref. The user can still change them afterwards on the container page.
 
+A delivered container still takes its CV Ref., SD Ref. and DR numbers from SAP, but its load stays as it is.
+
 ### Reading the file
 
 - **Required columns:** STO #, DR # and CV Ref. SD Ref., item code and quantity are optional.
@@ -179,7 +183,8 @@ Cebu, Iloilo and Cagayan each see and update only their own shipments.
 - ADSIA CEBU and PFC CEBU belong to the Cebu branch. MDC CDO belongs to Cagayan.
 - A saved date appears on Luzon screens at once, without a refresh.
 - If two people edit the same trip, the second save is stopped with a warning instead of overwriting the first.
-- Only an admin can correct a branch date, and a reason is required (proposed).
+- A saved branch date is corrected with a reason, and the old date stays in the history. This needs `arrivals.correct`. A branch corrects only its own trips.
+- **A delivered trip is locked.** Only the three branch dates can still be corrected. Changing its load, month or details, or deleting it, also needs `delivered.manage`. So does replacing the product of an STO item that is on it.
 
 ### Monthly periods
 
@@ -202,19 +207,22 @@ The admin creates roles and sets their permissions on screen. A user can have se
 | `dispatch.manage`                   | No      | Yes        | No     | No     |
 | `sap.import`                        | No      | Yes        | No     | No     |
 | `arrivals.update`                   | No      | No         | Yes    | No     |
+| `arrivals.correct`                  | No      | No         | Yes    | No     |
 | `reports.view` and `reports.export` | Yes     | Yes        | Yes    | Yes    |
 | `branches.view_all`                 | Yes     | Yes        | No     | Yes    |
 
-The Planner column is a proposal. The Admin has every permission, including `arrivals.correct`, `users.manage`, `roles.manage`, `master_data.manage` and `activity.view`.
+The Planner column is a proposal. The Admin has every permission, including `delivered.manage`, `users.manage`, `roles.manage`, `master_data.manage` and `activity.view`.
 
 - **Permissions are fixed in the code**, because each one protects a feature. Roles are data.
 - **The branch is set on the user, not the role.** One Branch role serves all three branches. A policy checks that the shipment belongs to the user’s branch.
+- **A destination with STOs cannot move to another branch**, because the other branch would then see them.
 - **One login per person.** A shared branch account would hide who made a change.
+- **An email is verified** by its link, or when an admin saves the user.
 - **The Admin role cannot be deleted**, and at least one active admin must remain.
 
 ### Change history
 
-Every change records the user, their branch, the time, the field, the old value and the new value. This includes SAP uploads and changes to roles and permissions. Nobody can edit or delete the history in the system.
+Every change records the user, their branch, the time, the field, the old value and the new value. This includes SAP uploads and changes to roles and permissions. Nobody can edit or delete the history in the system, and the clean-up command of the history package is turned off.
 
 ## 7. Screens and dashboard
 
@@ -351,11 +359,11 @@ The system is one Laravel application with React screens. Versions were checked 
 | Live updates            | Laravel Reverb and Echo    | Reverb 1                    |
 | Large table             | TanStack Table             | 9                           |
 | Background jobs         | Laravel queue on MySQL     | Included                    |
-| Tests                   | Pest                       | 5                           |
+| Tests                   | PHPUnit                    | 12                          |
 
 ### Create the project
 
-Install PHP, Composer, the Laravel installer, Node.js and MySQL first. Then create the app, and choose the React starter kit, MySQL and Pest when asked.
+Install PHP, Composer, the Laravel installer, Node.js and MySQL first. Then create the app, and choose the React starter kit, MySQL and PHPUnit when asked.
 
 ```bash
 laravel new sto-vizmin
@@ -381,7 +389,41 @@ composer run dev
 - Use Form Requests for validation and Action classes for the business rules, so controllers stay short.
 - Read SAP files in a queued job, so a large upload does not block the screen.
 
-Sources: Laravel starter kits, Laravel broadcasting, Spatie Permission, Spatie Activitylog
+### Production on Laravel Cloud
+
+Settings were checked in the Laravel Cloud documentation on December 25, 2026, but not yet on a real server.
+
+| Part         | Setting                                                                                                                    |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| Environment  | `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` with https, `LOG_LEVEL=warning`. Keep a safe copy of `APP_KEY`          |
+| Build        | `composer install --no-dev`, `npm ci --audit false`, `npm run build`, `php artisan optimize`                               |
+| Deploy       | `php artisan migrate --force`                                                                                              |
+| Database     | MySQL in the same region as the app. `SESSION_DRIVER`, `CACHE_STORE` and `QUEUE_CONNECTION` are `database`                 |
+| Files        | A private bucket as the default disk. Do not set `FILESYSTEM_DISK=local`, because files on the server are lost on a deploy |
+| Queue        | `php artisan queue:work` always running, with 512 MB of memory. Do not let it scale to zero                                |
+| Live updates | A Reverb WebSocket application. Deploy again after attaching it, so the assets get its settings                            |
+| Email        | Resend, or an SMTP account in the `MAIL_` settings. Without it, forgotten passwords are changed by an admin                |
+| HTTP timeout | 60 seconds, for the replen upload and the smaller exports                                                                  |
+
+The package for the bucket, `league/flysystem-aws-s3-v3`, is installed. Resend also needs `resend/resend-laravel`, which is not installed yet.
+
+**First deploy**
+
+1. Set `ADMIN_NAME`, `ADMIN_EMAIL` and a strong `ADMIN_PASSWORD`.
+2. Run `php artisan db:seed --force` once. It adds the roles, the master data and one admin.
+3. Log in, then remove `ADMIN_PASSWORD` from the settings.
+4. Import the old data as in section 13, from an office computer that is connected to the new database. Turn on the public endpoint of the database only while it runs.
+
+Start with an empty database. Do not copy a development one, because it has test accounts.
+
+**Backup and restore**
+
+- **Daily:** turn on automated backups for the database, and keep them for 30 days. Make one by hand before an import or a big update.
+- **Restore:** a backup is restored into a new database cluster. Check it, connect the app to it and deploy again. Delete the old cluster only after everything is checked.
+- **Test:** restore one backup before go-live, then once every three months. Compare the number of STOs, containers and history lines.
+- **Files in the bucket** are not in the database backup. Keep the SAP, replen and old Excel files in the office too.
+
+Sources: Laravel Cloud documentation, Laravel starter kits, Laravel broadcasting, Spatie Permission, Spatie Activitylog
 
 ## 10. Build order
 

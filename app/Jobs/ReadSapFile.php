@@ -94,7 +94,7 @@ class ReadSapFile implements ShouldQueue
 
         // The user chose the columns of this table, so it is not searched again.
         if ($sapImport->mapping === null || $sapImport->sheet === null) {
-            $layout = $findColumns->handle($sapImport->fullPath());
+            $layout = $sapImport->readFile($findColumns->handle(...));
             $mapping = $findColumns->suggest($layout['columns']);
             $isMissing = fn (SapField $field): bool => $field->isRequired() && ! isset($mapping[$field->value]);
 
@@ -112,12 +112,12 @@ class ReadSapFile implements ShouldQueue
             $sapImport->update(['mapping' => $mapping]);
         }
 
-        $rows = $readRows->handle(
-            $sapImport->fullPath(),
+        $rows = $sapImport->readFile(fn (string $path): array => $readRows->handle(
+            $path,
             (string) $sapImport->sheet,
             (int) $sapImport->title_row,
             $sapImport->mapping ?? [],
-        );
+        ));
 
         if ($rows === []) {
             throw new DomainException(__('No rows with an STO #, DR # or CV Ref. were found below the titles.'));

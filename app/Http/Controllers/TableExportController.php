@@ -73,8 +73,8 @@ class TableExportController extends Controller
     {
         Gate::authorize('download', $reportExport);
 
-        abort_unless(Storage::disk('local')->exists($reportExport->path), 404);
+        abort_unless(Storage::disk()->exists($reportExport->path), 404);
 
-        return Storage::disk('local')->download($reportExport->path, $reportExport->file_name);
+        return Storage::disk()->download($reportExport->path, $reportExport->file_name);
     }
 }

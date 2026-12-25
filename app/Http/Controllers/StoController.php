@@ -129,6 +129,7 @@ class StoController extends Controller
                 'destinationId' => (string) $sto->destination_id,
                 'stoDate' => $sto->sto_date?->format('Y-m-d'),
                 'transmittalDate' => $sto->transmittal_date?->format('Y-m-d'),
+                'lockedItems' => $sto->lockedProductsFor($request->user())->keys(),
             ],
             ...$this->formOptions($request),
         ]);

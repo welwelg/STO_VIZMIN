@@ -40,6 +40,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'Branch' => [
             PermissionName::ViewShipments,
             PermissionName::UpdateArrivals,
+            PermissionName::CorrectArrivals,
             PermissionName::ViewReports,
             PermissionName::ExportReports,
         ],

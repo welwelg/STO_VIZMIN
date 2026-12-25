@@ -198,8 +198,7 @@ class ArrivalTest extends TestCase
         $this->actingAs($second);
         $this->save($trip, 1, ['delivered_date' => '2026-12-11'])->assertSessionHasErrors($message);
         $this->save($trip, 1, ['vessel' => 'X'])->assertSessionHasErrors($message);
-        $this->save($trip, 2, ['delivered_date' => '2026-12-11', 'reason' => 'Typo'])->assertForbidden();
-        $this->save($trip, 3, ['delivered_date' => '2026-12-11', 'reason' => 'Typo'])->assertForbidden();
+        $this->save($trip, 3, ['delivered_date' => '2026-12-11', 'reason' => 'Typo'])->assertSessionHasErrors($message);
 
         $this->assertSame(['2026-12-10', null, $entries], [$trip->fresh()->delivered_date->toDateString(), $trip->fresh()->vessel, Activity::count()]);
     }
