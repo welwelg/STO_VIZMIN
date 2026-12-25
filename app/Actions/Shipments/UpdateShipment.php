@@ -17,17 +17,6 @@ use Illuminate\Validation\ValidationException;
 class UpdateShipment
 {
     /**
-     * The movements of a trip in order. Each needs the one before it.
-     */
-    private const array MOVEMENTS = [
-        'date_dispatched' => 'date dispatched',
-        'atd' => 'ATD',
-        'ata_port' => 'ATA port',
-        'discharged_date' => 'discharged date',
-        'delivered_date' => 'delivered date',
-    ];
-
-    /**
      * Schedule changes that go in the timeline, next to the movements.
      */
     private const array SCHEDULES = [
@@ -40,6 +29,7 @@ class UpdateShipment
 
     public function __construct(
         private LockShipment $lockShipment,
+        private CheckMovements $checkMovements,
         private SetShipmentStatus $setStatus,
         private RecordShipmentEvent $recordEvent,
     ) {}
@@ -63,7 +53,7 @@ class UpdateShipment
             }
 
             $this->matchDispatchDateAndStatus($shipment);
-            $this->checkMovements($shipment);
+            $this->checkMovements->handle($shipment);
             $this->setStatus->handle($shipment);
 
             // Only the version is new, so there is nothing to save.
@@ -116,56 +106,13 @@ class UpdateShipment
     }
 
     /**
-     * Each date needs the one before it, and cannot be earlier than it.
-     * The same day is allowed.
-     */
-    private function checkMovements(Shipment $shipment): void
-    {
-        $fields = array_keys(self::MOVEMENTS);
-
-        foreach (array_slice($fields, 1) as $position => $field) {
-            $previous = $fields[$position];
-
-            if ($shipment->getAttribute($field) === null) {
-                continue;
-            }
-
-            $names = ['date' => self::MOVEMENTS[$field], 'previous' => self::MOVEMENTS[$previous]];
-
-            if ($shipment->getAttribute($previous) === null) {
-                $this->reject($shipment, $previous, $field, $shipment->isDirty($field)
-                    ? __('Enter the :previous first.', $names)
-                    : __('Clear the :date first.', $names));
-            }
-
-            if ($shipment->getAttribute($field) < $shipment->getAttribute($previous)) {
-                $this->reject($shipment, $previous, $field, __('The :date cannot be earlier than the :previous.', $names));
-            }
-        }
-    }
-
-    /**
-     * Show the message at the field the user changed.
-     */
-    private function reject(Shipment $shipment, string $previous, string $field, string $message): never
-    {
-        $changed = match (true) {
-            $shipment->isDirty($field) => $field,
-            $previous === 'date_dispatched' && $shipment->isDirty('warehouse_status_id') && $shipment->date_dispatched === null => 'warehouse_status_id',
-            default => $previous,
-        };
-
-        throw ValidationException::withMessages([$changed => $message]);
-    }
-
-    /**
      * @return list<string>
      */
     private function describeChanges(Shipment $shipment, ?string $reason): array
     {
         $events = [];
 
-        foreach ([...self::MOVEMENTS, ...self::SCHEDULES] as $field => $name) {
+        foreach ([...CheckMovements::MOVEMENTS, ...self::SCHEDULES] as $field => $name) {
             if (! $shipment->isDirty($field)) {
                 continue;
             }

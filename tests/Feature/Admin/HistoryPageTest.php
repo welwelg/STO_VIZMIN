@@ -57,6 +57,7 @@ class HistoryPageTest extends TestCase
                 ->where('event', 'updated')
                 ->where('type', 'User')
                 ->where('record', "Ana Cruz ({$admin->email})")
+                ->where('isOldData', false)
                 ->where('changes', [['field' => 'Name', 'old' => 'Ana Admin', 'new' => 'Ana Cruz']])
                 ->hasAll(['id', 'date']))
             ->where('entries.data.1.event', 'created')

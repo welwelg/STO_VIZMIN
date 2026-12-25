@@ -40,6 +40,8 @@ export type HistoryEntry = {
     event: string | null;
     type: string | null;
     record: string | null;
+    /** Came from the old monthly Excel files. */
+    isOldData: boolean;
     /** A secret field, such as a password, has no old value. */
     changes: { field: string; old?: string | null; new: string | null }[];
 };

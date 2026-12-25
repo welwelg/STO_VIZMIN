@@ -35,7 +35,7 @@ class UpdateShipmentRequest extends FormRequest
             return $update;
         }
 
-        $notAllowed = array_diff(array_keys($this->only(array_keys($this->fieldRules()))), $shipment->editableFields($this->user()));
+        $notAllowed = array_diff(array_keys($this->only(array_keys(self::fieldRules($shipment)))), $shipment->editableFields($this->user()));
 
         return $notAllowed === [] ? Response::allow() : Response::deny();
     }
@@ -50,7 +50,7 @@ class UpdateShipmentRequest extends FormRequest
         return [
             'version' => ['required', 'integer'],
             'reason' => [$this->correctsArrival() ? 'required' : 'exclude', 'string', 'max:300'],
-            ...array_map(fn (array $rules): array => ['sometimes', ...$rules], $this->fieldRules()),
+            ...array_map(fn (array $rules): array => ['sometimes', ...$rules], self::fieldRules($this->shipment())),
         ];
     }
 
@@ -99,11 +99,12 @@ class UpdateShipmentRequest extends FormRequest
     }
 
     /**
+     * The rules of each field. The import of old data uses them too.
+     *
      * @return array<string, list<mixed>>
      */
-    private function fieldRules(): array
+    public static function fieldRules(Shipment $shipment): array
     {
-        $shipment = $this->shipment();
         $date = ['nullable', 'date_format:Y-m-d'];
         // It already happened. Only planned dates, such as the latest ETA, can be ahead.
         $actual = [...$date, 'before_or_equal:today'];

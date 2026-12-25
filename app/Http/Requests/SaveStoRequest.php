@@ -20,6 +20,8 @@ use Illuminate\Validation\Validator;
 
 class SaveStoRequest extends FormRequest
 {
+    public const array CRITICAL_RDD_RULES = ['nullable', 'string', 'max:2000'];
+
     public function authorize(): Response
     {
         $sto = $this->sto();
@@ -36,12 +38,14 @@ class SaveStoRequest extends FormRequest
     public function rules(): array
     {
         $sto = $this->sto();
+        $details = self::detailRules($sto);
+        $details['destination_id'][] = $this->ownBranchOnly();
 
         return [
             'version' => $sto->exists ? ['required', 'integer'] : ['exclude'],
-            ...($this->user()->can(PermissionName::ManageStos) ? $this->detailRules($sto) : []),
+            ...($this->user()->can(PermissionName::ManageStos) ? $details : []),
             ...($this->user()->can(PermissionName::EditCriticalRdd)
-                ? ['critical_rdd' => ['present', 'nullable', 'string', 'max:2000']]
+                ? ['critical_rdd' => ['present', ...self::CRITICAL_RDD_RULES]]
                 : []),
         ];
     }
@@ -125,18 +129,17 @@ class SaveStoRequest extends FormRequest
     }
 
     /**
-     * @return array<string, ValidationRule|array<mixed>|string>
+     * The rules of an STO with its DRs and items. The import of old data uses
+     * them too.
+     *
+     * @return array<string, list<mixed>>
      */
-    private function detailRules(Sto $sto): array
+    public static function detailRules(Sto $sto): array
     {
         return [
             'sto_number' => ['required', 'string', 'max:50', Rule::unique(Sto::class)->ignore($sto)],
             'source_plant_id' => ['required', 'integer', SourcePlant::selectableRule($sto->source_plant_id)],
-            'destination_id' => [
-                'bail', 'required', 'integer',
-                Destination::selectableRule($sto->destination_id),
-                $this->ownBranchOnly(),
-            ],
+            'destination_id' => ['bail', 'required', 'integer', Destination::selectableRule($sto->destination_id)],
             'source_area' => ['nullable', 'string', 'max:100'],
             'sto_date' => ['nullable', 'date_format:Y-m-d'],
             'transmittal_date' => ['nullable', 'date_format:Y-m-d'],

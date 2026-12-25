@@ -30,7 +30,7 @@ Status words: **Done** means its "Done when" is met. **Partial** means it can be
 | 7B   | SAP preview and confirm          | Partial     | Yes    |
 | 8A   | Dashboard                        | Partial     | Yes    |
 | 8B   | Full table and export            | Partial     | Yes    |
-| 9A   | Move the old data                | Not started | -      |
+| 9A   | Move the old data                | Partial     | Yes    |
 | 9B   | Go-live check                    | Not started | -      |
 | -    | Replen upload                    | Done        | Yes    |
 
@@ -177,6 +177,20 @@ Everything is built, but without a real SAP file. It becomes done together with 
 - [x] Tried with 12,264 made-up rows. The month on the screen, in the file and on the dashboard had the same trips and quantity
 - [ ] Compare one exported month with the real December 2026 Excel file
 
+### Phase 9A: move the old data (partial)
+
+The command is `php artisan old-data:import`. The rules are in section 13 of the workflow.
+
+- [x] Dry run first, with an Excel report of every row: added, skipped, unclear or rejected
+- [x] Rows grouped into trips, with trips carried over to the next month added once
+- [x] Unclear rows are listed and not guessed
+- [x] Same rules as the screens
+- [x] Running it twice adds nothing twice. Imported records are marked in the change history
+- [x] Totals compared by month, source plant and destination
+- [x] Tried on a separate copy of the MySQL database, with made-up files
+- [ ] Study the real old files, and decide what is unclear in them
+- [ ] Import into the real database
+
 ### Replen upload (done)
 
 This reads the Planner's replenishment Excel file. It is not the SAP upload of phase 7. The rules are in section 12 of the workflow.
@@ -189,7 +203,6 @@ This reads the Planner's replenishment Excel file. It is not the SAP upload of p
 
 ## Not started
 
-- [ ] **Phase 9A: move the old data.** Needs the old monthly Excel files
 - [ ] **Phase 9B: go-live check.** Needs a server, daily backups and a user guide
 
 Small items before go-live:
@@ -211,7 +224,7 @@ These are new questions from the audit. The older ones are in section 11 of the 
 
 | Check                              | Result     |
 | ---------------------------------- | ---------- |
-| Tests                              | 388 passed |
+| Tests                              | 422 passed |
 | PHPStan                            | No errors  |
 | TypeScript (`npm run types:check`) | No errors  |
 | `npm run check`                    | No errors  |
@@ -225,6 +238,8 @@ Phase 7B was tried the same way: confirm, replace a different CV, split 600 and 
 Phase 8A was tried in Chrome with made-up trips: all 109 numbers of one month were equal to the list they open. Also tried: a Cebu user on a phone size in dark mode, and a user who may see reports but not containers. With 3,000 trips in the month, the count itself took under 0.1 seconds.
 
 Phase 8B was tried in Chrome with 12,264 made-up rows and a real queue worker: sorting, pages, scrolling, both exports, a phone size in dark mode, and a user who may only see reports. A page took 0.1 to 0.2 seconds. A file of 12,264 rows took about 30 seconds and 270 MB of memory, so allow the queue worker 512 MB. One file holds up to 20,000 rows.
+
+Phase 9A was tried on a separate copy of the MySQL database with 132 made-up containers, and on SQLite with 732. The totals were the same as in the files, and a second run added nothing. Saving takes about 0.1 seconds for each container.
 
 Not checked in this audit: a real SAP file; the other screens in a browser, on a phone and in dark mode; two people saving at the same time on MySQL; and the numbers against the real Excel file.
 
@@ -240,3 +255,4 @@ Not checked in this audit: a real SAP file; the other screens in a browser, on a
 | Dec 25, 2026 | Phase 8A: the dashboard numbers open the trips behind them                          |
 | Dec 25, 2026 | Warning to review and approve the same CV on two containers of one month            |
 | Dec 25, 2026 | Phase 8B: sorting, Excel export, and the full table opens with `reports.view`       |
+| Dec 25, 2026 | Phase 9A built: import of the old Excel files. Still needs the real files           |

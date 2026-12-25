@@ -258,6 +258,11 @@ function EntryRecord({ entry }: { entry: HistoryEntry }) {
                 {entry.type ?? 'Record'} {event}
             </p>
             <p className="text-sm text-muted-foreground">{entry.record}</p>
+            {entry.isOldData && (
+                <p className="text-sm text-muted-foreground">
+                    Imported from the old Excel files
+                </p>
+            )}
         </div>
     );
 }
