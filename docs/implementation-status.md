@@ -36,7 +36,6 @@ Status words: **Done** means its "Done when" is met. **Partial** means it can be
 
 ## Fix first
 
-- [ ] **Push phase 7.** 7A and 7B are committed on the branch `feature/sap-upload`, but only on this computer. The earlier phases are merged into `main` on GitHub.
 - [ ] **Protect finished trips from deletion.** Monitoring cannot change a delivered date, but can delete the whole delivered trip. The branch dates and the timeline are lost. Only the change history keeps a record. See [DeleteShipment.php](../app/Actions/Shipments/DeleteShipment.php).
 - [ ] **Stop a destination in use from moving to another branch.** If PFC CEBU is moved to Iloilo, its old trips stay with Cebu, but Iloilo can now open their STOs. Block the change, or move the trips too. See [SaveMasterRecord.php](../app/Actions/MasterData/SaveMasterRecord.php).
 - [ ] **Do not seed the test user on the real server.** `DatabaseSeeder` creates an active `test@example.com` account with an easy password. It has no role, but it can log in. See [DatabaseSeeder.php](../database/seeders/DatabaseSeeder.php).
@@ -89,6 +88,7 @@ Status words: **Done** means its "Done when" is met. **Partial** means it can be
 - [x] Timeline and change history on each trip
 - [x] If two people edit the same trip, the second save is stopped
 - [ ] Upcoming, active or closed on monitoring periods, as in section 8 of the workflow
+- [x] Warning on containers with the same CV Ref. in one month, until someone reviews and approves it
 
 ### Phase 5: dispatch plan (done)
 
@@ -143,9 +143,10 @@ Everything is built, but without a real SAP file. It becomes done together with 
 
 - [x] The preview filters the rows by result, and by what is left to do, 50 on a page
 - [x] One button saves all clear matches in the queue, with the progress on the page
-- [x] Unclear rows are decided one by one: the quantity per container, keep the saved value or use SAP, the DR, and same trip or new trip. Nothing is chosen beforehand
+- [x] Unclear rows are decided one by one: the quantity per container, the DR, and same trip or new trip. Nothing is chosen beforehand
 - [x] The CV Ref., SD Ref. and DR numbers are saved with the timeline of the container and the change history
-- [x] A row is compared again right before saving, so a newer value is never overwritten
+- [x] SAP always wins over a different saved CV Ref. or SD Ref. The page says how many values are replaced, and the timeline keeps the old one
+- [x] A row is compared again right before saving. If something changed after the preview, it is shown again first
 - [x] Confirming or deciding twice saves once
 - [x] Quantities and splits use the actions of phase 4
 - [x] Past uploads are listed with the user, the time and the counts
@@ -158,9 +159,10 @@ Everything is built, but without a real SAP file. It becomes done together with 
 - [x] Warehouse and vessel status by source plant and destination, for the three groups
 - [x] Month selector, and carry-over trips shown separately
 - [x] Counts trips, not STO rows. Discharged stays under at destination port until delivered
-- [ ] Click a number to open the trips behind it
-- [ ] Compare with the December 2026 Excel totals. The system has no trips now
-- [ ] Try it with several thousand trips
+- [x] Click a number to open the trips behind it, on the Containers page. The dashboard and the list use the same conditions, in [TripFigure.php](../app/Enums/TripFigure.php)
+- [x] Tried with 6,132 made-up trips, 3,000 of them in one month
+- [ ] Compare the real December 2026 trips with the Excel totals. The system only has a few newly booked trips now. Made-up trips with the same totals gave the same numbers in every row
+- [x] "For dispatch" counts the trips at ONSITE: at the warehouse to be dispatched, but not left yet
 
 ### Phase 8B: full table and export (partial)
 
@@ -194,7 +196,7 @@ Small items before go-live:
 
 These are new questions from the audit. The older ones are in section 11 of the workflow.
 
-- [ ] Is ONSITE the "for dispatch" of the monthly report? The dashboard assumes yes.
+- [ ] Is a container with a dispatch schedule, but not yet ONSITE, still newly booked in the monthly report? The dashboard assumes yes. The replen file gives most containers a schedule.
 - [ ] Should a trip without a shipping line and vessel be FOR BOOKING instead of BOOKED?
 - [ ] Is AT ORIGIN PORT still needed? A dispatched trip stays at DISPATCHED until it has an ATD.
 - [ ] Should Planners upload the replen file themselves? They cannot now, because it needs `shipments.manage`.
@@ -204,7 +206,7 @@ These are new questions from the audit. The older ones are in section 11 of the 
 
 | Check                              | Result                                                         |
 | ---------------------------------- | -------------------------------------------------------------- |
-| Tests                              | 363 passed                                                     |
+| Tests                              | 371 passed                                                     |
 | PHPStan                            | No errors                                                      |
 | TypeScript (`npm run types:check`) | No errors                                                      |
 | `npm run check`                    | Fails only on the formatting of the workflow and prompts files |
@@ -213,7 +215,9 @@ Phase 6B was also tried in Chrome with a Cebu, an Iloilo and a Monitoring user, 
 
 Phase 7A was tried in Chrome with a real queue worker, on a phone size and in dark mode. A made-up file of 20,000 rows took about 27 seconds.
 
-Phase 7B was tried the same way: confirm, keep a conflict, split 600 and 400, load on a returning container, and save from an old page. Saving takes about 0.08 seconds for each container, so 3,000 containers would take about 4 minutes.
+Phase 7B was tried the same way: confirm, replace a different CV, split 600 and 400, load on a returning container, and save from an old page. Saving takes about 0.08 seconds for each container, so 3,000 containers would take about 4 minutes.
+
+Phase 8A was tried in Chrome with made-up trips: all 109 numbers of one month were equal to the list they open. Also tried: a Cebu user on a phone size in dark mode, and a user who may see reports but not containers. With 3,000 trips in the month, the count itself took under 0.1 seconds.
 
 Not checked in this audit: a real SAP file; the other screens in a browser, on a phone and in dark mode; two people saving at the same time on MySQL; and the numbers against the real Excel file.
 
@@ -226,3 +230,5 @@ Not checked in this audit: a real SAP file; the other screens in a browser, on a
 | Dec 25, 2026 | Phases 2 to 8B committed. Replen upload and other built rules added to the workflow |
 | Dec 25, 2026 | Phase 7A built: SAP upload and matching. Still needs a check with a real SAP file   |
 | Dec 25, 2026 | Phase 7B built: SAP preview and confirm. Still needs a check with a real SAP file   |
+| Dec 25, 2026 | Phase 8A: the dashboard numbers open the trips behind them                          |
+| Dec 25, 2026 | Warning to review and approve the same CV on two containers of one month            |

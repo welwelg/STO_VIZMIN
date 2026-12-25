@@ -45,6 +45,7 @@ One trip is one container load, and it can carry many STOs and DRs.
 - **One trip, one branch.** All STOs on a trip must go to destinations of the same branch.
 - **Repeated items.** The same item code can appear twice under one DR. Keep both lines.
 - **CV Ref. is not unique.** The same container can return in another month, so each trip has its own ID.
+- **Same CV Ref. twice in one month.** It is saved, with a “to be reviewed” warning on both containers. Someone with `shipments.manage` checks it, then approves it or changes the CV Ref. The warning comes back when another container gets that CV.
 - **Trip numbers do not reset** when a new month starts.
 - **DR to follow.** An STO can enter the system without a DR. Its DR status is TO_FOLLOW until SAP provides the number.
 - **CRITICAL-RDD is free text.** Store the Planner’s exact words. The system never computes it, and general notes stay in a separate field.
@@ -114,7 +115,7 @@ The user downloads the Excel file from SAP and uploads it. The system fills in t
 | One CV for the STO | MATCHED | Ready to confirm |
 | Several CVs, different DRs | MATCHED | Match by STO # + DR # |
 | Several CVs for the same STO and DR | MULTIPLE_MATCH | User enters the quantity per container |
-| CV differs from the saved CV | CONFLICT | User keeps the current CV or uses SAP |
+| CV differs from the saved CV | CONFLICT | Ready to confirm. SAP replaces the saved CV |
 | Same value as saved | NO_CHANGE | Nothing to do |
 | STO not in the system or no CV yet | UNMATCHED | Left as it is; try the next upload |
 | DR to follow, one DR found | TO_FOLLOW_RESOLVED | User confirms the DR |
@@ -128,7 +129,9 @@ These cases are also left to the user:
 - The STO is in the system but not loaded on a trip yet.
 - One CV was found, but the STO or DR is loaded on several trips. The result is MULTIPLE_MATCH.
 - SAP has several CVs or SD Refs. for one trip. The result is MULTIPLE_MATCH.
-- The SD Ref. differs from the saved one. The result is CONFLICT.
+- A container has a saved CV, and SAP gives its STOs different ones. The result is CONFLICT.
+
+SAP always wins over a different saved CV Ref. or SD Ref. The user can still change them afterwards on the container page.
 
 ### Reading the file
 
@@ -143,11 +146,11 @@ The user needs `sap.import` and `branches.view_all`, because the file holds ever
 
 ### Saving
 
-- **Confirm all** saves only the clear matches. It fills in blank fields and never replaces a saved value.
+- **Confirm all** saves the clear matches, and the page says how many replace a saved value. A field that is blank in SAP keeps its saved value.
+- **A value changed by hand** is replaced again by the next confirm, if SAP still has another one.
 - **Each row is compared again just before it is saved.** If the STO or container changed after the preview, the row is updated and left for the user.
 - **SAP has a row for each item**, so the rows with the same STO #, DR #, CV Ref. and SD Ref. are decided together.
 - **Choosing a DR** saves only its number. The row is then compared again, and can still need a confirm or a container.
-- **Keeping a saved CV** also leaves out the SD Ref. of the CV from SAP.
 - **Choosing a container** also sets the quantities. What is not loaded yet is used first, then what is in the container without a CV. A container that already has another CV of the same split gives nothing up.
 - **A container with nothing left is deleted**, but not when it already left the warehouse.
 - **After the first saved row**, the upload cannot be removed and its columns cannot be changed. It shows where the values came from.
@@ -233,11 +236,13 @@ Screen design is on hold, so build plain working screens first. The rules, data 
 
 The dashboard repeats the current monthly report, by source plant and destination:
 
-- **Warehouse status:** number of trips and STO quantity for dispatched, for dispatch and newly booked.
+- **Warehouse status:** number of trips and STO quantity for dispatched, for dispatch and newly booked. For dispatch is ONSITE: at the warehouse to be dispatched, but not left yet. A dispatch schedule alone is still newly booked.
 - **Vessel status:** number of trips at port of origin, in transit, at destination port and delivered.
 - **Groups:** Kalawaan and Marilao, tollers (Pet Plant, TFAC, Innopack, IPIC), and all shipments to VisMin.
 
 Discharged trips count under at destination port until they are delivered. Count trips, not STO rows, so a container with three STOs counts once.
+
+A trip counts under the plant and destination of its primary STO, in its own month. Trips carried over from earlier months are shown separately. Clicking a number opens the Containers page with exactly the trips behind it, for users who may view containers.
 
 ## 8. Database
 
@@ -393,7 +398,6 @@ These do not block phases 1 to 4. Until they are answered, build with the assump
 - [ ] Can one truck have two trips with the same call time? Assumed yes, without a warning.
 - [ ] Are repeated items under one DR correct, or double entries? Assumed correct.
 - [ ] What are the exact SAP Excel columns? Phase 7 was built without a sample file. Assumed one row per item, with an STO #, a DR # and a CV Ref. column.
-- [ ] When the user keeps the saved CV, is the SD Ref. from SAP left out too? Assumed yes, because it belongs to the other CV.
 - [ ] Is the SD Ref. one per container? Assumed yes. If it is one per DR, rows of a shared container will show as MULTIPLE_MATCH.
 - [ ] Does SAP write STO and DR numbers with zeros at the front? Assumed the same as in the system, because 0080000001 and 80000001 are treated as different.
 
