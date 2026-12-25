@@ -2,20 +2,21 @@
 
 namespace App\Providers;
 
-/* @chisel-registration */
-
-use App\Actions\Fortify\CreateNewUser;
-/* @end-chisel-registration */
 use App\Actions\Fortify\ResetUserPassword;
+use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
+use Laravel\Passkeys\Contracts\PasskeyUser;
+use Laravel\Passkeys\Passkeys;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -33,6 +34,7 @@ class FortifyServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureActions();
+        $this->configureAuthentication();
         $this->configureViews();
         $this->configureRateLimiting();
     }
@@ -43,9 +45,40 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureActions(): void
     {
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
-        /* @chisel-registration */
-        Fortify::createUsersUsing(CreateNewUser::class);
-        /* @end-chisel-registration */
+    }
+
+    /**
+     * Keep deactivated users out, whichever way they log in.
+     */
+    private function configureAuthentication(): void
+    {
+        Fortify::authenticateUsing(function (Request $request): ?User {
+            $credentials = $request->only(Fortify::username(), 'password');
+            $provider = Auth::createUserProvider(config('auth.guards.web.provider'));
+            $user = $provider?->retrieveByCredentials($credentials);
+
+            if (! $user instanceof User || ! $provider->validateCredentials($user, $credentials)) {
+                return null;
+            }
+
+            // Only said after a correct password, so it does not reveal who has an account.
+            if (! $user->is_active) {
+                throw ValidationException::withMessages([
+                    Fortify::username() => __('This account is deactivated. Please contact an admin.'),
+                ]);
+            }
+
+            // This only stores the same password in a newer format, so it is not a change to record.
+            activity()->withoutLogging(fn () => $provider->rehashPasswordIfRequired($user, $credentials));
+
+            return $user;
+        });
+
+        /* @chisel-passkeys */
+        Passkeys::authorizeLoginUsing(
+            fn (Request $request, PasskeyUser $user): bool => $user instanceof User && $user->is_active,
+        );
+        /* @end-chisel-passkeys */
     }
 
     /**
@@ -73,12 +106,6 @@ class FortifyServiceProvider extends ServiceProvider
             'status' => $request->session()->get('status'),
         ]));
         /* @end-chisel-email-verification */
-
-        /* @chisel-registration */
-        Fortify::registerView(fn () => Inertia::render('auth/register', [
-            'passwordRules' => Password::defaults()->toPasswordRulesString(),
-        ]));
-        /* @end-chisel-registration */
 
         /* @chisel-2fa */
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge'));

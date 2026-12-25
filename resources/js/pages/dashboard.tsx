@@ -1,26 +1,55 @@
-import { Head } from '@inertiajs/react';
-import { PlaceholderPattern } from '@/components/ui/placeholder-pattern';
+import { Head, Link, router } from '@inertiajs/react';
+import { CalendarDays } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { DeliveredByBranch } from '@/components/dashboard/delivered-by-branch';
+import type { Source } from '@/components/dashboard/report-table';
+import {
+    VesselTable,
+    WarehouseTable,
+} from '@/components/dashboard/report-table';
+import { TripSummary } from '@/components/dashboard/trip-summary';
+import { LiveUpdates } from '@/components/shipments/live-updates';
+import Heading from '@/components/heading';
+import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { formatNumber } from '@/lib/trip-counts';
 import { dashboard } from '@/routes';
+import { index as shipmentsIndex } from '@/routes/shipments';
+import { index as stosIndex } from '@/routes/stos';
+import type { MonthlyReport } from '@/types';
 
-export default function Dashboard() {
+const reloaded = ['report'];
+
+export default function Dashboard({
+    report,
+}: {
+    report: MonthlyReport | null;
+}) {
     return (
         <>
             <Head title="Dashboard" />
-            <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-                <div className="grid auto-rows-min gap-4 md:grid-cols-3">
-                    <div className="relative aspect-video overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
-                        <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-                    </div>
-                    <div className="relative aspect-video overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
-                        <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-                    </div>
-                    <div className="relative aspect-video overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
-                        <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-                    </div>
-                </div>
-                <div className="relative min-h-[100vh] flex-1 overflow-hidden rounded-xl border border-sidebar-border/70 md:min-h-min dark:border-sidebar-border">
-                    <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-                </div>
+
+            <div className="@container flex min-w-0 flex-1 flex-col gap-6 p-4">
+                {report ? (
+                    <>
+                        <LiveUpdates only={reloaded} />
+                        <Report report={report} />
+                    </>
+                ) : (
+                    <>
+                        <Heading title="Dashboard" />
+                        <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+                            Your account cannot view reports. Ask an admin if
+                            you need them.
+                        </p>
+                    </>
+                )}
             </div>
         </>
     );
@@ -34,3 +63,190 @@ Dashboard.layout = {
         },
     ],
 };
+
+function Report({ report }: { report: MonthlyReport }) {
+    const { month, months, plants, destinations, trips } = report;
+
+    const sourcesOf = (group: string): Source[] =>
+        plants
+            .filter((plant) => plant.group === group)
+            .map((plant) => ({
+                key: String(plant.id),
+                title: plant.code ?? plant.name,
+                subtitle: plant.code ? plant.name : undefined,
+                plantIds: [plant.id],
+            }));
+
+    const ownPlants = sourcesOf('kalawaan_marilao');
+    const tollers = sourcesOf('toller');
+    const allSources: Source[] = [
+        ...ownPlants,
+        {
+            key: 'tollers',
+            title: 'Tollers',
+            plantIds: tollers.flatMap((toller) => toller.plantIds),
+        },
+    ];
+
+    return (
+        <>
+            <div className="flex flex-wrap items-center justify-between gap-4 [&>header]:mb-0">
+                <Heading
+                    title={
+                        months.find((option) => option.value === month)
+                            ?.label ?? month
+                    }
+                    description="Trips and STO quantity by source plant and destination"
+                />
+                <MonthMenu month={month} months={months} />
+            </div>
+
+            <TripSummary trips={trips} />
+
+            {trips.length === 0 && <NoTrips report={report} />}
+            {report.carriedOver > 0 && <CarriedOver report={report} />}
+
+            <ReportSection title="Kalawaan and Marilao to VisMin">
+                <WarehouseTable
+                    sources={ownPlants}
+                    destinations={destinations}
+                    trips={trips}
+                />
+                <VesselTable
+                    sources={ownPlants}
+                    destinations={destinations}
+                    trips={trips}
+                />
+            </ReportSection>
+
+            <ReportSection title="Tollers to VisMin">
+                <WarehouseTable
+                    sources={tollers}
+                    destinations={destinations}
+                    trips={trips}
+                />
+                <VesselTable
+                    sources={tollers}
+                    destinations={destinations}
+                    trips={trips}
+                />
+            </ReportSection>
+
+            <ReportSection title="All shipments to VisMin">
+                <VesselTable
+                    sources={allSources}
+                    destinations={destinations}
+                    trips={trips}
+                />
+                <DeliveredByBranch destinations={destinations} trips={trips} />
+            </ReportSection>
+        </>
+    );
+}
+
+function MonthMenu({ month, months }: Pick<MonthlyReport, 'month' | 'months'>) {
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="outline">
+                    <CalendarDays />
+                    Change month
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                <DropdownMenuRadioGroup
+                    value={month}
+                    onValueChange={(next) =>
+                        router.get(
+                            dashboard.url({ query: { month: next } }),
+                            {},
+                            {
+                                only: ['report'],
+                                preserveState: true,
+                                preserveScroll: true,
+                            },
+                        )
+                    }
+                >
+                    {months.map((option) => (
+                        <DropdownMenuRadioItem
+                            key={option.value}
+                            value={option.value}
+                        >
+                            {option.label}
+                        </DropdownMenuRadioItem>
+                    ))}
+                </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+/** Says why the report is blank, and what is already encoded for the month. */
+function NoTrips({ report }: { report: MonthlyReport }) {
+    const { month, stos, canOpenStos } = report;
+    const count = `${formatNumber(stos.count)} ${stos.count === 1 ? 'STO' : 'STOs'}`;
+
+    return (
+        <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+            No trips are recorded for this month yet.
+            {stos.count > 0 && (
+                <>
+                    {' '}
+                    It has{' '}
+                    {canOpenStos ? (
+                        <Link
+                            href={stosIndex.url({ query: { month } })}
+                            className="font-medium text-foreground underline underline-offset-4"
+                        >
+                            {count}
+                        </Link>
+                    ) : (
+                        count
+                    )}{' '}
+                    with a total quantity of {formatNumber(stos.quantity)}.
+                </>
+            )}
+        </p>
+    );
+}
+
+/** Kept out of the counts, because each trip belongs to its own month. */
+function CarriedOver({ report }: { report: MonthlyReport }) {
+    const { month, carriedOver, canOpenStos } = report;
+    const count = `${formatNumber(carriedOver)} ${carriedOver === 1 ? 'trip' : 'trips'}`;
+
+    return (
+        <p className="text-sm text-muted-foreground">
+            Not counted here:{' '}
+            {canOpenStos ? (
+                <Link
+                    href={shipmentsIndex.url({ query: { month } })}
+                    className="font-medium text-foreground underline underline-offset-4"
+                >
+                    {count}
+                </Link>
+            ) : (
+                count
+            )}{' '}
+            carried over from earlier months.
+        </p>
+    );
+}
+
+function ReportSection({
+    title,
+    children,
+}: {
+    title: string;
+    children: ReactNode;
+}) {
+    return (
+        <section className="grid min-w-0 gap-3">
+            <h3 className="font-semibold">{title}</h3>
+            <div className="grid min-w-0 items-start gap-4 @min-[68rem]:grid-cols-2">
+                {children}
+            </div>
+        </section>
+    );
+}

@@ -1,0 +1,191 @@
+# STO VizMin: implementation status
+
+What is already built, what is missing, and what to fix. The rules are in [sto-vizmin-workflow.md](sto-vizmin-workflow.md) and the steps are in [implementation-prompts.md](implementation-prompts.md).
+
+Last audit: December 25, 2026, on branch `feature/user-management`.
+
+## How to update
+
+1. When a step is finished, tick its items here and change its status in the summary.
+2. Tick an item only after its test passes or you tried it on screen.
+3. Add one line to the [change log](#change-log).
+
+Status words: **Done** means its "Done when" is met. **Partial** means it can be used but something is missing. **Not started** means there is no code yet.
+
+## Summary
+
+| Step | Builds                           | Status      | In Git |
+| ---- | -------------------------------- | ----------- | ------ |
+| 0    | Project preparation              | Partial     | Yes    |
+| 1A   | Roles, permissions and branches  | Done        | Yes    |
+| 1B   | Change history                   | Done        | Yes    |
+| 2    | Master data                      | Done        | Yes    |
+| 3    | STOs, DRs and items              | Done        | Yes    |
+| 4A   | Trip and allocation rules        | Done        | Yes    |
+| 4B   | Containers screen                | Done        | Yes    |
+| 5    | Dispatch plan                    | Done        | Yes    |
+| 6A   | Vessel dates and statuses        | Done        | Yes    |
+| 6B   | Branch arrivals and live updates | Done        | Yes    |
+| 7A   | SAP upload and matching          | Not started | -      |
+| 7B   | SAP preview and confirm          | Not started | -      |
+| 8A   | Dashboard                        | Partial     | Yes    |
+| 8B   | Full table and export            | Partial     | Yes    |
+| 9A   | Move the old data                | Not started | -      |
+| 9B   | Go-live check                    | Not started | -      |
+| -    | Replen upload                    | Done        | Yes    |
+
+## Fix first
+
+- [ ] **Push the work.** Everything is committed, but the commits on this branch are only on this computer.
+- [ ] **Protect finished trips from deletion.** Monitoring cannot change a delivered date, but can delete the whole delivered trip. The branch dates and the timeline are lost. Only the change history keeps a record. See [DeleteShipment.php](../app/Actions/Shipments/DeleteShipment.php).
+- [ ] **Stop a destination in use from moving to another branch.** If PFC CEBU is moved to Iloilo, its old trips stay with Cebu, but Iloilo can now open their STOs. Block the change, or move the trips too. See [SaveMasterRecord.php](../app/Actions/MasterData/SaveMasterRecord.php).
+- [ ] **Do not seed the test user on the real server.** `DatabaseSeeder` creates an active `test@example.com` account with an easy password. It has no role, but it can log in. See [DatabaseSeeder.php](../database/seeders/DatabaseSeeder.php).
+
+## Implemented
+
+### Step 0: project preparation (partial)
+
+- [x] App renamed to STO VizMin
+- [x] Philippine time (Asia/Manila)
+- [x] Public registration turned off
+- [ ] Pest. The tests still use PHPUnit. Either switch, or change section 9 of the workflow to PHPUnit
+
+### Phase 1A: roles, permissions and branches (done)
+
+- [x] Fixed list of 15 permissions, and the Admin, Planner, Monitoring, Branch and Viewer roles
+- [x] Roles page: add, edit and delete roles, and tick their permissions
+- [x] Users page with several roles, a branch and an active switch
+- [x] Admin role is locked, and one active admin always remains
+- [x] Inactive users cannot log in, and are logged out if already inside
+
+### Phase 1B: change history (done)
+
+- [x] Records the user, branch, time, field, old value and new value
+- [x] Role and permission changes are recorded. Passwords and secrets are not
+- [x] Read-only History page with filters for user, date and type
+
+### Phase 2: master data (done)
+
+- [x] Branches, source plants, destinations, shipping lines, truckers, products and the three status lists
+- [x] Records in use cannot be deleted, only deactivated
+- [x] Built-in statuses can be renamed and moved, but not deleted
+- [ ] Encode the real truckers. The list is still empty
+
+### Phase 3: STOs, DRs and items (done)
+
+- [x] Add, edit, delete and search STOs by STO #, DR # or item code
+- [x] DR to follow, and the same item twice under one DR
+- [x] CRITICAL-RDD is saved exactly as typed and has its own permission
+- [x] A branch user reaches only STOs of their own branch, also by URL
+
+### Phase 4: trips, allocations and containers screen (done)
+
+- [x] One trip holds many STOs, marked PRIMARY or CO_LOAD
+- [x] An item can be split across trips, never above its quantity
+- [x] When the PRIMARY STO is taken off, the next STO becomes PRIMARY
+- [x] All STOs on a trip must go to the same branch
+- [x] The user chooses the month of a trip. Unfinished trips show as carry-over
+- [x] Search by CV with or without spaces and hyphens, and by STO, DR or item
+- [x] Timeline and change history on each trip
+- [x] If two people edit the same trip, the second save is stopped
+- [ ] Upcoming, active or closed on monitoring periods, as in section 8 of the workflow
+
+### Phase 5: dispatch plan (done)
+
+- [x] One row per trip by dispatch date, with its items
+- [x] Edit truck, plate, schedule, call time, status and remarks
+- [x] Lists of late trips and trips without a schedule
+- [x] Filters for date, plant, destination and status, and a print layout
+
+### Phase 6A: vessel dates and statuses (done)
+
+- [x] Original ETD and ETA never change after the first save
+- [x] Each date needs the one before it, and cannot be earlier than it
+- [x] Pier and overall status follow the dates
+- [x] Only an admin corrects a branch date, with a reason
+
+NEW, FOR BOOKING and AT ORIGIN PORT exist as overall statuses, but the system never sets them. A new trip starts at BOOKED, even without a shipping line or vessel. See [To confirm](#to-confirm).
+
+### Phase 6B: branch arrivals and live updates (done)
+
+- [x] A branch saves only ATA Port, discharged and delivered, and only on its own trips
+- [x] A tab that lists trips needing action. Trips in transit, which need an ATA, are not in it
+- [x] Branch arrivals page with the next missing date ready to fill in, easy to use on a phone
+- [x] Live updates with Reverb and Echo on the dashboard, containers, full table, dispatch plan and arrivals pages
+- [x] Date dispatched, ATD, ATA Port, discharged and delivered cannot be in the future. Only planned dates can
+- [x] Private channels per branch. A message carries only the trip number
+- [x] A page where someone is typing is not reloaded. It says that the trip changed
+- [x] Saving still works when Reverb is down, and pages catch up when it is back
+
+Live updates are sent when the details or dates of a trip change. Loading items, adding a container and deleting one still need a refresh on other screens.
+
+On the real server, `php artisan reverb:start` must always run, next to the web server and the queue worker. It needs its own `REVERB_` settings, and the assets must be built after these are set.
+
+### Phase 8A: dashboard (partial)
+
+- [x] Warehouse and vessel status by source plant and destination, for the three groups
+- [x] Month selector, and carry-over trips shown separately
+- [x] Counts trips, not STO rows. Discharged stays under at destination port until delivered
+- [ ] Click a number to open the trips behind it
+- [ ] Compare with the December 2026 Excel totals. The system has only 3 trips now
+- [ ] Try it with several thousand trips
+
+### Phase 8B: full table and export (partial)
+
+- [x] All 35 columns, one row per loaded item, with items that have no trip yet
+- [x] Search, filters, pages, and links to the trip or STO
+- [ ] Sorting by column
+- [ ] Export the table and the dashboard to Excel. The `reports.export` permission does nothing yet
+- [ ] Open the table with `reports.view`. It uses `shipments.view` now
+
+### Replen upload (done)
+
+This reads the Planner's replenishment Excel file. It is not the SAP upload of phase 7. The rules are in section 12 of the workflow.
+
+- [x] Upload an .xlsx file, check the preview, then import
+- [x] Adds products, STOs, DRs, items, and one container for each "# of CV"
+- [x] The same file twice adds nothing
+- [x] One wrong row stops the whole file, with its Excel row number
+- [x] Described in the workflow, including who may use it
+
+## Not started
+
+- [ ] **Phase 7A and 7B: SAP upload.** Needs a real SAP file first. CV Ref., SD Ref. and to-follow DR numbers are typed by hand for now
+- [ ] **Phase 9A: move the old data.** Needs the old monthly Excel files
+- [ ] **Phase 9B: go-live check.** Needs a server, daily backups and a user guide
+
+Small items before go-live:
+
+- [ ] Replace the Laravel welcome page at `/`, or send visitors to the login page
+- [ ] Remove the Repository and Documentation links in the sidebar. They open the Laravel starter kit
+
+## To confirm
+
+These are new questions from the audit. The older ones are in section 11 of the workflow.
+
+- [ ] Is ONSITE the "for dispatch" of the monthly report? The dashboard assumes yes.
+- [ ] Should a trip without a shipping line and vessel be FOR BOOKING instead of BOOKED?
+- [ ] Is AT ORIGIN PORT still needed? A dispatched trip stays at DISPATCHED until it has an ATD.
+- [ ] Should Planners upload the replen file themselves? They cannot now, because it needs `shipments.manage`.
+- [ ] Do Weeks Cover and STR Ref. belong to the item? The replen file gives them per item, but the workflow puts them on the STO.
+
+## Checks on December 25, 2026
+
+| Check                              | Result                                                         |
+| ---------------------------------- | -------------------------------------------------------------- |
+| Tests                              | 290 passed                                                     |
+| PHPStan                            | No errors                                                      |
+| TypeScript (`npm run types:check`) | No errors                                                      |
+| `npm run check`                    | Fails only on the formatting of the workflow and prompts files |
+
+Phase 6B was also tried in Chrome with a Cebu, an Iloilo and a Monitoring user, on a phone size and in dark mode.
+
+Not checked in this audit: the other screens in a browser, on a phone and in dark mode; two people saving at the same time on MySQL; and the numbers against the real Excel file.
+
+## Change log
+
+| Date         | Change                                                                              |
+| ------------ | ----------------------------------------------------------------------------------- |
+| Dec 25, 2026 | First audit. Phases 1 to 6A done; 6B, 8A and 8B partial                             |
+| Dec 25, 2026 | Phase 6B done: branch arrivals page and live updates                                |
+| Dec 25, 2026 | Phases 2 to 8B committed. Replen upload and other built rules added to the workflow |

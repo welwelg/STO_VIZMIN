@@ -67,6 +67,19 @@ class AuthenticationTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_the_public_cannot_register()
+    {
+        $this->get('/register')->assertNotFound();
+        $this->post('/register', [
+            'name' => 'Test User',
+            'email' => 'test@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ])->assertNotFound();
+
+        $this->assertDatabaseEmpty('users');
+    }
+
     public function test_users_can_logout()
     {
         $user = User::factory()->create();

@@ -1,5 +1,17 @@
-import { Link } from '@inertiajs/react';
-import { BookOpen, FolderGit2, LayoutGrid } from 'lucide-react';
+import { Link, usePage } from '@inertiajs/react';
+import {
+    Anchor,
+    BookOpen,
+    ClipboardList,
+    Container,
+    Database,
+    FolderGit2,
+    History,
+    LayoutGrid,
+    ShieldCheck,
+    Truck,
+    Users,
+} from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
@@ -14,13 +26,72 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { index as historyIndex } from '@/routes/admin/history';
+import { index as masterDataIndex } from '@/routes/admin/master-data';
+import { index as rolesIndex } from '@/routes/admin/roles';
+import { index as usersIndex } from '@/routes/admin/users';
+import { index as arrivalsIndex } from '@/routes/arrivals';
+import { index as dispatchIndex } from '@/routes/dispatch';
+import { index as shipmentsIndex } from '@/routes/shipments';
+import { index as stosIndex } from '@/routes/stos';
 import type { NavItem } from '@/types';
 
-const mainNavItems: NavItem[] = [
+/** Leave out the permission for pages that everyone may open. */
+type GuardedNavItem = NavItem & { permission?: string };
+
+const mainNavItems: GuardedNavItem[] = [
     {
         title: 'Dashboard',
         href: dashboard(),
         icon: LayoutGrid,
+    },
+    {
+        title: 'STO monitoring',
+        href: shipmentsIndex(),
+        icon: Container,
+        permission: 'shipments.view',
+    },
+    {
+        title: 'Dispatch plan',
+        href: dispatchIndex(),
+        icon: Truck,
+        permission: 'shipments.view',
+    },
+    {
+        title: 'Branch arrivals',
+        href: arrivalsIndex(),
+        icon: Anchor,
+        permission: 'arrivals.update',
+    },
+    {
+        title: 'STOs',
+        href: stosIndex(),
+        icon: ClipboardList,
+        permission: 'shipments.view',
+    },
+    {
+        title: 'Master data',
+        href: masterDataIndex(),
+        icon: Database,
+        permission: 'master_data.manage',
+    },
+    {
+        title: 'Users',
+        href: usersIndex(),
+        icon: Users,
+        permission: 'users.manage',
+    },
+    {
+        title: 'Roles',
+        href: rolesIndex(),
+        icon: ShieldCheck,
+        permission: 'roles.manage',
+    },
+    {
+        title: 'History',
+        href: historyIndex(),
+        icon: History,
+        permission: 'activity.view',
     },
 ];
 
@@ -38,6 +109,8 @@ const footerNavItems: NavItem[] = [
 ];
 
 export function AppSidebar() {
+    const { permissions } = usePage().props.auth;
+
     return (
         <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>
@@ -53,7 +126,12 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent>
-                <NavMain items={mainNavItems} />
+                <NavMain
+                    items={mainNavItems.filter(
+                        ({ permission }) =>
+                            !permission || permissions.includes(permission),
+                    )}
+                />
             </SidebarContent>
 
             <SidebarFooter>

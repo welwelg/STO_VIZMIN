@@ -2,6 +2,7 @@ export type User = {
     id: number;
     name: string;
     email: string;
+    branch_id: number | null;
     avatar?: string;
     email_verified_at: string | null;
     /* @chisel-2fa */
@@ -14,6 +15,8 @@ export type User = {
 
 export type Auth = {
     user: User;
+    /** Names of everything this user may do, from all their roles. */
+    permissions: string[];
 };
 
 /* @chisel-passkeys */
