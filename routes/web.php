@@ -1,7 +1,10 @@
 <?php
 
 use App\Http\Controllers\ArrivalController;
+use App\Http\Controllers\ShipmentController;
+use App\Http\Controllers\ShipmentLoadController;
 use App\Http\Controllers\StoController;
+use App\Http\Controllers\StoDetailController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
@@ -9,9 +12,22 @@ Route::inertia('/', 'welcome')->name('home');
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
 
+    Route::prefix('containers')->name('shipments.')->whereNumber('shipment')->group(function () {
+        Route::get('/', [ShipmentController::class, 'index'])->name('index');
+        Route::get('create', [ShipmentLoadController::class, 'create'])->name('create');
+        Route::post('/', [ShipmentLoadController::class, 'store'])->name('store');
+        Route::get('{shipment}', [ShipmentController::class, 'show'])->name('show');
+        Route::patch('{shipment}', [ShipmentController::class, 'update'])->name('update');
+        Route::delete('{shipment}', [ShipmentController::class, 'destroy'])->name('destroy');
+        Route::get('{shipment}/load', [ShipmentLoadController::class, 'edit'])->name('load.edit');
+        Route::post('{shipment}/load', [ShipmentLoadController::class, 'add'])->name('load.add');
+        Route::patch('{shipment}/load', [ShipmentLoadController::class, 'update'])->name('load.update');
+    });
+
     Route::get('arrivals', ArrivalController::class)->name('arrivals.index');
 
     Route::get('stos/products', [StoController::class, 'products'])->name('stos.products');
+    Route::patch('stos/{sto}/details', StoDetailController::class)->whereNumber('sto')->name('stos.details');
     Route::resource('stos', StoController::class)->whereNumber('sto');
 });
 

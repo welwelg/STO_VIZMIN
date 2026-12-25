@@ -74,6 +74,13 @@
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-ring: var(--sidebar-ring);
 
+    --color-warehouse: var(--warehouse);
+    --color-vessel: var(--vessel);
+    --color-vessel-soft: var(--vessel-soft);
+    --color-report-foreground: var(--report-foreground);
+    --color-sap: var(--sap);
+    --color-editable: var(--editable);
+
     --color-logo-ship: var(--logo-ship);
     --color-logo-sea: var(--logo-sea);
     --color-logo-cargo: var(--logo-cargo);
@@ -114,6 +121,14 @@
     --sidebar-accent-foreground: oklch(0.33 0.08 152);
     --sidebar-border: oklch(0.905 0.016 150);
     --sidebar-ring: oklch(0.629 0.154 144.2);
+    /* The two halves of the monthly report, with one text color for both. */
+    --warehouse: #467a28;
+    --vessel: #0b5b68;
+    --vessel-soft: #cfe5e9;
+    --report-foreground: #ffffff;
+    /* Columns filled from SAP, and fields the user can change in place. */
+    --sap: #7a4a12;
+    --editable: #fff8df;
     --logo-ship: #14532d;
     --logo-sea: #43a047;
     --logo-cargo: #f07f23;
@@ -153,6 +168,12 @@
     --sidebar-accent-foreground: oklch(0.97 0.012 145);
     --sidebar-border: oklch(0.32 0.036 154);
     --sidebar-ring: oklch(0.7 0.14 142);
+    --warehouse: #44752a;
+    --vessel: #1a7988;
+    --vessel-soft: #17363c;
+    --report-foreground: #ffffff;
+    --sap: #7a4a12;
+    --editable: #352e15;
     --logo-ship: #ffffff;
     --logo-sea: #86d27a;
     --logo-cargo: #f07f23;

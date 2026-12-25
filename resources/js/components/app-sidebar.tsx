@@ -3,6 +3,7 @@ import {
     Anchor,
     BookOpen,
     ClipboardList,
+    Container,
     Database,
     FolderGit2,
     History,
@@ -29,6 +30,7 @@ import { index as masterDataIndex } from '@/routes/admin/master-data';
 import { index as rolesIndex } from '@/routes/admin/roles';
 import { index as usersIndex } from '@/routes/admin/users';
 import { index as arrivalsIndex } from '@/routes/arrivals';
+import { index as shipmentsIndex } from '@/routes/shipments';
 import { index as stosIndex } from '@/routes/stos';
 import type { NavItem } from '@/types';
 
@@ -40,6 +42,12 @@ const mainNavItems: GuardedNavItem[] = [
         title: 'Dashboard',
         href: dashboard(),
         icon: LayoutGrid,
+    },
+    {
+        title: 'STO monitoring',
+        href: shipmentsIndex(),
+        icon: Container,
+        permission: 'shipments.view',
     },
     {
         title: 'Branch arrivals',
