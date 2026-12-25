@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DispatchPlanController;
 use App\Http\Controllers\ShipmentController;
 use App\Http\Controllers\ShipmentLoadController;
+use App\Http\Controllers\ShipmentTableController;
 use App\Http\Controllers\StoController;
 use App\Http\Controllers\StoDetailController;
 use Illuminate\Support\Facades\Route;
@@ -16,6 +17,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::prefix('containers')->name('shipments.')->whereNumber('shipment')->group(function () {
         Route::get('/', [ShipmentController::class, 'index'])->name('index');
+        Route::get('table', ShipmentTableController::class)->name('table');
         Route::get('create', [ShipmentLoadController::class, 'create'])->name('create');
         Route::post('/', [ShipmentLoadController::class, 'store'])->name('store');
         Route::get('{shipment}', [ShipmentController::class, 'show'])->name('show');
