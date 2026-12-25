@@ -10,15 +10,30 @@ import { LiveUpdates } from '@/components/shipments/live-updates';
 import { ViewSwitch } from '@/components/shipments/view-switch';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { formatNumber } from '@/lib/trip-counts';
 import { index as replens } from '@/routes/replens';
+import { dashboard } from '@/routes';
 import { create, index, show } from '@/routes/shipments';
-import type { Paginated, ShipmentFilters, ShipmentSummary } from '@/types';
+import type {
+    Paginated,
+    ReportFigure,
+    ShipmentFilters,
+    ShipmentSummary,
+} from '@/types';
 
 type Props = {
     shipments: Paginated<ShipmentSummary>;
     /** The number of containers in each tab. */
     counts: Record<string, number>;
-    filters: ShipmentFilters;
+    filters: ShipmentFilters & ReportFigure;
+    /** The number of the dashboard that was opened, or null. */
+    report: {
+        figure: string;
+        plants: string;
+        destinations: string;
+        trips: number;
+        quantity: number;
+    } | null;
     months: FilterOption[];
     canCreate: boolean;
     /** Whether this user may upload the Planner's file. */
@@ -33,12 +48,13 @@ const tabs = [
     { value: 'delivered', label: 'Delivered' },
 ];
 
-const reloaded = ['shipments', 'counts', 'filters'];
+const reloaded = ['shipments', 'counts', 'filters', 'report'];
 
 export default function ShipmentsIndex({
     shipments,
     counts,
     filters,
+    report,
     months,
     canCreate,
     canUpload,
@@ -53,6 +69,11 @@ export default function ShipmentsIndex({
                 month: next.month,
                 ...(next.tab && { tab: next.tab }),
                 ...(next.search && { search: next.search }),
+                ...(filters.figure && {
+                    figure: filters.figure,
+                    plants: filters.plants,
+                    destinations: filters.destinations,
+                }),
             },
         });
     };
@@ -123,6 +144,43 @@ export default function ShipmentsIndex({
                         />
                     </div>
                 </div>
+
+                {report && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-vessel-soft/30 p-4 text-sm">
+                        <div className="min-w-0 wrap-anywhere">
+                            <p className="font-semibold">
+                                {report.figure}: {formatNumber(report.trips)}{' '}
+                                {report.trips === 1 ? 'trip' : 'trips'}, qty{' '}
+                                {formatNumber(report.quantity)}
+                            </p>
+                            <p className="text-muted-foreground">
+                                {report.plants || 'All plants'} to{' '}
+                                {report.destinations || 'all destinations'}
+                            </p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                            <Button variant="outline" size="sm" asChild>
+                                <Link
+                                    href={dashboard({
+                                        query: {
+                                            month:
+                                                month === 'all'
+                                                    ? undefined
+                                                    : month,
+                                        },
+                                    })}
+                                >
+                                    Back to dashboard
+                                </Link>
+                            </Button>
+                            <Button variant="outline" size="sm" asChild>
+                                <Link href={index({ query: { month } })}>
+                                    Show all containers
+                                </Link>
+                            </Button>
+                        </div>
+                    </div>
+                )}
 
                 <CountTabs
                     label="Containers to show"
@@ -216,6 +274,11 @@ function ShipmentRow({ shipment }: { shipment: ShipmentSummary }) {
                 {shipment.action && (
                     <span className="text-xs font-medium text-red-700 dark:text-red-400">
                         {shipment.action}
+                    </span>
+                )}
+                {shipment.cvToReview && (
+                    <span className="text-xs font-medium text-red-700 dark:text-red-400">
+                        Same CV, to be reviewed
                     </span>
                 )}
             </span>

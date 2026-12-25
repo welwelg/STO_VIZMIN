@@ -4,6 +4,10 @@ use App\Http\Controllers\ArrivalController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DispatchPlanController;
 use App\Http\Controllers\ReplenController;
+use App\Http\Controllers\SameCvController;
+use App\Http\Controllers\SapConfirmationController;
+use App\Http\Controllers\SapImportController;
+use App\Http\Controllers\SapRowController;
 use App\Http\Controllers\ShipmentController;
 use App\Http\Controllers\ShipmentLoadController;
 use App\Http\Controllers\ShipmentTableController;
@@ -24,6 +28,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('{shipment}', [ShipmentController::class, 'show'])->name('show');
         Route::patch('{shipment}', [ShipmentController::class, 'update'])->name('update');
         Route::delete('{shipment}', [ShipmentController::class, 'destroy'])->name('destroy');
+        Route::post('{shipment}/approve-cv', SameCvController::class)->name('cv.approve');
         Route::get('{shipment}/load', [ShipmentLoadController::class, 'edit'])->name('load.edit');
         Route::post('{shipment}/load', [ShipmentLoadController::class, 'add'])->name('load.add');
         Route::patch('{shipment}/load', [ShipmentLoadController::class, 'update'])->name('load.update');
@@ -34,6 +39,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::post('replens/{replen}/import', [ReplenController::class, 'import'])->whereNumber('replen')->name('replens.import');
     Route::resource('replens', ReplenController::class)->only(['index', 'store', 'show', 'destroy'])->whereNumber('replen');
+
+    Route::prefix('sap/{sapImport}')->name('sap.')->whereNumber(['sapImport', 'row'])->scopeBindings()->group(function () {
+        Route::post('confirm', SapConfirmationController::class)->name('confirm');
+        Route::get('rows/{row}', [SapRowController::class, 'edit'])->name('rows.edit');
+        Route::put('rows/{row}', [SapRowController::class, 'update'])->name('rows.update');
+    });
+    Route::resource('sap', SapImportController::class)->only(['index', 'store', 'show', 'update', 'destroy'])
+        ->parameters(['sap' => 'sapImport'])->whereNumber('sapImport');
 
     Route::get('stos/products', [StoController::class, 'products'])->name('stos.products');
     Route::patch('stos/{sto}/details', StoDetailController::class)->whereNumber('sto')->name('stos.details');

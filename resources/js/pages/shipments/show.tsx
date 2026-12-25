@@ -14,14 +14,16 @@ import {
     StoField,
     stoFieldLabel,
 } from '@/components/shipments/shipment-field';
+import { SameCvReview } from '@/components/shipments/same-cv-review';
 import { ShipmentProgress } from '@/components/shipments/shipment-progress';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { index } from '@/routes/shipments';
-import type { Choice, ShipmentChange, ShipmentDetails } from '@/types';
+import type { Choice, SameCv, ShipmentChange, ShipmentDetails } from '@/types';
 
 type Props = {
     shipment: ShipmentDetails;
+    sameCv: SameCv | null;
     history: ShipmentChange[];
     choices: Record<string, Choice[]>;
     canManage: boolean;
@@ -75,10 +77,11 @@ const sections: SectionConfig[] = [
     },
 ];
 
-const reloaded = ['shipment', 'history'];
+const reloaded = ['shipment', 'sameCv', 'history'];
 
 export default function ShipmentShow({
     shipment,
+    sameCv,
     history,
     choices,
     canManage,
@@ -129,6 +132,14 @@ export default function ShipmentShow({
                     </header>
                     {canManage && <DeleteShipmentDialog shipment={shipment} />}
                 </div>
+
+                {sameCv && (
+                    <SameCvReview
+                        shipment={shipment}
+                        sameCv={sameCv}
+                        canApprove={canManage}
+                    />
+                )}
 
                 {canEdit && (
                     <p className="flex items-center gap-2 text-sm text-muted-foreground">

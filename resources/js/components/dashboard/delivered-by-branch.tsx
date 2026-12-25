@@ -1,10 +1,15 @@
+import { FigureLink } from '@/components/dashboard/figure-link';
 import { addUpTrips, countVesselTrips, formatNumber } from '@/lib/trip-counts';
 import type { MonthlyReport } from '@/types';
 
 export function DeliveredByBranch({
     destinations,
     trips,
-}: Pick<MonthlyReport, 'destinations' | 'trips'>) {
+    month,
+    canOpen,
+}: Pick<MonthlyReport, 'destinations' | 'trips' | 'month'> & {
+    canOpen: boolean;
+}) {
     const branches = [
         ...new Set(destinations.map((destination) => destination.branch)),
     ].map((branch) => {
@@ -18,6 +23,7 @@ export function DeliveredByBranch({
 
         return {
             name: branch,
+            ids,
             delivered: totals.delivered,
             all,
             percent: all === 0 ? 0 : Math.round((totals.delivered / all) * 100),
@@ -35,9 +41,21 @@ export function DeliveredByBranch({
                         <div className="flex flex-wrap justify-between gap-x-4">
                             <span className="font-medium">{branch.name}</span>
                             <span className="text-muted-foreground">
-                                {branch.all === 0
-                                    ? 'No trips yet'
-                                    : `${formatNumber(branch.delivered)} of ${formatNumber(branch.all)} trips delivered (${branch.percent}%)`}
+                                {branch.all === 0 ? (
+                                    'No trips yet'
+                                ) : (
+                                    <>
+                                        <FigureLink
+                                            figure="delivered"
+                                            destinations={branch.ids}
+                                            value={branch.delivered}
+                                            label={`trips delivered, ${branch.name}`}
+                                            month={month}
+                                            canOpen={canOpen}
+                                        />
+                                        {` of ${formatNumber(branch.all)} trips delivered (${branch.percent}%)`}
+                                    </>
+                                )}
                             </span>
                         </div>
                         <div

@@ -28,6 +28,7 @@ class Activity extends BaseActivity
         'booking_no' => 'Booking no.',
         'branch.name' => 'Branch',
         'critical_rdd' => 'CRITICAL-RDD',
+        'cv_approved_at' => 'Same CV approved',
         'cv_ref' => 'CV Ref.',
         'destination.name' => 'Destination',
         'dr_number' => 'DR #',
@@ -65,6 +66,7 @@ class Activity extends BaseActivity
      * Kinds of record that do not read well when made from the class name.
      */
     private const array TYPE_LABELS = [
+        'SapImport' => 'SAP upload',
         'Shipment' => 'Container',
         'ShipmentAllocation' => 'Loaded item',
         'Sto' => 'STO',

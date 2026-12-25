@@ -1,8 +1,13 @@
+import { FigureLink } from '@/components/dashboard/figure-link';
 import { addUpTrips, formatNumber } from '@/lib/trip-counts';
 import { cn } from '@/lib/utils';
-import type { TripCount } from '@/types';
+import type { MonthlyReport } from '@/types';
 
-export function TripSummary({ trips }: { trips: TripCount[] }) {
+export function TripSummary({
+    trips,
+    month,
+    canOpen,
+}: Pick<MonthlyReport, 'trips' | 'month'> & { canOpen: boolean }) {
     const totals = addUpTrips(trips);
     const quantity = (value: number) => `qty ${formatNumber(value)}`;
     const ofDispatched = `of ${formatNumber(totals.dispatched)} dispatched`;
@@ -13,42 +18,49 @@ export function TripSummary({ trips }: { trips: TripCount[] }) {
     const figures = [
         {
             label: 'newly booked',
+            figure: 'newly_booked',
             value: totals.newlyBooked,
             note: quantity(totals.newlyBookedQuantity),
             className: warehouse,
         },
         {
             label: 'for dispatch',
+            figure: 'for_dispatch',
             value: totals.forDispatch,
             note: quantity(totals.forDispatchQuantity),
             className: warehouse,
         },
         {
             label: 'dispatched',
+            figure: 'dispatched',
             value: totals.dispatched,
             note: quantity(totals.dispatchedQuantity),
             className: warehouse,
         },
         {
             label: 'at port of origin',
+            figure: 'at_origin_port',
             value: totals.atOriginPort,
             note: ofDispatched,
             className: cn(vessel, 'bg-muted'),
         },
         {
             label: 'in transit',
+            figure: 'in_transit',
             value: totals.inTransit,
             note: ofDispatched,
             className: cn(vessel, 'bg-vessel text-report-foreground'),
         },
         {
             label: 'at destination port',
+            figure: 'at_destination_port',
             value: totals.atDestinationPort,
             note: ofDispatched,
             className: cn(vessel, 'bg-vessel-soft'),
         },
         {
             label: 'delivered',
+            figure: 'delivered',
             value: totals.delivered,
             note: ofDispatched,
             className: cn(vessel, 'bg-vessel-soft'),
@@ -67,7 +79,13 @@ export function TripSummary({ trips }: { trips: TripCount[] }) {
                 >
                     <dt>{figure.label}</dt>
                     <dd className="order-first text-2xl font-semibold">
-                        {formatNumber(figure.value)}
+                        <FigureLink
+                            figure={figure.figure}
+                            value={figure.value}
+                            label={`trips ${figure.label}`}
+                            month={month}
+                            canOpen={canOpen}
+                        />
                     </dd>
                     <dd className="text-xs">{figure.note}</dd>
                 </div>

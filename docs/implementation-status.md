@@ -2,7 +2,7 @@
 
 What is already built, what is missing, and what to fix. The rules are in [sto-vizmin-workflow.md](sto-vizmin-workflow.md) and the steps are in [implementation-prompts.md](implementation-prompts.md).
 
-Last audit: December 25, 2026, on branch `feature/user-management`.
+Last audit: December 25, 2026. Phases 7A and 7B were added the same day.
 
 ## How to update
 
@@ -26,8 +26,8 @@ Status words: **Done** means its "Done when" is met. **Partial** means it can be
 | 5    | Dispatch plan                    | Done        | Yes    |
 | 6A   | Vessel dates and statuses        | Done        | Yes    |
 | 6B   | Branch arrivals and live updates | Done        | Yes    |
-| 7A   | SAP upload and matching          | Not started | -      |
-| 7B   | SAP preview and confirm          | Not started | -      |
+| 7A   | SAP upload and matching          | Partial     | Yes    |
+| 7B   | SAP preview and confirm          | Partial     | Yes    |
 | 8A   | Dashboard                        | Partial     | Yes    |
 | 8B   | Full table and export            | Partial     | Yes    |
 | 9A   | Move the old data                | Not started | -      |
@@ -36,7 +36,6 @@ Status words: **Done** means its "Done when" is met. **Partial** means it can be
 
 ## Fix first
 
-- [ ] **Push the work.** Everything is committed, but the commits on this branch are only on this computer.
 - [ ] **Protect finished trips from deletion.** Monitoring cannot change a delivered date, but can delete the whole delivered trip. The branch dates and the timeline are lost. Only the change history keeps a record. See [DeleteShipment.php](../app/Actions/Shipments/DeleteShipment.php).
 - [ ] **Stop a destination in use from moving to another branch.** If PFC CEBU is moved to Iloilo, its old trips stay with Cebu, but Iloilo can now open their STOs. Block the change, or move the trips too. See [SaveMasterRecord.php](../app/Actions/MasterData/SaveMasterRecord.php).
 - [ ] **Do not seed the test user on the real server.** `DatabaseSeeder` creates an active `test@example.com` account with an easy password. It has no role, but it can log in. See [DatabaseSeeder.php](../database/seeders/DatabaseSeeder.php).
@@ -89,6 +88,7 @@ Status words: **Done** means its "Done when" is met. **Partial** means it can be
 - [x] Timeline and change history on each trip
 - [x] If two people edit the same trip, the second save is stopped
 - [ ] Upcoming, active or closed on monitoring periods, as in section 8 of the workflow
+- [x] Warning on containers with the same CV Ref. in one month, until someone reviews and approves it
 
 ### Phase 5: dispatch plan (done)
 
@@ -121,14 +121,48 @@ Live updates are sent when the details or dates of a trip change. Loading items,
 
 On the real server, `php artisan reverb:start` must always run, next to the web server and the queue worker. It needs its own `REVERB_` settings, and the assets must be built after these are set.
 
+### Phase 7A: SAP upload and matching (partial)
+
+Everything is built, but without a real SAP file. It becomes done when the results of a real file are checked.
+
+- [x] Upload an .xlsx file of up to 10 MB. It records who uploaded it and when, and needs `sap.import` and `branches.view_all`
+- [x] The queue reads the file. The page shows the progress and any failure
+- [x] Unknown column titles are chosen by the user and remembered for the next file
+- [x] STO and DR numbers stay as text, with the zeros at the front
+- [x] Every row gets one result, with the old and new values. Each of the eight cases has a test
+- [x] A CV that is already on another open trip is marked, so the user decides
+- [x] The same file twice is compared again, not added twice
+- [x] Comparing changes nothing in the STOs and containers. Only phase 7B saves
+- [ ] Try a real SAP file, and compare 10 rows with the VLOOKUP
+
+The queue worker must run. `composer dev` starts it. On the real server, `php artisan queue:work` must always run.
+
+### Phase 7B: SAP preview and confirm (partial)
+
+Everything is built, but without a real SAP file. It becomes done together with phase 7A.
+
+- [x] The preview filters the rows by result, and by what is left to do, 50 on a page
+- [x] One button saves all clear matches in the queue, with the progress on the page
+- [x] Unclear rows are decided one by one: the quantity per container, the DR, and same trip or new trip. Nothing is chosen beforehand
+- [x] The CV Ref., SD Ref. and DR numbers are saved with the timeline of the container and the change history
+- [x] SAP always wins over a different saved CV Ref. or SD Ref. The page says how many values are replaced, and the timeline keeps the old one
+- [x] A row is compared again right before saving. If something changed after the preview, it is shown again first
+- [x] Confirming or deciding twice saves once
+- [x] Quantities and splits use the actions of phase 4
+- [x] Past uploads are listed with the user, the time and the counts
+- [x] Needs `shipments.manage` and `stos.manage` too, because it changes trips and STOs
+- [ ] Try a real SAP file, from upload to saved containers
+- [ ] Two people confirming at the same time on MySQL. The tests use SQLite and one request after the other
+
 ### Phase 8A: dashboard (partial)
 
 - [x] Warehouse and vessel status by source plant and destination, for the three groups
 - [x] Month selector, and carry-over trips shown separately
 - [x] Counts trips, not STO rows. Discharged stays under at destination port until delivered
-- [ ] Click a number to open the trips behind it
-- [ ] Compare with the December 2026 Excel totals. The system has only 3 trips now
-- [ ] Try it with several thousand trips
+- [x] Click a number to open the trips behind it, on the Containers page. The dashboard and the list use the same conditions, in [TripFigure.php](../app/Enums/TripFigure.php)
+- [x] Tried with 6,132 made-up trips, 3,000 of them in one month
+- [ ] Compare the real December 2026 trips with the Excel totals. The system only has a few newly booked trips now. Made-up trips with the same totals gave the same numbers in every row
+- [x] "For dispatch" counts the trips at ONSITE: at the warehouse to be dispatched, but not left yet
 
 ### Phase 8B: full table and export (partial)
 
@@ -150,7 +184,6 @@ This reads the Planner's replenishment Excel file. It is not the SAP upload of p
 
 ## Not started
 
-- [ ] **Phase 7A and 7B: SAP upload.** Needs a real SAP file first. CV Ref., SD Ref. and to-follow DR numbers are typed by hand for now
 - [ ] **Phase 9A: move the old data.** Needs the old monthly Excel files
 - [ ] **Phase 9B: go-live check.** Needs a server, daily backups and a user guide
 
@@ -163,7 +196,7 @@ Small items before go-live:
 
 These are new questions from the audit. The older ones are in section 11 of the workflow.
 
-- [ ] Is ONSITE the "for dispatch" of the monthly report? The dashboard assumes yes.
+- [ ] Is a container with a dispatch schedule, but not yet ONSITE, still newly booked in the monthly report? The dashboard assumes yes. The replen file gives most containers a schedule.
 - [ ] Should a trip without a shipping line and vessel be FOR BOOKING instead of BOOKED?
 - [ ] Is AT ORIGIN PORT still needed? A dispatched trip stays at DISPATCHED until it has an ATD.
 - [ ] Should Planners upload the replen file themselves? They cannot now, because it needs `shipments.manage`.
@@ -173,14 +206,20 @@ These are new questions from the audit. The older ones are in section 11 of the 
 
 | Check                              | Result                                                         |
 | ---------------------------------- | -------------------------------------------------------------- |
-| Tests                              | 290 passed                                                     |
+| Tests                              | 371 passed                                                     |
 | PHPStan                            | No errors                                                      |
 | TypeScript (`npm run types:check`) | No errors                                                      |
 | `npm run check`                    | Fails only on the formatting of the workflow and prompts files |
 
 Phase 6B was also tried in Chrome with a Cebu, an Iloilo and a Monitoring user, on a phone size and in dark mode.
 
-Not checked in this audit: the other screens in a browser, on a phone and in dark mode; two people saving at the same time on MySQL; and the numbers against the real Excel file.
+Phase 7A was tried in Chrome with a real queue worker, on a phone size and in dark mode. A made-up file of 20,000 rows took about 27 seconds.
+
+Phase 7B was tried the same way: confirm, replace a different CV, split 600 and 400, load on a returning container, and save from an old page. Saving takes about 0.08 seconds for each container, so 3,000 containers would take about 4 minutes.
+
+Phase 8A was tried in Chrome with made-up trips: all 109 numbers of one month were equal to the list they open. Also tried: a Cebu user on a phone size in dark mode, and a user who may see reports but not containers. With 3,000 trips in the month, the count itself took under 0.1 seconds.
+
+Not checked in this audit: a real SAP file; the other screens in a browser, on a phone and in dark mode; two people saving at the same time on MySQL; and the numbers against the real Excel file.
 
 ## Change log
 
@@ -189,3 +228,7 @@ Not checked in this audit: the other screens in a browser, on a phone and in dar
 | Dec 25, 2026 | First audit. Phases 1 to 6A done; 6B, 8A and 8B partial                             |
 | Dec 25, 2026 | Phase 6B done: branch arrivals page and live updates                                |
 | Dec 25, 2026 | Phases 2 to 8B committed. Replen upload and other built rules added to the workflow |
+| Dec 25, 2026 | Phase 7A built: SAP upload and matching. Still needs a check with a real SAP file   |
+| Dec 25, 2026 | Phase 7B built: SAP preview and confirm. Still needs a check with a real SAP file   |
+| Dec 25, 2026 | Phase 8A: the dashboard numbers open the trips behind them                          |
+| Dec 25, 2026 | Warning to review and approve the same CV on two containers of one month            |

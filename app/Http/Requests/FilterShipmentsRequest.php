@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\TripFigure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -9,6 +10,9 @@ use Illuminate\Validation\Rule;
 class FilterShipmentsRequest extends FormRequest
 {
     public const string ALL_MONTHS = 'all';
+
+    /** The number of the dashboard that is not one of the report's own trips. */
+    public const string CARRIED_OVER = 'carried_over';
 
     /**
      * Get the validation rules that apply to the request.
@@ -24,6 +28,11 @@ class FilterShipmentsRequest extends FormRequest
             'destination' => ['nullable', 'integer'],
             'line' => ['nullable', 'integer'],
             'pier' => ['nullable', 'integer'],
+            'figure' => ['nullable', Rule::in([self::CARRIED_OVER, ...array_column(TripFigure::cases(), 'value')])],
+            'plants' => ['nullable', 'array', 'list', 'max:100'],
+            'plants.*' => ['integer'],
+            'destinations' => ['nullable', 'array', 'list', 'max:100'],
+            'destinations.*' => ['integer'],
         ];
     }
 
@@ -42,6 +51,21 @@ class FilterShipmentsRequest extends FormRequest
             'destination' => (string) $this->validated('destination'),
             'line' => (string) $this->validated('line'),
             'pier' => (string) $this->validated('pier'),
+        ];
+    }
+
+    /**
+     * The number of the dashboard that was opened: a TripFigure, CARRIED_OVER,
+     * or blank for the normal list.
+     *
+     * @return array{figure: string, plants: list<int>, destinations: list<int>}
+     */
+    public function report(): array
+    {
+        return [
+            'figure' => (string) $this->validated('figure'),
+            'plants' => array_map(intval(...), array_values($this->validated('plants') ?? [])),
+            'destinations' => array_map(intval(...), array_values($this->validated('destinations') ?? [])),
         ];
     }
 

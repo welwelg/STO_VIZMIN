@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\PermissionName;
 use App\Enums\PlantGroup;
 use App\Models\Branch;
 use App\Models\Destination;
@@ -53,6 +54,17 @@ class DashboardTest extends TestCase
         $this->actingAs(User::factory()->create())
             ->get(route('dashboard'))
             ->assertInertia(fn (Assert $page) => $page->component('dashboard')->where('report', null));
+    }
+
+    public function test_the_numbers_open_only_for_a_user_who_may_view_containers()
+    {
+        $reportsOnly = User::factory()->create()->givePermissionTo(PermissionName::ViewReports, PermissionName::ViewAllBranches);
+
+        $this->assertTrue($this->report('Viewer')['canOpenLists']);
+        $this->actingAs($reportsOnly)
+            ->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page->where('report.canOpenLists', false));
+        $this->get(route('shipments.index', ['figure' => 'dispatched']))->assertForbidden();
     }
 
     public function test_the_report_lists_the_active_plants_and_destinations_and_no_trips_yet()

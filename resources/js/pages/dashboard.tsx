@@ -65,7 +65,7 @@ Dashboard.layout = {
 };
 
 function Report({ report }: { report: MonthlyReport }) {
-    const { month, months, plants, destinations, trips } = report;
+    const { month, months, plants, destinations, trips, canOpenLists } = report;
 
     const sourcesOf = (group: string): Source[] =>
         plants
@@ -101,7 +101,7 @@ function Report({ report }: { report: MonthlyReport }) {
                 <MonthMenu month={month} months={months} />
             </div>
 
-            <TripSummary trips={trips} />
+            <TripSummary trips={trips} month={month} canOpen={canOpenLists} />
 
             {trips.length === 0 && <NoTrips report={report} />}
             {report.carriedOver > 0 && <CarriedOver report={report} />}
@@ -111,11 +111,15 @@ function Report({ report }: { report: MonthlyReport }) {
                     sources={ownPlants}
                     destinations={destinations}
                     trips={trips}
+                    month={month}
+                    canOpen={canOpenLists}
                 />
                 <VesselTable
                     sources={ownPlants}
                     destinations={destinations}
                     trips={trips}
+                    month={month}
+                    canOpen={canOpenLists}
                 />
             </ReportSection>
 
@@ -124,11 +128,15 @@ function Report({ report }: { report: MonthlyReport }) {
                     sources={tollers}
                     destinations={destinations}
                     trips={trips}
+                    month={month}
+                    canOpen={canOpenLists}
                 />
                 <VesselTable
                     sources={tollers}
                     destinations={destinations}
                     trips={trips}
+                    month={month}
+                    canOpen={canOpenLists}
                 />
             </ReportSection>
 
@@ -137,8 +145,15 @@ function Report({ report }: { report: MonthlyReport }) {
                     sources={allSources}
                     destinations={destinations}
                     trips={trips}
+                    month={month}
+                    canOpen={canOpenLists}
                 />
-                <DeliveredByBranch destinations={destinations} trips={trips} />
+                <DeliveredByBranch
+                    destinations={destinations}
+                    trips={trips}
+                    month={month}
+                    canOpen={canOpenLists}
+                />
             </ReportSection>
         </>
     );
@@ -184,7 +199,7 @@ function MonthMenu({ month, months }: Pick<MonthlyReport, 'month' | 'months'>) {
 
 /** Says why the report is blank, and what is already encoded for the month. */
 function NoTrips({ report }: { report: MonthlyReport }) {
-    const { month, stos, canOpenStos } = report;
+    const { month, stos, canOpenLists } = report;
     const count = `${formatNumber(stos.count)} ${stos.count === 1 ? 'STO' : 'STOs'}`;
 
     return (
@@ -194,7 +209,7 @@ function NoTrips({ report }: { report: MonthlyReport }) {
                 <>
                     {' '}
                     It has{' '}
-                    {canOpenStos ? (
+                    {canOpenLists ? (
                         <Link
                             href={stosIndex.url({ query: { month } })}
                             className="font-medium text-foreground underline underline-offset-4"
@@ -213,15 +228,17 @@ function NoTrips({ report }: { report: MonthlyReport }) {
 
 /** Kept out of the counts, because each trip belongs to its own month. */
 function CarriedOver({ report }: { report: MonthlyReport }) {
-    const { month, carriedOver, canOpenStos } = report;
+    const { month, carriedOver, canOpenLists } = report;
     const count = `${formatNumber(carriedOver)} ${carriedOver === 1 ? 'trip' : 'trips'}`;
 
     return (
         <p className="text-sm text-muted-foreground">
             Not counted here:{' '}
-            {canOpenStos ? (
+            {canOpenLists ? (
                 <Link
-                    href={shipmentsIndex.url({ query: { month } })}
+                    href={shipmentsIndex.url({
+                        query: { month, figure: 'carried_over' },
+                    })}
                     className="font-medium text-foreground underline underline-offset-4"
                 >
                     {count}
