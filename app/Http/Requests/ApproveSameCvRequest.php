@@ -12,7 +12,7 @@ class ApproveSameCvRequest extends FormRequest
 {
     public function authorize(): Response
     {
-        return Gate::inspect('manage', $this->shipment());
+        return Gate::inspect('reviewCv', $this->shipment());
     }
 
     /**

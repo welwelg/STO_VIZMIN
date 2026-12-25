@@ -50,6 +50,15 @@ class ShipmentPolicy
      */
     public function manage(User $user, Shipment $shipment): Response
     {
+        return $this->whenVisible($user, $shipment, $user->can(PermissionName::ManageShipments) && ! $shipment->isLockedFor($user));
+    }
+
+    /**
+     * Accept the same CV Ref. on more than one trip of a month. It changes
+     * nothing on the trip, so a delivered one can be reviewed too.
+     */
+    public function reviewCv(User $user, Shipment $shipment): Response
+    {
         return $this->whenVisible($user, $shipment, $user->can(PermissionName::ManageShipments));
     }
 

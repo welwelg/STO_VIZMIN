@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Concerns\LimitedToBranch;
 use App\Concerns\RecordsHistory;
+use App\Enums\PermissionName;
 use Carbon\CarbonImmutable;
 use Database\Factories\StoFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * A stock transfer order: what one plant sends to one destination.
@@ -78,6 +80,24 @@ class Sto extends Model
     public function items(): HasManyThrough
     {
         return $this->hasManyThrough(StoItem::class, StoDr::class);
+    }
+
+    /**
+     * The items on a delivered trip, whose product this user may not replace.
+     *
+     * @return Collection<int, int> The product ID of each item ID.
+     */
+    public function lockedProductsFor(User $user): Collection
+    {
+        if ($user->can(PermissionName::ManageDelivered)) {
+            return new Collection;
+        }
+
+        return $this->allocations()
+            ->whereHas('shipment', fn (Builder $query) => $query->whereNotNull('delivered_date'))
+            ->with('item:id,product_id')
+            ->get()
+            ->pluck('item.product_id', 'sto_item_id');
     }
 
     /**

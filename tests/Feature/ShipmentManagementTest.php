@@ -23,6 +23,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\TestWith;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class ShipmentManagementTest extends TestCase
@@ -239,7 +240,7 @@ class ShipmentManagementTest extends TestCase
 
     // Who may do what
 
-    public function test_a_branch_enters_its_three_dates_once_and_nothing_else()
+    public function test_a_branch_enters_its_three_dates_and_nothing_else()
     {
         $shipment = $this->createTrip([[$this->item(10), 10]]);
         $shipment->update(['date_dispatched' => '2026-12-01', 'atd' => '2026-12-03']);
@@ -247,7 +248,6 @@ class ShipmentManagementTest extends TestCase
         $this->change($shipment, ['ata_port' => '2026-12-05'], $this->cebuUser);
         $this->assertSame('2026-12-05', $shipment->fresh()->ata_port->toDateString());
 
-        $this->patch(route('shipments.update', $shipment), ['version' => 2, 'ata_port' => '2026-12-06', 'reason' => 'Typo'])->assertForbidden();
         $this->patch(route('shipments.update', $shipment), ['version' => 2, 'vessel' => 'X'])->assertForbidden();
         $this->patch(route('shipments.load.update', $shipment), ['version' => 2, 'quantities' => [$shipment->allocations->sole()->id => 5]])->assertForbidden();
         $this->delete(route('shipments.destroy', $shipment))->assertForbidden();
@@ -255,21 +255,64 @@ class ShipmentManagementTest extends TestCase
         $this->post(route('shipments.store'), [])->assertForbidden();
     }
 
-    public function test_only_an_admin_corrects_a_branch_date_and_gives_a_reason()
+    public function test_a_branch_corrects_its_own_date_and_gives_a_reason()
     {
         $shipment = $this->createTrip([[$this->item(10), 10]]);
         $shipment->update(['date_dispatched' => '2026-12-01', 'atd' => '2026-12-03', 'ata_port' => '2026-12-05']);
         $this->patch(route('shipments.update', $shipment), ['version' => 1, 'ata_port' => '2026-12-06', 'reason' => 'Typo'])->assertForbidden();
 
-        $admin = User::factory()->create()->assignRole('admin');
-        $this->actingAs($admin)->patch(route('shipments.update', $shipment), ['version' => 1, 'ata_port' => '2026-12-06'])
+        $this->actingAs($this->cebuUser)->patch(route('shipments.update', $shipment), ['version' => 1, 'ata_port' => '2026-12-06'])
             ->assertSessionHasErrors(['reason' => 'Say why this date is being corrected.']);
-        $this->change($shipment, ['ata_port' => '2026-12-06', 'reason' => 'Wrong day typed'], $admin);
+        $this->change($shipment, ['ata_port' => '2026-12-06', 'reason' => 'Wrong day typed'], $this->cebuUser);
 
         $changes = Activity::query()->latest('id')->firstOrFail()->fieldChanges();
         $this->assertContains(['field' => 'ATA port', 'old' => 'Dec 5, 2026', 'new' => 'Dec 6, 2026'], $changes);
         $this->assertContains(['field' => 'Correction Reason', 'new' => 'Wrong day typed'], $changes);
         $this->assertSame('ATA port changed from Dec 5, 2026 to Dec 6, 2026. Reason: Wrong day typed', $shipment->events()->first()->description);
+    }
+
+    public function test_a_delivered_trip_only_changes_with_the_permission_for_it()
+    {
+        $shipment = $this->deliveredTrip($this->item(10));
+        $more = $this->item(5);
+        $load = ['version' => 1, 'quantities' => [$shipment->allocations->sole()->id => 4]];
+
+        foreach ([['vessel' => 'X'], ['month' => '2027-01'], ['atd' => '2026-12-01'], ['plate_number' => 'X'], ['delivered_date' => '2026-12-06', 'reason' => 'Typo']] as $change) {
+            $this->patch(route('shipments.update', $shipment), ['version' => 1, ...$change])->assertForbidden();
+        }
+
+        $this->patch(route('shipments.load.update', $shipment), $load)->assertForbidden();
+        $this->post(route('shipments.load.add', $shipment), ['version' => 1, 'loads' => [['item_id' => $more->id, 'quantity' => 5]]])->assertForbidden();
+        $this->delete(route('shipments.destroy', $shipment))->assertForbidden();
+        $this->get(route('shipments.show', $shipment))->assertInertia(fn ($page) => $page
+            ->where('shipment.editable', [])->where('canManage', false)->where('isLocked', true));
+
+        Role::findByName('Monitoring')->givePermissionTo('delivered.manage');
+        $this->change($shipment, ['vessel' => 'MV Test'], $this->monitoring->fresh());
+        $this->patch(route('shipments.load.update', $shipment), [...$load, 'version' => 2])->assertSessionHasNoErrors();
+        $this->assertSame(['MV Test', 4], [$shipment->fresh()->vessel, $shipment->allocations()->sole()->quantity]);
+    }
+
+    public function test_a_branch_only_corrects_its_dates_on_a_delivered_trip()
+    {
+        $shipment = $this->deliveredTrip($this->item(10));
+
+        $this->change($shipment, ['delivered_date' => '2026-12-07', 'reason' => 'Wrong day typed'], $this->cebuUser);
+        $this->patch(route('shipments.update', $shipment), ['version' => 2, 'vessel' => 'X'])->assertForbidden();
+
+        $this->get(route('shipments.show', $shipment))->assertInertia(fn ($page) => $page
+            ->where('shipment.fields.delivered_date.value', '2026-12-07')
+            ->where('shipment.editable', ['ata_port', 'discharged_date', 'delivered_date']));
+    }
+
+    public function test_someone_saving_while_the_delivery_is_confirmed_is_told_about_it()
+    {
+        $shipment = $this->deliveredTrip($this->item(10));
+        $shipment->forceFill(['version' => 2])->save();
+
+        $this->patch(route('shipments.update', $shipment), ['version' => 1, 'vessel' => 'X'])->assertSessionHasErrors('version');
+
+        $this->assertNull($shipment->fresh()->vessel);
     }
 
     public function test_a_branch_never_reaches_a_container_of_another_branch()
@@ -701,6 +744,17 @@ class ShipmentManagementTest extends TestCase
             ->assertSessionHasNoErrors();
 
         return Shipment::query()->latest('id')->firstOrFail();
+    }
+
+    private function deliveredTrip(StoItem $item): Shipment
+    {
+        $shipment = $this->createTrip([[$item, $item->quantity]]);
+        $shipment->update([
+            'date_dispatched' => '2026-12-01', 'atd' => '2026-12-02', 'ata_port' => '2026-12-03',
+            'discharged_date' => '2026-12-04', 'delivered_date' => '2026-12-05',
+        ]);
+
+        return $shipment;
     }
 
     /**

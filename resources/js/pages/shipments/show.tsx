@@ -27,6 +27,9 @@ type Props = {
     history: ShipmentChange[];
     choices: Record<string, Choice[]>;
     canManage: boolean;
+    canReviewCv: boolean;
+    /** Delivered, so this user can no longer change its load and details. */
+    isLocked: boolean;
 };
 
 type SectionConfig = {
@@ -77,7 +80,7 @@ const sections: SectionConfig[] = [
     },
 ];
 
-const reloaded = ['shipment', 'sameCv', 'history'];
+const reloaded = ['shipment', 'sameCv', 'history', 'canManage', 'isLocked'];
 
 export default function ShipmentShow({
     shipment,
@@ -85,6 +88,8 @@ export default function ShipmentShow({
     history,
     choices,
     canManage,
+    canReviewCv,
+    isLocked,
 }: Props) {
     const plants = [...new Set(shipment.stos.map((sto) => sto.sourcePlant))];
     const destinations = [
@@ -137,7 +142,7 @@ export default function ShipmentShow({
                     <SameCvReview
                         shipment={shipment}
                         sameCv={sameCv}
-                        canApprove={canManage}
+                        canApprove={canReviewCv}
                     />
                 )}
 
@@ -145,9 +150,11 @@ export default function ShipmentShow({
                     <p className="flex items-center gap-2 text-sm text-muted-foreground">
                         <span
                             aria-hidden="true"
-                            className="size-3 rounded-sm border bg-editable"
+                            className="size-3 shrink-0 rounded-sm border bg-editable"
                         />
-                        You can edit. Each change is saved right away.
+                        {isLocked
+                            ? 'Delivered, so its load and container details are locked. Only the yellow fields can still change. Ask an admin for the rest.'
+                            : 'You can edit. Each change is saved right away.'}
                     </p>
                 )}
 
@@ -158,7 +165,7 @@ export default function ShipmentShow({
                             shipment={shipment}
                             choices={choices}
                         />
-                        <div className="order-2 min-w-0 divide-y rounded-xl border bg-card px-4 @4xl:order-none">
+                        <div className="order-2 min-w-0 divide-y rounded-xl border bg-card px-4 @4xl:order-0">
                             {sections.map((section) => (
                                 <Section
                                     key={section.title}
@@ -202,7 +209,7 @@ export default function ShipmentShow({
                             ))}
                         </div>
                     </div>
-                    <div className="order-1 grid min-w-0 gap-4 @4xl:order-none">
+                    <div className="order-1 grid min-w-0 gap-4 @4xl:order-0">
                         <LoadedStos shipment={shipment} canManage={canManage} />
                         <div className="rounded-xl border bg-card px-4">
                             <Section title="Timeline" open={false}>

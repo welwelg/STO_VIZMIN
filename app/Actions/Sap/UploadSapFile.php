@@ -34,10 +34,10 @@ class UploadSapFile
             return $existing;
         }
 
-        $path = $file->storeAs('sap', Str::uuid().'.xlsx', 'local');
+        $path = $file->storeAs('sap', Str::uuid().'.xlsx');
 
         if ($path === false) {
-            throw ValidationException::withMessages(['file' => __('The server could not save this file. Ask the admin to check the storage folder.')]);
+            throw ValidationException::withMessages(['file' => __('The server could not save this file. Ask the admin to check the file storage.')]);
         }
 
         try {
@@ -51,7 +51,7 @@ class UploadSapFile
             ]);
         } catch (UniqueConstraintViolationException) {
             // Someone uploaded the same file at the same moment.
-            Storage::disk('local')->delete($path);
+            Storage::disk()->delete($path);
 
             return SapImport::query()->where('file_hash', $hash)->firstOrFail();
         }

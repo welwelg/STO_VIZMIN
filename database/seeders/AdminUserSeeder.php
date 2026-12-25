@@ -4,6 +4,8 @@ namespace Database\Seeders;
 
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rules\Password;
 use RuntimeException;
 
 class AdminUserSeeder extends Seeder
@@ -21,6 +23,13 @@ class AdminUserSeeder extends Seeder
 
         // Never reset the credentials of an account that already exists.
         if (! $admin->exists) {
+            // The first account can do everything, so it follows the rules of
+            // the screens.
+            Validator::validate(
+                ['email' => $email, 'password' => $password],
+                ['email' => ['email'], 'password' => ['string', Password::default()]],
+            );
+
             $admin->forceFill([
                 'name' => config('auth.admin.name'),
                 'password' => $password,

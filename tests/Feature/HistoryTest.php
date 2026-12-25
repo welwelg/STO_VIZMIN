@@ -53,6 +53,20 @@ class HistoryTest extends TestCase
         ], $entry->fieldChanges());
     }
 
+    public function test_the_command_that_deletes_old_history_is_stopped()
+    {
+        $this->travelTo('2024-01-01', fn () => $this->saveUser($this->existingUser(), ['name' => 'Maria Reyes']));
+        $entries = Activity::count();
+
+        $this->assertThrows(
+            fn () => $this->artisan('activitylog:clean', ['--force' => true])->run(),
+            RuntimeException::class,
+            'The change history is kept forever, so nothing was deleted.',
+        );
+
+        $this->assertSame($entries, Activity::count());
+    }
+
     public function test_only_the_fields_that_changed_are_recorded()
     {
         $user = $this->existingUser();

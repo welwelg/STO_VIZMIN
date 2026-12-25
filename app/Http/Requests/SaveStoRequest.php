@@ -93,6 +93,7 @@ class SaveStoRequest extends FormRequest
                 if ($validator->errors()->isEmpty() && $this->drs() !== null) {
                     $this->rejectDrNumbersOfOtherStos($validator);
                     $this->rejectUnknownProducts($validator);
+                    $this->keepDeliveredProducts($validator);
                 }
             },
         ];
@@ -207,6 +208,24 @@ class SaveStoRequest extends FormRequest
             foreach ($dr['items'] as $itemIndex => $item) {
                 if (! $allowed->contains((int) $item['product_id'])) {
                     $validator->errors()->add("drs.{$drIndex}.items.{$itemIndex}.product_id", __('Choose a product from the list.'));
+                }
+            }
+        }
+    }
+
+    /**
+     * Another product here would also change what a delivered trip carried.
+     */
+    private function keepDeliveredProducts(Validator $validator): void
+    {
+        $locked = $this->sto()->exists ? $this->sto()->lockedProductsFor($this->user()) : collect();
+
+        foreach ($this->drs() as $drIndex => $dr) {
+            foreach ($dr['items'] as $itemIndex => $item) {
+                $productId = $locked->get($item['id'] ?? null);
+
+                if ($productId !== null && $productId !== (int) $item['product_id']) {
+                    $validator->errors()->add("drs.{$drIndex}.items.{$itemIndex}.product_id", __('This item is already delivered, so its product cannot change. Ask an admin.'));
                 }
             }
         }

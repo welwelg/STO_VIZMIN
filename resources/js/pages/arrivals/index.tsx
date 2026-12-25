@@ -55,7 +55,7 @@ export default function ArrivalsIndex({
                 <div className="[&>header]:mb-0">
                     <Heading
                         title="Branch arrivals"
-                        description="Trips that need a date from the branch. After you save a date, only an admin can correct it."
+                        description="Trips that need a date from the branch. To correct a saved date, open the container."
                     />
                 </div>
 

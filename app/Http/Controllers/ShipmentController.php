@@ -48,8 +48,10 @@ class ShipmentController extends Controller
         $listed = fn (): Builder => $report['figure'] === ''
             ? Shipment::query()->visibleTo($user)->when($month !== null, fn (Builder $query) => $query->inMonth((string) $month))
             : $this->countedInReport($user, $month, $report);
+        // Searched once, because each tab below counts the same trips again.
+        $found = $filters['search'] === '' ? null : $listed()->search($filters['search'])->pluck('id');
         $matching = fn (): Builder => $listed()
-            ->when($filters['search'] !== '', fn (Builder $query) => $query->search($filters['search']));
+            ->when($found !== null, fn (Builder $query) => $query->whereIntegerInRaw('shipments.id', $found ?? []));
 
         $tabs = [
             '' => $matching(),
@@ -137,6 +139,8 @@ class ShipmentController extends Controller
                 ),
             ],
             'canManage' => $user->can('manage', $shipment),
+            'canReviewCv' => $user->can('reviewCv', $shipment),
+            'isLocked' => $shipment->isLockedFor($user),
         ]);
     }
 

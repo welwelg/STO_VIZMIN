@@ -23,9 +23,14 @@ class UpdateShipmentRequest extends FormRequest
     {
         $shipment = $this->shipment();
 
-        // Someone of the branch just saved the date that this page still shows
-        // as blank. LockShipment stops the save and says so.
-        if ($this->isOutdated() && $this->user()->can(PermissionName::UpdateArrivals)) {
+        // Someone else just changed what this user may still edit on this page,
+        // such as by confirming the delivery. LockShipment stops the save and
+        // says so.
+        if ($this->isOutdated() && $this->user()->canAny([
+            PermissionName::ManageShipments,
+            PermissionName::ManageDispatch,
+            PermissionName::UpdateArrivals,
+        ])) {
             return Gate::inspect('view', $shipment);
         }
 

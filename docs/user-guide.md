@@ -1,0 +1,185 @@
+# STO VizMin: user guide
+
+Short steps for each role. Your account can have more than one role, and you only see what your roles allow.
+
+- [For everyone](#for-everyone)
+- [Planner](#planner)
+- [Monitoring](#monitoring)
+- [Branch](#branch)
+- [Admin](#admin)
+- [When something goes wrong](#when-something-goes-wrong)
+
+## For everyone
+
+**Log in**
+
+1. Open the site and press **Log in**.
+2. Enter your email and password. Use your own account only, because each change is saved with your name.
+3. Forgot the password? Press the link on the login page, or ask an admin for a new one.
+
+**Find a container**
+
+1. Open **STO monitoring**.
+2. Type an STO #, DR #, CV Ref. or item code. Spaces and hyphens in a CV do not matter.
+3. If it is not there, press **Search all months**.
+4. Press the CV No. to open the container.
+
+**Change a value**
+
+1. Press a yellow field. Only yellow fields can be changed by you.
+2. Type the new value, then press Enter or leave the field. It is saved right away.
+3. Press Escape to cancel.
+
+**See and export the report**
+
+1. Open **Dashboard** and choose the month.
+2. Press a number to see the containers behind it.
+3. Press **Export to Excel** for the monthly report.
+4. For all 35 columns, open **STO monitoring**, then **Full table**. Its **Export to Excel** uses the filters on the screen. A large file takes about a minute.
+
+Without **STO monitoring** in your menu, open **Full table** from the menu instead.
+
+## Planner
+
+**Add an STO**
+
+1. Open **STOs** and press **Add STO**.
+2. Enter the STO #, source plant and destination.
+3. Add the DR and its items. Leave the DR # blank if it is to follow.
+4. Type the CRITICAL-RDD. It is saved exactly as you type it.
+5. Press **Add STO** at the bottom.
+
+**Change an STO**
+
+1. Open **STOs**, search for it, open it and press **Edit**.
+2. A quantity cannot go below what is already loaded in containers.
+3. An STO that is in a container cannot be deleted.
+4. The product of an item cannot change after its container is delivered. Ask an admin.
+
+Planners do not add containers or upload the replen file. Monitoring does that.
+
+## Monitoring
+
+**Upload the replen file**
+
+1. Open **STO monitoring** and press **Upload replen**.
+2. Choose the .xlsx file and press **Upload and check**.
+3. Read the preview. If something is wrong, correct the Excel file and upload it again.
+4. Choose the month and press **Import**. Uploading the same file again adds nothing twice.
+
+**Add a container by hand**
+
+1. Open **STO monitoring** and press **Add container**.
+2. Choose the month, then search for the STO.
+3. Enter the quantity of each item inside. To split an item, enter only the part that is in this container.
+4. Press **Add container**. To add another STO later, open the container and press **Load more**.
+
+All STOs in one container must go to the same branch.
+
+**Dispatch plan of the day**
+
+1. Open **Dispatch plan** and choose the date.
+2. Fill in the plate #, trucker, call time and remarks.
+3. Set the status to **ONSITE** when the truck is at the warehouse.
+4. When it leaves, enter the **Date dispatched**. The status then changes by itself.
+5. Check **Late** and **No schedule yet** every day.
+6. Press **Print** for a paper copy.
+
+**Vessel dates**
+
+1. Open the container and enter the vessel, ETD and ETA port.
+2. The first ETD and ETA cannot be changed. When the schedule moves, use **Latest ETD** and **Latest ETA port**.
+3. Enter the **ATD** when the vessel leaves. The branch can then enter its dates.
+
+**Upload the SAP file**
+
+1. Open **SAP upload**, choose the .xlsx file and press **Upload and compare**.
+2. If it asks, choose which column is which. It remembers this for the next file.
+3. Look at **To confirm**. These are clear. Check how many replace a saved value, because SAP always wins.
+4. Press **Confirm … clear matches**. All of them are saved.
+5. Open **To decide** and answer the rest one by one. Nothing is chosen for you.
+
+**Same CV twice in one month**
+
+1. Open **STO monitoring**, then **Needs action**.
+2. Open a container marked **Same CV, to be reviewed**.
+3. If it is correct, press **Reviewed, approve**. If not, correct the CV Ref.
+
+**After delivery**
+
+When the branch confirms the delivery, the container is locked. You cannot change its load or details, or delete it. The CV Ref., SD Ref. and DR # can still come in from SAP. For another correction, ask an admin.
+
+## Branch
+
+You see only the containers of your own branch.
+
+**Enter a date**
+
+1. Open **Branch arrivals**. It lists the containers that need a date from you.
+2. Check the CV Ref. and STO #.
+3. Enter the date it asks for: **ATA port**, then **Discharged date**, then **Delivered date**.
+4. Press **Save**. Luzon sees it at once.
+
+A date cannot be in the future, or earlier than the one before it. A container is finished only after you enter the delivered date.
+
+**Correct a wrong date**
+
+1. Press the CV No. to open the container, or find it in **STO monitoring**.
+2. Press the yellow date and enter the right one.
+3. Type the reason and press **Save**. The old date, the reason and your name stay in the history.
+
+You can correct the three dates even after delivery. If the vessel, quantity or another detail is wrong, tell Monitoring. After delivery, tell an admin.
+
+## Admin
+
+**Add a user**
+
+1. Open **Users** and press **Add user**.
+2. Enter the name, email and first password. Give the password to the user in person or by phone.
+3. Tick the roles. Anyone who enters arrival dates also needs a **Branch**.
+4. Save. They can log in right away.
+
+**When a user leaves**
+
+1. Open **Users**, press **Edit** and untick **Active**. They are logged out at once.
+2. Do not delete the account, so their name stays easy to find.
+
+**When a user cannot log in**
+
+- **Forgot the password:** press **Edit** and type a new one.
+- **Asked to verify the email:** press **Edit**, check the email and save. This also verifies it.
+
+**Change what a role can do**
+
+1. Open **Roles**, press **Edit** and tick the permissions.
+2. The change applies at once to everyone with that role.
+
+Two permissions need care:
+
+| Permission                 | What it allows                                                                                                           |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Correct saved branch dates | Change a saved ATA port, discharged or delivered date, with a reason                                                     |
+| Change delivered trips     | Change the load, month and details of a delivered container, or delete it. It also needs the normal permission for those |
+
+**Master data**
+
+1. Open **Master data** and choose a list, such as Truckers or Destinations.
+2. Add, edit or deactivate a record. One that is in use cannot be deleted.
+3. A destination that already has STOs cannot move to another branch. Add a new destination instead.
+
+**See who changed something**
+
+1. Open **History**.
+2. Filter by user, date or type of record. Nobody can edit or delete it.
+
+## When something goes wrong
+
+| What you see                                                 | What to do                                                                            |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| “Someone else changed this container first”                  | Check the newest values on the page, then enter your change again                     |
+| A field is not yellow                                        | Your role cannot change it, or the container is delivered. Ask Monitoring or an admin |
+| A container is missing                                       | Press **Search all months**. A branch sees only its own containers                    |
+| A file stays on “Waiting” or “Reading” for over five minutes | Tell the admin. The background worker may be stopped                                  |
+| A new date does not appear by itself                         | Refresh the page. If it keeps happening, tell the admin                               |
+| “404 Not Found”                                              | It was deleted, or it belongs to another branch                                       |
+| The site does not open                                       | Tell the admin. Keep a list of your changes, and enter them later                     |

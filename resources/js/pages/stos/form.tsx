@@ -26,6 +26,7 @@ type ItemInput = {
     key: string;
     id: number | null;
     product: StoProduct | null;
+    productLocked: boolean;
     quantity: string;
 };
 
@@ -45,6 +46,7 @@ const newItem = (key = newKey()): ItemInput => ({
     key,
     id: null,
     product: null,
+    productLocked: false,
     quantity: '',
 });
 
@@ -77,6 +79,7 @@ const initialValues = (sto: EditableSto | null) => ({
                   key: `item-${item.id}`,
                   id: item.id,
                   product: item.product,
+                  productLocked: sto.lockedItems.includes(item.id),
                   quantity: String(item.quantity),
               })),
           }))
@@ -463,18 +466,37 @@ function DrFields({
                                     id={`${itemId}-product`}
                                     label={`Item ${itemPosition + 1}`}
                                     error={productError}
+                                    help={
+                                        item.productLocked
+                                            ? 'Already delivered, so only an admin can change the product.'
+                                            : undefined
+                                    }
                                 >
-                                    <ProductCombobox
-                                        id={`${itemId}-product`}
-                                        value={item.product}
-                                        onChange={(product) =>
-                                            updateItem(item.key, { product })
-                                        }
-                                        invalid={!!productError}
-                                        autoFocus={
-                                            item.id === null && itemPosition > 0
-                                        }
-                                    />
+                                    {item.productLocked ? (
+                                        <Input
+                                            id={`${itemId}-product`}
+                                            value={`${item.product?.code} – ${item.product?.description}`}
+                                            readOnly
+                                            className="bg-muted"
+                                            aria-invalid={!!productError}
+                                            aria-describedby={`${itemId}-product-help ${itemId}-product-error`}
+                                        />
+                                    ) : (
+                                        <ProductCombobox
+                                            id={`${itemId}-product`}
+                                            value={item.product}
+                                            onChange={(product) =>
+                                                updateItem(item.key, {
+                                                    product,
+                                                })
+                                            }
+                                            invalid={!!productError}
+                                            autoFocus={
+                                                item.id === null &&
+                                                itemPosition > 0
+                                            }
+                                        />
+                                    )}
                                 </Field>
                             </div>
                             <Field

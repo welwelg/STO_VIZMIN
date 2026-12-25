@@ -59,7 +59,7 @@ class RoleManagementTest extends TestCase
                 ->has('roles', 5)
                 ->where('roles.0.name', 'admin')
                 ->where('roles.0.isAdmin', true)
-                ->has('roles.0.permissions', 15)
+                ->has('roles.0.permissions', 16)
                 ->where('roles.4.name', 'Viewer')
                 ->where('roles.4.isAdmin', false)
                 ->where('roles.4.usersCount', 2)
@@ -142,7 +142,7 @@ class RoleManagementTest extends TestCase
         $this->delete(route('admin.roles.destroy', $role))->assertForbidden();
 
         $this->assertSame('admin', $role->fresh()->name);
-        $this->assertCount(15, $role->fresh()->permissions);
+        $this->assertCount(16, $role->fresh()->permissions);
     }
 
     public function test_a_role_that_still_has_users_cannot_be_deleted()

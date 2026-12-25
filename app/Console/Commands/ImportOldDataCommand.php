@@ -25,7 +25,7 @@ use Spatie\Activitylog\Facades\Activity;
  */
 class ImportOldDataCommand extends Command
 {
-    /** In the private storage. */
+    /** In the private storage of the computer that runs this, not online. */
     private const string FOLDER = 'old-data';
 
     /** What the import does, so the user must be allowed to do all of it. */

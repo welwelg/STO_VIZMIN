@@ -42,7 +42,7 @@ class ImportReplen
             }
 
             // Planned again, because the system may have changed since the preview.
-            $plan = $this->planReplen->handle($replen->fullPath());
+            $plan = $replen->readFile($this->planReplen->handle(...));
 
             if ($plan['errors'] !== []) {
                 $this->stop($plan['errors'][0]['message']);

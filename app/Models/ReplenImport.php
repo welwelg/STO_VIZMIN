@@ -2,12 +2,12 @@
 
 namespace App\Models;
 
+use App\Concerns\HasStoredFile;
 use Database\Factories\ReplenImportFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * One uploaded replenishment file. Nothing is saved from it until the user
@@ -27,12 +27,7 @@ use Illuminate\Support\Facades\Storage;
 class ReplenImport extends Model
 {
     /** @use HasFactory<ReplenImportFactory> */
-    use HasFactory;
-
-    public function fullPath(): string
-    {
-        return Storage::disk('local')->path($this->path);
-    }
+    use HasFactory, HasStoredFile;
 
     /**
      * @return array<string, string>

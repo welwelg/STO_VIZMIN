@@ -10,6 +10,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Facades\Excel;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -37,18 +38,20 @@ class WriteTableExport implements ShouldQueue
         $reportExport = $this->reportExport;
         $user = $reportExport->user()->firstOrFail();
 
-        Excel::store(new ShipmentTableExport($listRows, $reportExport->filters, $user), $reportExport->path, 'local');
+        if (Excel::store(new ShipmentTableExport($listRows, $reportExport->filters, $user), $reportExport->path) === false) {
+            throw new RuntimeException('The Excel file could not be saved in the file storage.');
+        }
 
         $isStillWanted = ReportExport::query()->whereKey($reportExport->id)->update(['status' => ExportStatus::Ready]) === 1;
 
         if (! $isStillWanted) {
-            Storage::disk('local')->delete($reportExport->path);
+            Storage::disk()->delete($reportExport->path);
         }
     }
 
     public function failed(?Throwable $exception): void
     {
         ReportExport::query()->whereKey($this->reportExport->id)->update(['status' => ExportStatus::Failed]);
-        Storage::disk('local')->delete($this->reportExport->path);
+        Storage::disk()->delete($this->reportExport->path);
     }
 }

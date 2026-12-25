@@ -56,4 +56,6 @@ export type EditableSto = StoFields & {
     version: number;
     sourcePlantId: string;
     destinationId: string;
+    /** Items on a delivered trip, whose product this user may not change. */
+    lockedItems: number[];
 };

@@ -2,7 +2,7 @@
 
 What is already built, what is missing, and what to fix. The rules are in [sto-vizmin-workflow.md](sto-vizmin-workflow.md) and the steps are in [implementation-prompts.md](implementation-prompts.md).
 
-Last audit: December 25, 2026. Phases 7A and 7B were added the same day.
+Last audit: December 25, 2026, with the go-live check of phase 9B.
 
 ## How to update
 
@@ -14,31 +14,33 @@ Status words: **Done** means its "Done when" is met. **Partial** means it can be
 
 ## Summary
 
-| Step | Builds                           | Status      | In Git |
-| ---- | -------------------------------- | ----------- | ------ |
-| 0    | Project preparation              | Partial     | Yes    |
-| 1A   | Roles, permissions and branches  | Done        | Yes    |
-| 1B   | Change history                   | Done        | Yes    |
-| 2    | Master data                      | Done        | Yes    |
-| 3    | STOs, DRs and items              | Done        | Yes    |
-| 4A   | Trip and allocation rules        | Done        | Yes    |
-| 4B   | Containers screen                | Done        | Yes    |
-| 5    | Dispatch plan                    | Done        | Yes    |
-| 6A   | Vessel dates and statuses        | Done        | Yes    |
-| 6B   | Branch arrivals and live updates | Done        | Yes    |
-| 7A   | SAP upload and matching          | Partial     | Yes    |
-| 7B   | SAP preview and confirm          | Partial     | Yes    |
-| 8A   | Dashboard                        | Partial     | Yes    |
-| 8B   | Full table and export            | Partial     | Yes    |
-| 9A   | Move the old data                | Partial     | Yes    |
-| 9B   | Go-live check                    | Not started | -      |
-| -    | Replen upload                    | Done        | Yes    |
+| Step | Builds                           | Status  | In Git |
+| ---- | -------------------------------- | ------- | ------ |
+| 0    | Project preparation              | Partial | Yes    |
+| 1A   | Roles, permissions and branches  | Done    | Yes    |
+| 1B   | Change history                   | Done    | Yes    |
+| 2    | Master data                      | Done    | Yes    |
+| 3    | STOs, DRs and items              | Done    | Yes    |
+| 4A   | Trip and allocation rules        | Done    | Yes    |
+| 4B   | Containers screen                | Done    | Yes    |
+| 5    | Dispatch plan                    | Done    | Yes    |
+| 6A   | Vessel dates and statuses        | Done    | Yes    |
+| 6B   | Branch arrivals and live updates | Done    | Yes    |
+| 7A   | SAP upload and matching          | Partial | Yes    |
+| 7B   | SAP preview and confirm          | Partial | Yes    |
+| 8A   | Dashboard                        | Partial | Yes    |
+| 8B   | Full table and export            | Partial | Yes    |
+| 9A   | Move the old data                | Partial | Yes    |
+| 9B   | Go-live check                    | Partial | Yes    |
+| -    | Replen upload                    | Done    | Yes    |
 
 ## Fix first
 
-- [ ] **Protect finished trips from deletion.** Monitoring cannot change a delivered date, but can delete the whole delivered trip. The branch dates and the timeline are lost. Only the change history keeps a record. See [DeleteShipment.php](../app/Actions/Shipments/DeleteShipment.php).
-- [ ] **Stop a destination in use from moving to another branch.** If PFC CEBU is moved to Iloilo, its old trips stay with Cebu, but Iloilo can now open their STOs. Block the change, or move the trips too. See [SaveMasterRecord.php](../app/Actions/MasterData/SaveMasterRecord.php).
-- [ ] **Do not seed the test user on the real server.** `DatabaseSeeder` creates an active `test@example.com` account with an easy password. It has no role, but it can log in. See [DatabaseSeeder.php](../database/seeders/DatabaseSeeder.php).
+All three were fixed in phase 9B.
+
+- [x] **Protect finished trips.** A delivered trip is locked. Deleting it, or changing its load or details, needs the new permission `delivered.manage`. Only Admin has it at the start. See [ShipmentPolicy.php](../app/Policies/ShipmentPolicy.php).
+- [x] **Stop a destination in use from moving to another branch.** A destination with STOs keeps its branch. See [SaveMasterRecord.php](../app/Actions/MasterData/SaveMasterRecord.php).
+- [x] **Do not seed the test user on the real server.** It is added only on a development computer. The first admin needs a strong password on the real server. See [DatabaseSeeder.php](../database/seeders/DatabaseSeeder.php).
 
 ## Implemented
 
@@ -47,11 +49,11 @@ Status words: **Done** means its "Done when" is met. **Partial** means it can be
 - [x] App renamed to STO VizMin
 - [x] Philippine time (Asia/Manila)
 - [x] Public registration turned off
-- [ ] Pest. The tests still use PHPUnit. Either switch, or change section 9 of the workflow to PHPUnit
+- [x] Tests use PHPUnit, and section 9 of the workflow now says so
 
 ### Phase 1A: roles, permissions and branches (done)
 
-- [x] Fixed list of 15 permissions, and the Admin, Planner, Monitoring, Branch and Viewer roles
+- [x] Fixed list of 16 permissions, and the Admin, Planner, Monitoring, Branch and Viewer roles
 - [x] Roles page: add, edit and delete roles, and tick their permissions
 - [x] Users page with several roles, a branch and an active switch
 - [x] Admin role is locked, and one active admin always remains
@@ -102,7 +104,7 @@ Status words: **Done** means its "Done when" is met. **Partial** means it can be
 - [x] Original ETD and ETA never change after the first save
 - [x] Each date needs the one before it, and cannot be earlier than it
 - [x] Pier and overall status follow the dates
-- [x] Only an admin corrects a branch date, with a reason
+- [x] A saved branch date is corrected with a reason, by its own branch or an admin
 
 NEW, FOR BOOKING and AT ORIGIN PORT exist as overall statuses, but the system never sets them. A new trip starts at BOOKED, even without a shipping line or vessel. See [To confirm](#to-confirm).
 
@@ -201,14 +203,28 @@ This reads the Planner's replenishment Excel file. It is not the SAP upload of p
 - [x] One wrong row stops the whole file, with its Excel row number
 - [x] Described in the workflow, including who may use it
 
-## Not started
+## Go-live check, phase 9B (partial)
 
-- [ ] **Phase 9B: go-live check.** Needs a server, daily backups and a user guide
+- [x] The workflow was compared with the code and the tests. The differences left are listed below
+- [x] Every page and action was tried as each role and branch, on open and delivered trips: 1,480 requests, no wrong access
+- [x] A production copy without development packages was built and seeded, with debug off
+- [x] A backup was made and restored into another MySQL database, with the same content in every table
+- [x] Speed tried with one year of data: 6,000 trips. Searching all months went from 5.8 to 0.5 seconds
+- [x] Uploaded and exported files work on any storage disk, not only on the server itself
+- [x] The start page and the menu no longer show Laravel text and links
+- [x] [User guide](user-guide.md) and [checklist for the parallel month](parallel-month-checklist.md)
+- [x] Production settings and backups for Laravel Cloud, in section 9 of the workflow
+- [ ] Create the environment on Laravel Cloud, with a bucket, a queue worker, Reverb and email
+- [ ] Restore a backup on Laravel Cloud
+- [ ] Run one full month in both Excel and the system, with the same totals
 
-Small items before go-live:
+An existing database needs `php artisan migrate`. It adds the new permission to Admin, and lets the Branch role correct its dates.
 
-- [ ] Replace the Laravel welcome page at `/`, or send visitors to the login page
-- [ ] Remove the Repository and Documentation links in the sidebar. They open the Laravel starter kit
+Still different from the workflow:
+
+- Months have no upcoming, active or closed status yet.
+- NEW, FOR BOOKING and AT ORIGIN PORT are never set.
+- Adding, loading and deleting a container still need a refresh on other screens.
 
 ## To confirm
 
@@ -224,7 +240,7 @@ These are new questions from the audit. The older ones are in section 11 of the 
 
 | Check                              | Result     |
 | ---------------------------------- | ---------- |
-| Tests                              | 422 passed |
+| Tests                              | 432 passed |
 | PHPStan                            | No errors  |
 | TypeScript (`npm run types:check`) | No errors  |
 | `npm run check`                    | No errors  |
@@ -241,18 +257,21 @@ Phase 8B was tried in Chrome with 12,264 made-up rows and a real queue worker: s
 
 Phase 9A was tried on a separate copy of the MySQL database with 132 made-up containers, and on SQLite with 732. The totals were the same as in the files, and a second run added nothing. Saving takes about 0.1 seconds for each container.
 
-Not checked in this audit: a real SAP file; the other screens in a browser, on a phone and in dark mode; two people saving at the same time on MySQL; and the numbers against the real Excel file.
+Phase 9B was tried in Chrome with the production build as Monitoring, Admin and Cebu, on a phone size and in dark mode. Two people saving the same container at the same time was tried on MySQL: the second one is stopped.
+
+Not checked: a real SAP file; the real old Excel files; two people confirming the same SAP file at the same time; and anything on Laravel Cloud, such as HTTPS, email, the bucket, the queue and Reverb.
 
 ## Change log
 
-| Date         | Change                                                                              |
-| ------------ | ----------------------------------------------------------------------------------- |
-| Dec 25, 2026 | First audit. Phases 1 to 6A done; 6B, 8A and 8B partial                             |
-| Dec 25, 2026 | Phase 6B done: branch arrivals page and live updates                                |
-| Dec 25, 2026 | Phases 2 to 8B committed. Replen upload and other built rules added to the workflow |
-| Dec 25, 2026 | Phase 7A built: SAP upload and matching. Still needs a check with a real SAP file   |
-| Dec 25, 2026 | Phase 7B built: SAP preview and confirm. Still needs a check with a real SAP file   |
-| Dec 25, 2026 | Phase 8A: the dashboard numbers open the trips behind them                          |
-| Dec 25, 2026 | Warning to review and approve the same CV on two containers of one month            |
-| Dec 25, 2026 | Phase 8B: sorting, Excel export, and the full table opens with `reports.view`       |
-| Dec 25, 2026 | Phase 9A built: import of the old Excel files. Still needs the real files           |
+| Date         | Change                                                                                                 |
+| ------------ | ------------------------------------------------------------------------------------------------------ |
+| Dec 25, 2026 | First audit. Phases 1 to 6A done; 6B, 8A and 8B partial                                                |
+| Dec 25, 2026 | Phase 6B done: branch arrivals page and live updates                                                   |
+| Dec 25, 2026 | Phases 2 to 8B committed. Replen upload and other built rules added to the workflow                    |
+| Dec 25, 2026 | Phase 7A built: SAP upload and matching. Still needs a check with a real SAP file                      |
+| Dec 25, 2026 | Phase 7B built: SAP preview and confirm. Still needs a check with a real SAP file                      |
+| Dec 25, 2026 | Phase 8A: the dashboard numbers open the trips behind them                                             |
+| Dec 25, 2026 | Warning to review and approve the same CV on two containers of one month                               |
+| Dec 25, 2026 | Phase 8B: sorting, Excel export, and the full table opens with `reports.view`                          |
+| Dec 25, 2026 | Phase 9A built: import of the old Excel files. Still needs the real files                              |
+| Dec 25, 2026 | Phase 9B: go-live check. Delivered trips locked, branches correct their own dates, guide and checklist |
