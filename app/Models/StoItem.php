@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Models;
+
+use App\Concerns\RecordsHistory;
+use Database\Factories\StoItemFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+
+/**
+ * One line of a DR. The same product may repeat, so the line number tells the
+ * lines apart. It never changes, even when another line is removed.
+ *
+ * @property int $id
+ * @property int $sto_dr_id
+ * @property int $line_number
+ * @property int $product_id
+ * @property int $quantity
+ * @property string|null $weeks_cover
+ * @property string|null $str_ref
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ */
+#[Fillable(['line_number', 'product_id', 'quantity', 'weeks_cover', 'str_ref'])]
+class StoItem extends Model
+{
+    /** @use HasFactory<StoItemFactory> */
+    use HasFactory, RecordsHistory;
+
+    /**
+     * @return BelongsTo<StoDr, $this>
+     */
+    public function dr(): BelongsTo
+    {
+        return $this->belongsTo(StoDr::class, 'sto_dr_id');
+    }
+
+    /**
+     * @return BelongsTo<Product, $this>
+     */
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class);
+    }
+
+    /**
+     * @return HasMany<ShipmentAllocation, $this>
+     */
+    public function allocations(): HasMany
+    {
+        return $this->hasMany(ShipmentAllocation::class);
+    }
+
+    /**
+     * Search by STO #, DR #, item code or product description.
+     *
+     * @param  Builder<StoItem>  $query
+     */
+    public function scopeSearch(Builder $query, string $search): void
+    {
+        $pattern = '%'.addcslashes($search, '%_\\').'%';
+
+        $query->where(fn (Builder $query) => $query
+            ->whereHas('product', fn (Builder $query) => $query->whereAny(['item_code', 'description'], 'like', $pattern))
+            ->orWhereHas('dr', fn (Builder $query) => $query
+                ->whereLike('dr_number', $pattern)
+                ->orWhereRelation('sto', 'sto_number', 'like', $pattern)));
+    }
+
+    /**
+     * The items that still have quantity left to load.
+     *
+     * @param  Builder<StoItem>  $query
+     */
+    public function scopeNotFullyLoaded(Builder $query): void
+    {
+        $query->where('sto_items.quantity', '>', ShipmentAllocation::query()
+            ->selectRaw('coalesce(sum(shipment_allocations.quantity), 0)')
+            ->whereColumn('sto_item_id', 'sto_items.id'));
+    }
+
+    public function historyLabel(): string
+    {
+        return "{$this->dr?->historyLabel()}, line {$this->line_number}";
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return ['weeks_cover' => 'decimal:2'];
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected function historyAttributes(): array
+    {
+        return ['product.item_code', 'quantity', 'weeks_cover', 'str_ref'];
+    }
+}

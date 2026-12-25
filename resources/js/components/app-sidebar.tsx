@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import {
     Anchor,
     BookOpen,
+    ClipboardList,
     Database,
     FolderGit2,
     History,
@@ -28,6 +29,7 @@ import { index as masterDataIndex } from '@/routes/admin/master-data';
 import { index as rolesIndex } from '@/routes/admin/roles';
 import { index as usersIndex } from '@/routes/admin/users';
 import { index as arrivalsIndex } from '@/routes/arrivals';
+import { index as stosIndex } from '@/routes/stos';
 import type { NavItem } from '@/types';
 
 /** Leave out the permission for pages that everyone may open. */
@@ -44,6 +46,12 @@ const mainNavItems: GuardedNavItem[] = [
         href: arrivalsIndex(),
         icon: Anchor,
         permission: 'arrivals.update',
+    },
+    {
+        title: 'STOs',
+        href: stosIndex(),
+        icon: ClipboardList,
+        permission: 'shipments.view',
     },
     {
         title: 'Master data',

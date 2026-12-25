@@ -23,6 +23,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
+        // CRITICAL-RDD is saved exactly as the Planner typed it.
+        $middleware->trimStrings(except: ['critical_rdd']);
+
         $middleware->web(append: [
             HandleAppearance::class,
             HandleInertiaRequests::class,
