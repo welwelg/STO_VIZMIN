@@ -2,11 +2,11 @@
 
 namespace App\Actions\Replens;
 
+use App\Concerns\ReadsExcelCells;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Reader\Xlsx;
-use PhpOffice\PhpSpreadsheet\RichText\RichText;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Throwable;
@@ -25,6 +25,8 @@ use Throwable;
  */
 class ReadReplenFile
 {
+    use ReadsExcelCells;
+
     /**
      * How each column title starts. The titles get cut off or extended from
      * file to file, such as "Wks Cover" and "Planner's Remarks /Target ETA".
@@ -228,17 +230,6 @@ class ReadReplenFile
     }
 
     /**
-     * "TO FOLLOW" is no number yet, and "82553612 (PARTIAL DR)" is still DR
-     * 82553612.
-     */
-    private function drNumber(string $written): string
-    {
-        $number = trim((string) preg_replace('/\s*\(.*\)\s*$/s', '', $written));
-
-        return preg_match('/^(dr )?(to follow|tba|tbf|n\/?a|-+)$/i', $number) === 1 ? '' : $number;
-    }
-
-    /**
      * Planners write notes, such as "PLEASE COLOAD SLIPSHEET", next to the
      * table in a column without a title.
      *
@@ -303,35 +294,6 @@ class ReadReplenFile
         }
 
         return $starts;
-    }
-
-    /**
-     * A formula gives the result Excel saved, so links to other files work.
-     */
-    private function value(Worksheet $sheet, int $column, int $row): mixed
-    {
-        if (! $sheet->cellExists([$column, $row])) {
-            return null;
-        }
-
-        $cell = $sheet->getCell([$column, $row]);
-        $value = $cell->isFormula() ? $cell->getOldCalculatedValue() : $cell->getValue();
-
-        return $value instanceof RichText ? $value->getPlainText() : $value;
-    }
-
-    private function text(Worksheet $sheet, int $column, int $row): string
-    {
-        $value = $this->value($sheet, $column, $row);
-
-        // Long numbers, such as an STO #, must not turn into 4.7E+9.
-        if (is_float($value) && floor($value) === $value) {
-            return number_format($value, 0, '', '');
-        }
-
-        $text = is_scalar($value) ? trim((string) $value) : '';
-
-        return in_array($text, ['#N/A', '#REF!', '#VALUE!', '#NAME?', '#DIV/0!', '#NULL!', '#NUM!'], true) ? '' : $text;
     }
 
     private function wholeNumber(string $value): ?int

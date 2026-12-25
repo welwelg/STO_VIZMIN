@@ -4,6 +4,7 @@ use App\Http\Controllers\ArrivalController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DispatchPlanController;
 use App\Http\Controllers\ReplenController;
+use App\Http\Controllers\SapImportController;
 use App\Http\Controllers\ShipmentController;
 use App\Http\Controllers\ShipmentLoadController;
 use App\Http\Controllers\ShipmentTableController;
@@ -34,6 +35,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::post('replens/{replen}/import', [ReplenController::class, 'import'])->whereNumber('replen')->name('replens.import');
     Route::resource('replens', ReplenController::class)->only(['index', 'store', 'show', 'destroy'])->whereNumber('replen');
+
+    Route::resource('sap', SapImportController::class)->only(['index', 'store', 'show', 'update', 'destroy'])
+        ->parameters(['sap' => 'sapImport'])->whereNumber('sapImport');
 
     Route::get('stos/products', [StoController::class, 'products'])->name('stos.products');
     Route::patch('stos/{sto}/details', StoDetailController::class)->whereNumber('sto')->name('stos.details');

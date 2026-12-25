@@ -65,6 +65,7 @@ class Activity extends BaseActivity
      * Kinds of record that do not read well when made from the class name.
      */
     private const array TYPE_LABELS = [
+        'SapImport' => 'SAP upload',
         'Shipment' => 'Container',
         'ShipmentAllocation' => 'Loaded item',
         'Sto' => 'STO',

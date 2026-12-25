@@ -5,6 +5,7 @@ import {
     ClipboardList,
     Container,
     Database,
+    FileSpreadsheet,
     FolderGit2,
     History,
     LayoutGrid,
@@ -32,12 +33,17 @@ import { index as rolesIndex } from '@/routes/admin/roles';
 import { index as usersIndex } from '@/routes/admin/users';
 import { index as arrivalsIndex } from '@/routes/arrivals';
 import { index as dispatchIndex } from '@/routes/dispatch';
+import { index as sapIndex } from '@/routes/sap';
 import { index as shipmentsIndex } from '@/routes/shipments';
 import { index as stosIndex } from '@/routes/stos';
 import type { NavItem } from '@/types';
 
-/** Leave out the permission for pages that everyone may open. */
-type GuardedNavItem = NavItem & { permission?: string };
+/** Leave out the permissions for pages that everyone may open. */
+type GuardedNavItem = NavItem & {
+    permission?: string;
+    /** For pages that need one more. */
+    alsoPermission?: string;
+};
 
 const mainNavItems: GuardedNavItem[] = [
     {
@@ -68,6 +74,13 @@ const mainNavItems: GuardedNavItem[] = [
         href: stosIndex(),
         icon: ClipboardList,
         permission: 'shipments.view',
+    },
+    {
+        title: 'SAP upload',
+        href: sapIndex(),
+        icon: FileSpreadsheet,
+        permission: 'sap.import',
+        alsoPermission: 'branches.view_all',
     },
     {
         title: 'Master data',
@@ -128,8 +141,10 @@ export function AppSidebar() {
             <SidebarContent>
                 <NavMain
                     items={mainNavItems.filter(
-                        ({ permission }) =>
-                            !permission || permissions.includes(permission),
+                        ({ permission, alsoPermission }) =>
+                            (!permission || permissions.includes(permission)) &&
+                            (!alsoPermission ||
+                                permissions.includes(alsoPermission)),
                     )}
                 />
             </SidebarContent>
