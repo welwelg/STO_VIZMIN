@@ -11,24 +11,24 @@ One prompt per step, in build order. Each one points to [sto-vizmin-workflow.md]
 
 Do not skip ahead. Each step uses tables and rules from the step before it.
 
-| Step | Builds | Needs from you first |
-| --- | --- | --- |
-| [0](#step-0-prepare-the-project) | Clean starting point, Pest | Stop the dev server |
-| [1A](#phase-1a-roles-permissions-and-branches) | Roles page, permissions, branch on users | |
-| [1B](#phase-1b-change-history) | Change history | |
-| [2](#phase-2-master-data) | Plants, destinations, lines, truckers, statuses, products | Your real lists, if ready |
-| [3](#phase-3-stos-drs-and-items) | STO encoding | |
-| [4A](#phase-4a-trips-and-allocations-rules) | Trip, co-load and split rules | Answer: what decides a trip's month? |
-| [4B](#phase-4b-containers-screen) | Containers screen | |
-| [5](#phase-5-dispatch-plan) | Dispatch plan | |
-| [6A](#phase-6a-vessel-dates-and-statuses) | Dates and automatic statuses | |
-| [6B](#phase-6b-branch-arrivals-and-live-updates) | Branch screen, live updates | |
-| [7A](#phase-7a-sap-upload-and-matching) | SAP file reading and matching | A real SAP Excel file |
-| [7B](#phase-7b-sap-preview-and-confirm) | SAP preview and confirm | |
-| [8A](#phase-8a-dashboard) | Monthly dashboard | December 2026 Excel totals |
-| [8B](#phase-8b-full-table-and-export) | 35-column table and export | |
-| [9A](#phase-9a-move-the-old-data) | Import of old Excel data | The old monthly Excel files |
-| [9B](#phase-9b-go-live-check) | Go-live check | A server to install on |
+| Step                                             | Builds                                                    | Needs from you first                 |
+| ------------------------------------------------ | --------------------------------------------------------- | ------------------------------------ |
+| [0](#step-0-prepare-the-project)                 | Clean starting point, Pest                                | Stop the dev server                  |
+| [1A](#phase-1a-roles-permissions-and-branches)   | Roles page, permissions, branch on users                  |                                      |
+| [1B](#phase-1b-change-history)                   | Change history                                            |                                      |
+| [2](#phase-2-master-data)                        | Plants, destinations, lines, truckers, statuses, products | Your real lists, if ready            |
+| [3](#phase-3-stos-drs-and-items)                 | STO encoding                                              |                                      |
+| [4A](#phase-4a-trips-and-allocations-rules)      | Trip, co-load and split rules                             | Answer: what decides a trip's month? |
+| [4B](#phase-4b-containers-screen)                | Containers screen                                         |                                      |
+| [5](#phase-5-dispatch-plan)                      | Dispatch plan                                             |                                      |
+| [6A](#phase-6a-vessel-dates-and-statuses)        | Dates and automatic statuses                              |                                      |
+| [6B](#phase-6b-branch-arrivals-and-live-updates) | Branch screen, live updates                               |                                      |
+| [7A](#phase-7a-sap-upload-and-matching)          | SAP file reading and matching                             | A real SAP Excel file                |
+| [7B](#phase-7b-sap-preview-and-confirm)          | SAP preview and confirm                                   |                                      |
+| [8A](#phase-8a-dashboard)                        | Monthly dashboard                                         | December 2026 Excel totals           |
+| [8B](#phase-8b-full-table-and-export)            | 35-column table and export                                |                                      |
+| [9A](#phase-9a-move-the-old-data)                | Import of old Excel data                                  | The old monthly Excel files          |
+| [9B](#phase-9b-go-live-check)                    | Go-live check                                             | A server to install on               |
 
 ## Rules for every prompt
 

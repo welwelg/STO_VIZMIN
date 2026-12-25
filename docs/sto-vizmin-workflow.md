@@ -23,15 +23,15 @@ The system tracks STO shipments from Luzon to Cebu, Iloilo and Cagayan de Oro, f
 
 This version replaces the first workflow plan. These are the changes:
 
-| Area | First plan | This version |
-| --- | --- | --- |
-| SAP | Excel import | Excel upload only, with no direct SAP connection |
-| CV matching | STO # + DR # | STO # first, then STO # + DR # when one STO has several CVs |
-| Discharge | Not tracked | Discharged date after ATA Port, before delivery |
-| Destination updates | Encoded by Luzon | Encoded by Cebu, Iloilo and Cagayan accounts, visible live |
-| Dispatch | Fields in the monitoring sheet | Its own module, with trucks, call time and item details |
-| Roles | Three fixed roles | Roles the admin creates on screen; a user can have several |
-| Completion | Verified in SAP or branch records | Confirmed in the system by the branch |
+| Area                | First plan                        | This version                                                |
+| ------------------- | --------------------------------- | ----------------------------------------------------------- |
+| SAP                 | Excel import                      | Excel upload only, with no direct SAP connection            |
+| CV matching         | STO # + DR #                      | STO # first, then STO # + DR # when one STO has several CVs |
+| Discharge           | Not tracked                       | Discharged date after ATA Port, before delivery             |
+| Destination updates | Encoded by Luzon                  | Encoded by Cebu, Iloilo and Cagayan accounts, visible live  |
+| Dispatch            | Fields in the monitoring sheet    | Its own module, with trucks, call time and item details     |
+| Roles               | Three fixed roles                 | Roles the admin creates on screen; a user can have several  |
+| Completion          | Verified in SAP or branch records | Confirmed in the system by the branch                       |
 
 ## 2. Core rules
 
@@ -58,36 +58,36 @@ A shipment is complete only when the destination branch confirms delivery to its
 
 Luzon runs steps 1 to 6, and the branch finishes steps 7 to 9.
 
-| Step | Name | What happens | Who |
-| --- | --- | --- | --- |
-| 1 | Received | STO and items; DR may follow | Luzon |
-| 2 | Booked | Shipping line and vessel | Luzon |
-| 3 | Assigned | Trip, co-load or split | Luzon |
-| 4 | Dispatched | Truck onsite, then leaves | Luzon |
-| 5 | Origin port | Update latest ETD and ETA | Luzon |
-| 6 | In transit | Luzon records the ATD | Luzon |
-| 7 | Arrived | Branch records the ATA | Branch |
-| 8 | Discharged | Container is off the vessel | Branch |
-| 9 | Completed | Delivered to the warehouse | Branch |
+| Step | Name        | What happens                 | Who    |
+| ---- | ----------- | ---------------------------- | ------ |
+| 1    | Received    | STO and items; DR may follow | Luzon  |
+| 2    | Booked      | Shipping line and vessel     | Luzon  |
+| 3    | Assigned    | Trip, co-load or split       | Luzon  |
+| 4    | Dispatched  | Truck onsite, then leaves    | Luzon  |
+| 5    | Origin port | Update latest ETD and ETA    | Luzon  |
+| 6    | In transit  | Luzon records the ATD        | Luzon  |
+| 7    | Arrived     | Branch records the ATA       | Branch |
+| 8    | Discharged  | Container is off the vessel  | Branch |
+| 9    | Completed   | Delivered to the warehouse   | Branch |
 
 ### Statuses
 
 Three statuses are tracked separately. Store the values in tables so the admin can add more later.
 
-| Status | Values, in order |
-| --- | --- |
-| Warehouse | NEWLY BOOKED, ONSITE, DISPATCHED |
-| Pier | AT PORT OF ORIGIN, IN TRANSIT, AT DESTINATION PORT, DISCHARGED, DELIVERED |
-| Overall | NEW, FOR BOOKING, BOOKED, FOR DISPATCH, DISPATCHED, AT ORIGIN PORT, IN TRANSIT, AT DESTINATION PORT, DISCHARGED, COMPLETED |
+| Status    | Values, in order                                                                                                           |
+| --------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Warehouse | NEWLY BOOKED, ONSITE, DISPATCHED                                                                                           |
+| Pier      | AT PORT OF ORIGIN, IN TRANSIT, AT DESTINATION PORT, DISCHARGED, DELIVERED                                                  |
+| Overall   | NEW, FOR BOOKING, BOOKED, FOR DISPATCH, DISPATCHED, AT ORIGIN PORT, IN TRANSIT, AT DESTINATION PORT, DISCHARGED, COMPLETED |
 
 ### Dates
 
-| Movement | Original | Latest | Actual |
-| --- | --- | --- | --- |
-| Departure | ETD | Latest ETD | ATD |
-| Arrival at port | ETA Port | Latest ETA Port | ATA Port |
-| Discharge | None | None | Discharged date |
-| Delivery | None | None | Delivered date (proposed) |
+| Movement        | Original | Latest          | Actual                    |
+| --------------- | -------- | --------------- | ------------------------- |
+| Departure       | ETD      | Latest ETD      | ATD                       |
+| Arrival at port | ETA Port | Latest ETA Port | ATA Port                  |
+| Discharge       | None     | None            | Discharged date           |
+| Delivery        | None     | None            | Delivered date (proposed) |
 
 - Original ETD and ETA never change after the first save. Updates go to the latest dates.
 - ATA needs an ATD and cannot be earlier than it.
@@ -110,16 +110,16 @@ The user downloads the Excel file from SAP and uploads it. The system fills in t
 
 ### Matching rules
 
-| Found in the SAP file | Result | Action |
-| --- | --- | --- |
-| One CV for the STO | MATCHED | Ready to confirm |
-| Several CVs, different DRs | MATCHED | Match by STO # + DR # |
-| Several CVs for the same STO and DR | MULTIPLE_MATCH | User enters the quantity per container |
-| CV differs from the saved CV | CONFLICT | Ready to confirm. SAP replaces the saved CV |
-| Same value as saved | NO_CHANGE | Nothing to do |
-| STO not in the system or no CV yet | UNMATCHED | Left as it is; try the next upload |
-| DR to follow, one DR found | TO_FOLLOW_RESOLVED | User confirms the DR |
-| DR to follow, several DRs found | MULTIPLE_MATCH | User chooses the DR |
+| Found in the SAP file               | Result             | Action                                      |
+| ----------------------------------- | ------------------ | ------------------------------------------- |
+| One CV for the STO                  | MATCHED            | Ready to confirm                            |
+| Several CVs, different DRs          | MATCHED            | Match by STO # + DR #                       |
+| Several CVs for the same STO and DR | MULTIPLE_MATCH     | User enters the quantity per container      |
+| CV differs from the saved CV        | CONFLICT           | Ready to confirm. SAP replaces the saved CV |
+| Same value as saved                 | NO_CHANGE          | Nothing to do                               |
+| STO not in the system or no CV yet  | UNMATCHED          | Left as it is; try the next upload          |
+| DR to follow, one DR found          | TO_FOLLOW_RESOLVED | User confirms the DR                        |
+| DR to follow, several DRs found     | MULTIPLE_MATCH     | User chooses the DR                         |
 
 If the CV is already on an open trip from an earlier month, ask whether it is the same trip or a new one. The system never picks for the user.
 
@@ -192,17 +192,17 @@ Each month is its own period, and past months stay open for viewing.
 
 The admin creates roles and sets their permissions on screen. A user can have several roles, and their permissions add up.
 
-| Permission | Planner | Monitoring | Branch | Viewer |
-| --- | --- | --- | --- | --- |
-| `shipments.view` | Yes | Yes | Yes | Yes |
-| `stos.manage` | Yes | Yes | No | No |
-| `critical_rdd.edit` | Yes | Yes | No | No |
-| `shipments.manage` | No | Yes | No | No |
-| `dispatch.manage` | No | Yes | No | No |
-| `sap.import` | No | Yes | No | No |
-| `arrivals.update` | No | No | Yes | No |
-| `reports.view` and `reports.export` | Yes | Yes | Yes | Yes |
-| `branches.view_all` | Yes | Yes | No | Yes |
+| Permission                          | Planner | Monitoring | Branch | Viewer |
+| ----------------------------------- | ------- | ---------- | ------ | ------ |
+| `shipments.view`                    | Yes     | Yes        | Yes    | Yes    |
+| `stos.manage`                       | Yes     | Yes        | No     | No     |
+| `critical_rdd.edit`                 | Yes     | Yes        | No     | No     |
+| `shipments.manage`                  | No      | Yes        | No     | No     |
+| `dispatch.manage`                   | No      | Yes        | No     | No     |
+| `sap.import`                        | No      | Yes        | No     | No     |
+| `arrivals.update`                   | No      | No         | Yes    | No     |
+| `reports.view` and `reports.export` | Yes     | Yes        | Yes    | Yes    |
+| `branches.view_all`                 | Yes     | Yes        | No     | Yes    |
 
 The Planner column is a proposal. The Admin has every permission, including `arrivals.correct`, `users.manage`, `roles.manage`, `master_data.manage` and `activity.view`.
 
@@ -219,18 +219,18 @@ Every change records the user, their branch, the time, the field, the old value 
 
 Screen design is on hold, so build plain working screens first. The rules, data and permissions stay the same whichever design is chosen.
 
-| Screen | Must do |
-| --- | --- |
-| Dashboard | Show the monthly report below |
-| Containers | List trips, search by STO, DR, CV or item, and open one trip with its STOs. Named STO monitoring in the menu, with a tab for trips that need action |
-| STOs | List, search, add and edit STOs with their DRs and items |
-| Replen upload | Upload the Planner’s file, check it and import it. See section 12 |
-| Full table | Show all 35 columns for users who want the Excel layout |
-| Dispatch plan | Show trips by dispatch date, with their items |
-| SAP upload | Upload, preview, decide and confirm |
-| Branch arrivals | List what needs a date, and save it |
-| Admin | Manage users, roles, branches, plants, destinations, products, shipping lines, truckers and statuses |
-| History | Read-only list of changes, with filters for user, date and type |
+| Screen          | Must do                                                                                                                                             |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard       | Show the monthly report below                                                                                                                       |
+| Containers      | List trips, search by STO, DR, CV or item, and open one trip with its STOs. Named STO monitoring in the menu, with a tab for trips that need action |
+| STOs            | List, search, add and edit STOs with their DRs and items                                                                                            |
+| Replen upload   | Upload the Planner’s file, check it and import it. See section 12                                                                                   |
+| Full table      | Show all 35 columns for users who want the Excel layout                                                                                             |
+| Dispatch plan   | Show trips by dispatch date, with their items                                                                                                       |
+| SAP upload      | Upload, preview, decide and confirm                                                                                                                 |
+| Branch arrivals | List what needs a date, and save it                                                                                                                 |
+| Admin           | Manage users, roles, branches, plants, destinations, products, shipping lines, truckers and statuses                                                |
+| History         | Read-only list of changes, with filters for user, date and type                                                                                     |
 
 ### Dashboard report
 
@@ -252,62 +252,62 @@ The 35 Excel columns are split across a few tables, so vessel and dates are stor
 
 An allocation links each item quantity to its trip.
 
-| Table | What it holds | Has many |
-| --- | --- | --- |
-| `stos` | STO number, source plant, destination, CRITICAL-RDD | `sto_drs` |
-| `sto_drs` | DR number, can be blank; TO_FOLLOW or AVAILABLE | `sto_items` |
-| `sto_items` | Product and quantity; line number for repeats | `shipment_allocations` |
-| `shipment_allocations` | Quantity loaded; PRIMARY or CO_LOAD | |
-| `shipments` | One row per trip: CV, vessel, truck, dates, statuses | `shipment_allocations`, `shipment_events` |
-| `monitoring_periods` | One row per month; upcoming, active or closed | `shipments` |
-| `branches` | Cebu, Iloilo, Cagayan; decides who can edit | `shipments` |
-| `shipment_events` | Timeline of each movement and schedule change | |
-| `sap_imports` | One row per uploaded file; user, time and result | `sap_import_rows` |
-| `sap_import_rows` | Match result, old and new value, user decision | |
-| `sap_column_titles` | Column titles the users chose, for the next SAP file | |
-| `replen_imports` | One row per replen file; user, time, and number of STOs and containers added | |
+| Table                  | What it holds                                                                | Has many                                  |
+| ---------------------- | ---------------------------------------------------------------------------- | ----------------------------------------- |
+| `stos`                 | STO number, source plant, destination, CRITICAL-RDD                          | `sto_drs`                                 |
+| `sto_drs`              | DR number, can be blank; TO_FOLLOW or AVAILABLE                              | `sto_items`                               |
+| `sto_items`            | Product and quantity; line number for repeats                                | `shipment_allocations`                    |
+| `shipment_allocations` | Quantity loaded; PRIMARY or CO_LOAD                                          |                                           |
+| `shipments`            | One row per trip: CV, vessel, truck, dates, statuses                         | `shipment_allocations`, `shipment_events` |
+| `monitoring_periods`   | One row per month; upcoming, active or closed                                | `shipments`                               |
+| `branches`             | Cebu, Iloilo, Cagayan; decides who can edit                                  | `shipments`                               |
+| `shipment_events`      | Timeline of each movement and schedule change                                |                                           |
+| `sap_imports`          | One row per uploaded file; user, time and result                             | `sap_import_rows`                         |
+| `sap_import_rows`      | Match result, old and new value, user decision                               |                                           |
+| `sap_column_titles`    | Column titles the users chose, for the next SAP file                         |                                           |
+| `replen_imports`       | One row per replen file; user, time, and number of STOs and containers added |                                           |
 
 Supporting tables are `products`, `source_plants`, `destinations`, `shipping_lines`, `truckers`, `warehouse_statuses`, `pier_statuses`, `users`, the role and permission tables, and `activity_log`. Each destination belongs to one branch.
 
 ### Where each Excel column goes
 
-| # | Excel column | Table | Entered by |
-| --- | --- | --- | --- |
-| 1 | Item Code | `products` | Admin |
-| 2 | Product Description | `products` | Admin |
-| 3 | STO # | `stos` | Luzon or Planner |
-| 4 | DR # | `sto_drs` | Luzon or SAP Excel |
-| 5 | STO Qty | `sto_items` | Luzon or Planner |
-| 6 | Source Plant | `stos` | Luzon or Planner |
-| 7 | Destination | `stos` | Luzon or Planner |
-| 8 | Shipping Line | `shipments` | Luzon |
-| 9 | CV Ref. | `shipments` | SAP Excel |
-| 10 | # of Trips | Counted from `shipments` | System |
-| 11 | Vessel | `shipments` | Luzon |
-| 12 | ETD | `shipments` | Luzon |
-| 13 | ETA Port | `shipments` | Luzon |
-| 14 | Latest ETD | `shipments` | Luzon |
-| 15 | Latest ETA Port | `shipments` | Luzon |
-| 16 | ATD | `shipments` | Luzon |
-| 17 | ATA Port | `shipments` | Branch |
-| 18 | Discharged Date | `shipments` | Branch |
-| 19 | Status at Pier | `shipments` | System, from the dates |
-| 20 | Trucker | `shipments` | Luzon |
-| 21 | Plate # | `shipments` | Luzon |
-| 22 | Status at Warehouse | `shipments` | Luzon |
-| 23 | CRITICAL-RDD | `stos` | Luzon or Planner |
-| 24 | SD Ref. (2nd Leg) | `shipments` | SAP Excel |
-| 25 | Dispatch Schedule | `shipments` | Luzon |
-| 26 | Transmittal Date | `stos` | Luzon or Planner |
-| 27 | STO Date | `stos` | Luzon or Planner |
-| 28 | Booking Date | `shipments` | Luzon |
-| 29 | Date Dispatched | `shipments` | Luzon |
-| 30 | Shipment Mode | `shipments` | Luzon |
-| 31 | Source Area | `stos` | Luzon or Planner |
-| 32 | Plan to Dispatch Transmittal | `stos` | Luzon or Planner |
-| 33 | Weeks Cover | `stos` | To confirm |
-| 34 | STR Ref. | `stos` | To confirm |
-| 35 | Booking No. | `shipments` | Luzon, for MCC |
+| #   | Excel column                 | Table                    | Entered by             |
+| --- | ---------------------------- | ------------------------ | ---------------------- |
+| 1   | Item Code                    | `products`               | Admin                  |
+| 2   | Product Description          | `products`               | Admin                  |
+| 3   | STO #                        | `stos`                   | Luzon or Planner       |
+| 4   | DR #                         | `sto_drs`                | Luzon or SAP Excel     |
+| 5   | STO Qty                      | `sto_items`              | Luzon or Planner       |
+| 6   | Source Plant                 | `stos`                   | Luzon or Planner       |
+| 7   | Destination                  | `stos`                   | Luzon or Planner       |
+| 8   | Shipping Line                | `shipments`              | Luzon                  |
+| 9   | CV Ref.                      | `shipments`              | SAP Excel              |
+| 10  | # of Trips                   | Counted from `shipments` | System                 |
+| 11  | Vessel                       | `shipments`              | Luzon                  |
+| 12  | ETD                          | `shipments`              | Luzon                  |
+| 13  | ETA Port                     | `shipments`              | Luzon                  |
+| 14  | Latest ETD                   | `shipments`              | Luzon                  |
+| 15  | Latest ETA Port              | `shipments`              | Luzon                  |
+| 16  | ATD                          | `shipments`              | Luzon                  |
+| 17  | ATA Port                     | `shipments`              | Branch                 |
+| 18  | Discharged Date              | `shipments`              | Branch                 |
+| 19  | Status at Pier               | `shipments`              | System, from the dates |
+| 20  | Trucker                      | `shipments`              | Luzon                  |
+| 21  | Plate #                      | `shipments`              | Luzon                  |
+| 22  | Status at Warehouse          | `shipments`              | Luzon                  |
+| 23  | CRITICAL-RDD                 | `stos`                   | Luzon or Planner       |
+| 24  | SD Ref. (2nd Leg)            | `shipments`              | SAP Excel              |
+| 25  | Dispatch Schedule            | `shipments`              | Luzon                  |
+| 26  | Transmittal Date             | `stos`                   | Luzon or Planner       |
+| 27  | STO Date                     | `stos`                   | Luzon or Planner       |
+| 28  | Booking Date                 | `shipments`              | Luzon                  |
+| 29  | Date Dispatched              | `shipments`              | Luzon                  |
+| 30  | Shipment Mode                | `shipments`              | Luzon                  |
+| 31  | Source Area                  | `stos`                   | Luzon or Planner       |
+| 32  | Plan to Dispatch Transmittal | `stos`                   | Luzon or Planner       |
+| 33  | Weeks Cover                  | `stos`                   | To confirm             |
+| 34  | STR Ref.                     | `stos`                   | To confirm             |
+| 35  | Booking No.                  | `shipments`              | Luzon, for MCC         |
 
 New fields outside the 35 columns are call time from and to, remarks, delivered date, and notes on shipments.
 
@@ -323,22 +323,22 @@ New fields outside the 35 columns are call time from and to, remarks, delivered 
 
 The system is one Laravel application with React screens. Versions were checked on December 23, 2026.
 
-| Part | Use | Version |
-| --- | --- | --- |
-| Language | PHP | 8.4 or later |
-| Backend | Laravel | 13 |
-| Database | MySQL | 8.4 LTS |
-| Bridge | Inertia.js | 3 |
-| Frontend | React and TypeScript | React 19 |
-| Design | Tailwind CSS and shadcn/ui | Tailwind 4 |
-| Login | Laravel Fortify | Included in the starter kit |
-| Roles and permissions | Spatie Laravel Permission | 8 |
-| Change history | Spatie Laravel Activitylog | 5 |
-| Excel upload and export | Laravel Excel | 4 |
-| Live updates | Laravel Reverb and Echo | Reverb 1 |
-| Large table | TanStack Table | 9 |
-| Background jobs | Laravel queue on MySQL | Included |
-| Tests | Pest | 5 |
+| Part                    | Use                        | Version                     |
+| ----------------------- | -------------------------- | --------------------------- |
+| Language                | PHP                        | 8.4 or later                |
+| Backend                 | Laravel                    | 13                          |
+| Database                | MySQL                      | 8.4 LTS                     |
+| Bridge                  | Inertia.js                 | 3                           |
+| Frontend                | React and TypeScript       | React 19                    |
+| Design                  | Tailwind CSS and shadcn/ui | Tailwind 4                  |
+| Login                   | Laravel Fortify            | Included in the starter kit |
+| Roles and permissions   | Spatie Laravel Permission  | 8                           |
+| Change history          | Spatie Laravel Activitylog | 5                           |
+| Excel upload and export | Laravel Excel              | 4                           |
+| Live updates            | Laravel Reverb and Echo    | Reverb 1                    |
+| Large table             | TanStack Table             | 9                           |
+| Background jobs         | Laravel queue on MySQL     | Included                    |
+| Tests                   | Pest                       | 5                           |
 
 ### Create the project
 
