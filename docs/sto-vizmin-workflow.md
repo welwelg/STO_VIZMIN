@@ -15,6 +15,7 @@ Dec 23, 2026 · @Wel Wel
 9. [Tech stack and project setup](#9-tech-stack-and-project-setup)
 10. [Build order](#10-build-order)
 11. [To confirm](#11-to-confirm)
+12. [Replen upload](#12-replen-upload)
 
 ## 1. Scope
 
@@ -40,7 +41,8 @@ One trip is one container load, and it can carry many STOs and DRs.
 - **One STO, many DRs.** Each DR keeps its own items and quantities.
 - **One STO or DR, many containers.** A split records the quantity loaded into each container. The loaded total cannot exceed the item quantity.
 - **New trip.** A new trip starts when the container is full and the rest goes into another one.
-- **Co-load.** An STO added to an existing trip is marked CO_LOAD. The first is PRIMARY.
+- **Co-load.** An STO added to an existing trip is marked CO_LOAD. The first is PRIMARY. When the PRIMARY STO is taken off, the next one becomes PRIMARY.
+- **One trip, one branch.** All STOs on a trip must go to destinations of the same branch.
 - **Repeated items.** The same item code can appear twice under one DR. Keep both lines.
 - **CV Ref. is not unique.** The same container can return in another month, so each trip has its own ID.
 - **Trip numbers do not reset** when a new month starts.
@@ -90,7 +92,7 @@ Three statuses are tracked separately. Store the values in tables so the admin c
 - ATA needs an ATD and cannot be earlier than it.
 - Discharged date needs an ATA and cannot be earlier than it.
 - Delivered date needs a discharged date and cannot be earlier than it.
-- ATA, discharged and delivered dates cannot be in the future. Planned dates, such as the latest ETA, can.
+- Date dispatched, ATD, ATA, discharged and delivered dates cannot be in the future. Planned dates, such as the latest ETA, can.
 - Saving ATD, ATA, discharged or delivered moves the pier and overall status forward.
 
 ## 4. SAP Excel upload
@@ -130,6 +132,8 @@ The dispatch plan shows one row per trip, and opening a trip shows its items. It
 - **Per item:** item code, STO #, DR #, quantity.
 - Changing the warehouse status on a trip changes it for every STO inside.
 - A truck can have more than one trip on the same day.
+- Late trips and trips without a schedule have their own lists, so they are not forgotten.
+- The plan of a day can be printed.
 
 ### Branch updates
 
@@ -145,6 +149,7 @@ Cebu, Iloilo and Cagayan each see and update only their own shipments.
 
 Each month is its own period, and past months stay open for viewing.
 
+- The user chooses the month of a trip.
 - An unfinished trip stays in its original month and also appears as carry-over in the next one.
 - Carry-over is a view. The record is never copied.
 
@@ -182,12 +187,15 @@ Screen design is on hold, so build plain working screens first. The rules, data 
 | Screen | Must do |
 | --- | --- |
 | Dashboard | Show the monthly report below |
-| Containers | List trips, search by STO, DR, CV or item, and open one trip with its STOs |
+| Containers | List trips, search by STO, DR, CV or item, and open one trip with its STOs. Named STO monitoring in the menu, with a tab for trips that need action |
+| STOs | List, search, add and edit STOs with their DRs and items |
+| Replen upload | Upload the Planner’s file, check it and import it. See section 12 |
 | Full table | Show all 35 columns for users who want the Excel layout |
 | Dispatch plan | Show trips by dispatch date, with their items |
 | SAP upload | Upload, preview, decide and confirm |
 | Branch arrivals | List what needs a date, and save it |
-| Admin | Manage users, roles, branches, plants, shipping lines, truckers and statuses |
+| Admin | Manage users, roles, branches, plants, destinations, products, shipping lines, truckers and statuses |
+| History | Read-only list of changes, with filters for user, date and type |
 
 ### Dashboard report
 
@@ -219,6 +227,7 @@ An allocation links each item quantity to its trip.
 | `shipment_events` | Timeline of each movement and schedule change | |
 | `sap_imports` | One row per uploaded file; user, time and result | `sap_import_rows` |
 | `sap_import_rows` | Match result, old and new value, user decision | |
+| `replen_imports` | One row per replen file; user, time, and number of STOs and containers added | |
 
 Supporting tables are `products`, `source_plants`, `destinations`, `shipping_lines`, `truckers`, `warehouse_statuses`, `pier_statuses`, `users`, the role and permission tables, and `activity_log`. Each destination belongs to one branch.
 
@@ -328,10 +337,10 @@ Sources: Laravel starter kits, Laravel broadcasting, Spatie Permission, Spatie A
 Build the data and rules first, and finish each phase with passing tests before starting the next.
 
 - [x] **Phase 1: Login and roles.** Done when an admin can create a Planner role on screen and give a user two roles.
-- [ ] **Phase 2: Master data.** Done when plants, destinations, branches, shipping lines, truckers and statuses can be added without code.
-- [ ] **Phase 3: STOs, DRs and items.** Done when an STO can be saved with a to-follow DR and with repeated items.
-- [ ] **Phase 4: Trips and allocations.** Done when one CV holds two STOs, and one item is split 600 and 400 across two containers.
-- [ ] **Phase 5: Dispatch plan.** Done when changing a truck or status on a trip updates every STO inside.
+- [x] **Phase 2: Master data.** Done when plants, destinations, branches, shipping lines, truckers and statuses can be added without code.
+- [x] **Phase 3: STOs, DRs and items.** Done when an STO can be saved with a to-follow DR and with repeated items.
+- [x] **Phase 4: Trips and allocations.** Done when one CV holds two STOs, and one item is split 600 and 400 across two containers.
+- [x] **Phase 5: Dispatch plan.** Done when changing a truck or status on a trip updates every STO inside.
 - [x] **Phase 6: Vessel dates and branch updates.** Done when Cebu can save an arrival, cannot edit an Iloilo trip, and Luzon sees the change without a refresh.
 - [ ] **Phase 7: SAP Excel upload.** Done when all eight matching results pass using a real SAP file.
 - [ ] **Phase 8: Dashboard and export.** Done when the December 2026 report matches the current Excel totals.
@@ -351,3 +360,30 @@ These do not block phases 1 to 4. Until they are answered, build with the assump
 - [ ] Can one truck have two trips with the same call time? Assumed yes, without a warning.
 - [ ] Are repeated items under one DR correct, or double entries? Assumed correct.
 - [ ] What are the exact SAP Excel columns? A sample file is needed before phase 7.
+
+## 12. Replen upload
+
+The Planner’s replenishment Excel file adds new STOs, so nobody types them again. This is not the SAP upload in section 4, which fills in the CV Ref., SD Ref. and DR numbers later.
+
+1. Upload the .xlsx file, up to 10 MB. The system records who uploaded it and when.
+2. Check the preview. Nothing is saved yet.
+3. Choose the month and import. Everything is saved together, or nothing is.
+
+### What the file adds
+
+- New products, STOs, DRs and items, with Weeks Cover and STR Ref. per item.
+- One container without a CV Ref. for each “# of CV” cell with a 1. Items beside one merged cell go in the same container.
+- The Planner’s remarks become the CRITICAL-RDD. Notes beside the table become the remarks of the container.
+
+### Rules
+
+- **Required columns:** Material, Product Description, STO Qty, STO #, DR, # of CV, Source Plant and Destination. They can be in any order.
+- **Plants and destinations** are found by code or name in Master data. An unknown one stops the import.
+- **One wrong row stops the whole file.** The preview shows its Excel row number.
+- **STOs already in the system** are not added again or changed, so the same file is safe to upload twice.
+- **An unclear “# of CV”**, such as blank or 2, adds the items without a container. The user loads them by hand.
+- **Hidden sheets and hidden rows** are not included. The preview says how many rows were hidden.
+- **“TO FOLLOW”** in the DR column is saved as a DR to follow.
+- **An upload can be removed** until it is imported.
+
+The user needs `stos.manage`, `shipments.manage` and `branches.view_all`. Of the starting roles, only Monitoring and Admin have all three.
