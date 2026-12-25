@@ -162,6 +162,20 @@ class ArrivalTest extends TestCase
         $this->assertSame('2026-12-24', $trip->fresh()->getAttribute($field)->toDateString());
     }
 
+    #[TestWith(['date_dispatched', [], 'The date dispatched cannot be in the future.'])]
+    #[TestWith(['atd', ['date_dispatched' => '2026-12-01'], 'The ATD cannot be in the future.'])]
+    public function test_a_departure_date_can_be_today_but_not_later(string $field, array $dates, string $message): void
+    {
+        $trip = $this->trip($dates);
+        $this->actingAs(User::factory()->create()->assignRole('Monitoring'));
+
+        $this->save($trip, 1, [$field => '2026-12-25'])->assertSessionHasErrors([$field => $message]);
+        $this->assertNull($trip->fresh()->getAttribute($field));
+
+        $this->save($trip, 1, [$field => '2026-12-24'])->assertSessionHasNoErrors();
+        $this->assertSame('2026-12-24', $trip->fresh()->getAttribute($field)->toDateString());
+    }
+
     public function test_an_admin_cannot_correct_a_date_to_the_future_but_an_eta_can_be_ahead(): void
     {
         $trip = $this->trip(self::ARRIVED);

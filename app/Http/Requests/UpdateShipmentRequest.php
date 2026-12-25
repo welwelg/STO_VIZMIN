@@ -62,7 +62,7 @@ class UpdateShipmentRequest extends FormRequest
         return [
             'reason.required' => __('Say why this date is being corrected.'),
             ...array_fill_keys(
-                array_map(fn (string $field): string => "{$field}.before_or_equal", Shipment::ARRIVAL_FIELDS),
+                array_map(fn (string $field): string => "{$field}.before_or_equal", ['date_dispatched', 'atd', ...Shipment::ARRIVAL_FIELDS]),
                 __('The :attribute cannot be in the future.'),
             ),
         ];
@@ -106,7 +106,7 @@ class UpdateShipmentRequest extends FormRequest
         $shipment = $this->shipment();
         $date = ['nullable', 'date_format:Y-m-d'];
         // It already happened. Only planned dates, such as the latest ETA, can be ahead.
-        $arrival = [...$date, 'before_or_equal:today'];
+        $actual = [...$date, 'before_or_equal:today'];
         $time = ['nullable', 'date_format:H:i'];
         $text = fn (int $max): array => ['nullable', 'string', "max:{$max}"];
 
@@ -123,7 +123,7 @@ class UpdateShipmentRequest extends FormRequest
             'eta_port' => $date,
             'latest_etd' => $date,
             'latest_eta_port' => $date,
-            'atd' => $date,
+            'atd' => $actual,
             'notes' => $text(2000),
             'trucker_id' => ['nullable', 'integer', Trucker::selectableRule($shipment->trucker_id)],
             'plate_number' => $text(50),
@@ -131,11 +131,11 @@ class UpdateShipmentRequest extends FormRequest
             'dispatch_schedule' => $date,
             'call_time_from' => $time,
             'call_time_to' => $time,
-            'date_dispatched' => $date,
+            'date_dispatched' => $actual,
             'remarks' => $text(2000),
-            'ata_port' => $arrival,
-            'discharged_date' => $arrival,
-            'delivered_date' => $arrival,
+            'ata_port' => $actual,
+            'discharged_date' => $actual,
+            'delivered_date' => $actual,
         ];
     }
 
