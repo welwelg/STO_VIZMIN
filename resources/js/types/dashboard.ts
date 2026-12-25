@@ -33,4 +33,5 @@ export type MonthlyReport = {
     stos: { count: number; quantity: number };
     /** Whether the numbers open the STOs and containers behind them. */
     canOpenLists: boolean;
+    canExport: boolean;
 };

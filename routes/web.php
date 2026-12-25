@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ArrivalController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DashboardExportController;
 use App\Http\Controllers\DispatchPlanController;
 use App\Http\Controllers\ReplenController;
 use App\Http\Controllers\SameCvController;
@@ -13,16 +14,22 @@ use App\Http\Controllers\ShipmentLoadController;
 use App\Http\Controllers\ShipmentTableController;
 use App\Http\Controllers\StoController;
 use App\Http\Controllers\StoDetailController;
+use App\Http\Controllers\TableExportController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+    Route::get('dashboard/export', DashboardExportController::class)->name('dashboard.export');
+
+    Route::post('exports', [TableExportController::class, 'store'])->name('exports.store');
+    Route::get('exports/{reportExport}', [TableExportController::class, 'download'])->whereNumber('reportExport')->name('exports.download');
 
     Route::prefix('containers')->name('shipments.')->whereNumber('shipment')->group(function () {
         Route::get('/', [ShipmentController::class, 'index'])->name('index');
         Route::get('table', ShipmentTableController::class)->name('table');
+        Route::get('table/export', [TableExportController::class, 'show'])->name('table.export');
         Route::get('create', [ShipmentLoadController::class, 'create'])->name('create');
         Route::post('/', [ShipmentLoadController::class, 'store'])->name('store');
         Route::get('{shipment}', [ShipmentController::class, 'show'])->name('show');

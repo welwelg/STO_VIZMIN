@@ -168,9 +168,14 @@ Everything is built, but without a real SAP file. It becomes done together with 
 
 - [x] All 35 columns, one row per loaded item, with items that have no trip yet
 - [x] Search, filters, pages, and links to the trip or STO
-- [ ] Sorting by column
-- [ ] Export the table and the dashboard to Excel. The `reports.export` permission does nothing yet
-- [ ] Open the table with `reports.view`. It uses `shipments.view` now
+- [x] Sorting by any column, done on the server. The titles and the STO # stay in view while scrolling
+- [x] On a phone, a simple list that opens the container or STO
+- [x] Export the filtered rows to Excel, with real dates, and STO #, DR # and CV Ref. as text
+- [x] Export the monthly report from the dashboard
+- [x] More than 1,000 rows are written in the background. This needs a running queue worker
+- [x] Open the table with `reports.view`, and export with `reports.export`. A branch user gets only their own branch
+- [x] Tried with 12,264 made-up rows. The month on the screen, in the file and on the dashboard had the same trips and quantity
+- [ ] Compare one exported month with the real December 2026 Excel file
 
 ### Replen upload (done)
 
@@ -204,12 +209,12 @@ These are new questions from the audit. The older ones are in section 11 of the 
 
 ## Checks on December 25, 2026
 
-| Check                              | Result                                                         |
-| ---------------------------------- | -------------------------------------------------------------- |
-| Tests                              | 371 passed                                                     |
-| PHPStan                            | No errors                                                      |
-| TypeScript (`npm run types:check`) | No errors                                                      |
-| `npm run check`                    | Fails only on the formatting of the workflow and prompts files |
+| Check                              | Result     |
+| ---------------------------------- | ---------- |
+| Tests                              | 388 passed |
+| PHPStan                            | No errors  |
+| TypeScript (`npm run types:check`) | No errors  |
+| `npm run check`                    | No errors  |
 
 Phase 6B was also tried in Chrome with a Cebu, an Iloilo and a Monitoring user, on a phone size and in dark mode.
 
@@ -218,6 +223,8 @@ Phase 7A was tried in Chrome with a real queue worker, on a phone size and in da
 Phase 7B was tried the same way: confirm, replace a different CV, split 600 and 400, load on a returning container, and save from an old page. Saving takes about 0.08 seconds for each container, so 3,000 containers would take about 4 minutes.
 
 Phase 8A was tried in Chrome with made-up trips: all 109 numbers of one month were equal to the list they open. Also tried: a Cebu user on a phone size in dark mode, and a user who may see reports but not containers. With 3,000 trips in the month, the count itself took under 0.1 seconds.
+
+Phase 8B was tried in Chrome with 12,264 made-up rows and a real queue worker: sorting, pages, scrolling, both exports, a phone size in dark mode, and a user who may only see reports. A page took 0.1 to 0.2 seconds. A file of 12,264 rows took about 30 seconds and 270 MB of memory, so allow the queue worker 512 MB. One file holds up to 20,000 rows.
 
 Not checked in this audit: a real SAP file; the other screens in a browser, on a phone and in dark mode; two people saving at the same time on MySQL; and the numbers against the real Excel file.
 
@@ -232,3 +239,4 @@ Not checked in this audit: a real SAP file; the other screens in a browser, on a
 | Dec 25, 2026 | Phase 7B built: SAP preview and confirm. Still needs a check with a real SAP file   |
 | Dec 25, 2026 | Phase 8A: the dashboard numbers open the trips behind them                          |
 | Dec 25, 2026 | Warning to review and approve the same CV on two containers of one month            |
+| Dec 25, 2026 | Phase 8B: sorting, Excel export, and the full table opens with `reports.view`       |

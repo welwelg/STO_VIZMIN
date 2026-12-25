@@ -29,6 +29,24 @@ export type ShipmentFilters = {
     pier: string;
 };
 
+export type TableFilters = ShipmentFilters & {
+    /** Which rows: month, carried, waiting, or blank for all. */
+    show: string;
+    /** The key of the sorted column, or blank for the normal order. */
+    sort: string;
+    direction: 'asc' | 'desc';
+};
+
+/** One row of the full table. */
+export type MonitoringRow = {
+    key: string;
+    /** Null for an item that is not on a trip yet. */
+    shipmentId: number | null;
+    stoId: number;
+    /** By the keys of TableColumn on the server. */
+    values: Record<string, string | null>;
+};
+
 /** One number of the dashboard. Blank lists mean all. */
 export type ReportFigure = {
     figure: string;

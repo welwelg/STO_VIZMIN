@@ -57,6 +57,17 @@ class StoItem extends Model
     }
 
     /**
+     * The allocation of a row of the full table, which selects allocation_id.
+     * An item that is split over trips has one row for each.
+     *
+     * @return BelongsTo<ShipmentAllocation, $this>
+     */
+    public function tableAllocation(): BelongsTo
+    {
+        return $this->belongsTo(ShipmentAllocation::class, 'allocation_id');
+    }
+
+    /**
      * Search by STO #, DR #, item code or product description.
      *
      * @param  Builder<StoItem>  $query

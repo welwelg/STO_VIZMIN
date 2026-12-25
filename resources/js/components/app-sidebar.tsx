@@ -10,6 +10,7 @@ import {
     History,
     LayoutGrid,
     ShieldCheck,
+    Table2,
     Truck,
     Users,
 } from 'lucide-react';
@@ -34,7 +35,10 @@ import { index as usersIndex } from '@/routes/admin/users';
 import { index as arrivalsIndex } from '@/routes/arrivals';
 import { index as dispatchIndex } from '@/routes/dispatch';
 import { index as sapIndex } from '@/routes/sap';
-import { index as shipmentsIndex } from '@/routes/shipments';
+import {
+    index as shipmentsIndex,
+    table as shipmentsTable,
+} from '@/routes/shipments';
 import { index as stosIndex } from '@/routes/stos';
 import type { NavItem } from '@/types';
 
@@ -43,6 +47,8 @@ type GuardedNavItem = NavItem & {
     permission?: string;
     /** For pages that need one more. */
     alsoPermission?: string;
+    /** For a page that this permission already reaches another way. */
+    withoutPermission?: string;
 };
 
 const mainNavItems: GuardedNavItem[] = [
@@ -56,6 +62,13 @@ const mainNavItems: GuardedNavItem[] = [
         href: shipmentsIndex(),
         icon: Container,
         permission: 'shipments.view',
+    },
+    {
+        title: 'Full table',
+        href: shipmentsTable(),
+        icon: Table2,
+        permission: 'reports.view',
+        withoutPermission: 'shipments.view',
     },
     {
         title: 'Dispatch plan',
@@ -141,10 +154,12 @@ export function AppSidebar() {
             <SidebarContent>
                 <NavMain
                     items={mainNavItems.filter(
-                        ({ permission, alsoPermission }) =>
+                        ({ permission, alsoPermission, withoutPermission }) =>
                             (!permission || permissions.includes(permission)) &&
                             (!alsoPermission ||
-                                permissions.includes(alsoPermission)),
+                                permissions.includes(alsoPermission)) &&
+                            (!withoutPermission ||
+                                !permissions.includes(withoutPermission)),
                     )}
                 />
             </SidebarContent>
