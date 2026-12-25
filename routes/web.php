@@ -4,6 +4,7 @@ use App\Http\Controllers\ArrivalController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DispatchPlanController;
 use App\Http\Controllers\ReplenController;
+use App\Http\Controllers\SameCvController;
 use App\Http\Controllers\SapConfirmationController;
 use App\Http\Controllers\SapImportController;
 use App\Http\Controllers\SapRowController;
@@ -27,6 +28,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('{shipment}', [ShipmentController::class, 'show'])->name('show');
         Route::patch('{shipment}', [ShipmentController::class, 'update'])->name('update');
         Route::delete('{shipment}', [ShipmentController::class, 'destroy'])->name('destroy');
+        Route::post('{shipment}/approve-cv', SameCvController::class)->name('cv.approve');
         Route::get('{shipment}/load', [ShipmentLoadController::class, 'edit'])->name('load.edit');
         Route::post('{shipment}/load', [ShipmentLoadController::class, 'add'])->name('load.add');
         Route::patch('{shipment}/load', [ShipmentLoadController::class, 'update'])->name('load.update');

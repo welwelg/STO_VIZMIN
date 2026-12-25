@@ -322,6 +322,75 @@ class ShipmentManagementTest extends TestCase
         $this->assertSame([2, $entries], [$shipment->fresh()->version, Activity::count()]);
     }
 
+    // The same CV twice in one month
+
+    public function test_the_same_cv_in_one_month_is_saved_with_a_warning_until_it_is_approved()
+    {
+        $first = $this->createTrip([[$this->item(10, 'STO-A'), 10]], ['cv_ref' => 'SUDU 09833-9']);
+        $second = $this->createTrip([[$this->item(10, 'STO-B', 'ILOILO'), 10]], ['cv_ref' => 'SUDU098339']);
+        $first->update(['date_dispatched' => '2026-12-01']);
+        $review = fn (Shipment $shipment): ?array => $this->get(route('shipments.show', $shipment))->assertOk()->inertiaProps('sameCv');
+        $warned = fn (): array => array_column(array_filter($this->get(route('shipments.index'))->inertiaProps('shipments.data'), fn (array $row): bool => $row['cvToReview']), 'id');
+
+        $this->assertSame([
+            'toReview' => true, 'month' => 'December 2026',
+            'containers' => [['id' => $second->id, 'status' => 'BOOKED', 'stos' => ['STO-B']]],
+        ], $review($first));
+        $this->assertSame([$second->id, $first->id], $warned());
+        $this->assertSame([$second->id, $first->id], $this->listed(['tab' => 'action']));
+
+        $this->approveCv($second, [$first, $second])->assertSessionHasNoErrors();
+
+        $this->assertSame([false, false], [$review($first)['toReview'], $review($second)['toReview']]);
+        $this->assertSame([], $warned());
+        $this->assertSame([$second->id], $this->listed(['tab' => 'action']));
+        $this->assertSame("Same CV as Trip {$second->id} reviewed and approved", $first->events()->first()->description);
+        $this->assertContains('Same CV approved', array_column(Activity::query()->latest('id')->firstOrFail()->fieldChanges(), 'field'));
+
+        // Another container with this CV was not part of that review.
+        $third = $this->createTrip([[$this->item(10), 10]], ['cv_ref' => 'SUDU 098339']);
+        $this->assertCount(3, $warned());
+        $this->approveCv($first, [$first, $second])->assertSessionHasErrors('containers');
+        $this->assertNull($third->fresh()->cv_approved_at);
+
+        $this->change($third, ['cv_ref' => 'OTHER 1']);
+        $this->assertNull($review($third));
+        $this->assertSame([], $warned());
+    }
+
+    public function test_a_changed_cv_or_month_needs_a_new_review()
+    {
+        $first = $this->createTrip([[$this->item(10), 10]], ['cv_ref' => 'SUDU1']);
+        $second = $this->createTrip([[$this->item(10), 10]], ['cv_ref' => 'SUDU1']);
+        $this->approveCv($first, [$first, $second])->assertSessionHasNoErrors();
+
+        $this->change($second, ['vessel' => 'MCC Cebu', 'cv_ref' => 'SUDU-1']);
+        $this->assertNotNull($second->fresh()->cv_approved_at);
+
+        $this->change($second, ['month' => '2026-11']);
+        $this->assertNull($this->get(route('shipments.show', $first))->inertiaProps('sameCv'));
+
+        $this->change($second, ['month' => '2026-12']);
+        $this->assertTrue($this->get(route('shipments.show', $first))->inertiaProps('sameCv.toReview'));
+    }
+
+    public function test_only_luzon_reviews_the_same_cv()
+    {
+        $first = $this->createTrip([[$this->item(10), 10]], ['cv_ref' => 'SUDU1']);
+        $second = $this->createTrip([[$this->item(10), 10]], ['cv_ref' => 'SUDU1']);
+
+        $this->actingAs($this->cebuUser);
+        $this->assertNull($this->get(route('shipments.show', $first))->inertiaProps('sameCv'));
+        $this->assertSame([false, false], array_column($this->get(route('shipments.index'))->inertiaProps('shipments.data'), 'cvToReview'));
+        $this->approveCv($first, [$first, $second])->assertForbidden();
+
+        $this->actingAs(User::factory()->create()->assignRole('Viewer'));
+        $this->assertTrue($this->get(route('shipments.show', $first))->inertiaProps('sameCv.toReview'));
+        $this->approveCv($first, [$first, $second])->assertForbidden();
+
+        $this->assertSame(0, Shipment::query()->whereNotNull('cv_approved_at')->count());
+    }
+
     // Lists
 
     #[TestWith(['CICU8073036'])]
@@ -524,6 +593,65 @@ class ShipmentManagementTest extends TestCase
         $this->assertSame(['2026-12', '2026-11'], array_column($report['months'], 'value'));
     }
 
+    public function test_each_number_of_the_dashboard_opens_the_trips_behind_it()
+    {
+        $marilao = SourcePlant::where('name', 'Marilao')->sole()->id;
+        $kalawaan = SourcePlant::where('name', 'Kalawaan')->sole()->id;
+        $dates = ['date_dispatched' => '2026-12-01', 'atd' => '2026-12-02', 'ata_port' => '2026-12-03', 'discharged_date' => '2026-12-04', 'delivered_date' => '2026-12-05'];
+
+        // A co-load from Kalawaan counts under Marilao, the plant of its primary STO.
+        $this->createTrip([[$this->item(100, plant: 'Marilao'), 100], [$this->item(50), 50]])->update(array_slice($dates, 0, 1));
+
+        foreach ([0, 2, 3, 4, 5] as $steps) {
+            $this->createTrip([[$this->item(10 + $steps), 10 + $steps]])->update(array_slice($dates, 0, $steps));
+        }
+        $this->createTrip([[$this->item(7, destination: 'ILOILO', plant: 'TFAC'), 7]]);
+        $this->change($this->createTrip([[$this->item(8), 8]]), ['warehouse_status_id' => WarehouseStatus::where('code', 'ONSITE')->sole()->id]);
+        $carried = $this->createTrip([[$this->item(5), 5]], ['month' => '2026-11']);
+
+        $lines = $this->get(route('dashboard'))->inertiaProps('report.trips');
+        $figures = ['dispatched' => 'dispatched', 'for_dispatch' => 'forDispatch', 'newly_booked' => 'newlyBooked', 'at_origin_port' => 'atOriginPort', 'in_transit' => 'inTransit', 'at_destination_port' => 'atDestinationPort', 'delivered' => 'delivered'];
+        $open = fn (array $query): ?array => $this->get(route('shipments.index', ['month' => '2026-12', ...$query]))->assertOk()->inertiaProps('report');
+
+        $this->assertCount(3, $lines);
+        foreach ($figures as $figure => $key) {
+            foreach ($lines as $line) {
+                $report = $open(['figure' => $figure, 'plants' => [$line['plantId']], 'destinations' => [$line['destinationId']]]);
+                $this->assertSame($line[$key], $report['trips'], $figure);
+                $this->assertSame($line["{$key}Quantity"] ?? $report['quantity'], $report['quantity'], $figure);
+            }
+
+            $this->assertSame(array_sum(array_column($lines, $key)), $open(['figure' => $figure, 'plants' => [$marilao, $kalawaan, $lines[2]['plantId']]])['trips'], $figure);
+            $this->assertSame(array_sum(array_column($lines, $key)), $open(['figure' => $figure])['trips'], $figure);
+        }
+
+        $this->assertSame([
+            'figure' => 'Dispatched', 'plants' => 'Marilao', 'destinations' => 'ADSIA CEBU', 'trips' => 1, 'quantity' => 150,
+        ], $open(['figure' => 'dispatched', 'plants' => [$marilao], 'destinations' => [$lines[0]['destinationId']]]));
+        $this->assertSame([$carried->id], $this->listed(['month' => '2026-12', 'figure' => 'carried_over']));
+        $this->assertCount(1, $this->listed(['month' => '2026-12', 'figure' => 'dispatched', 'tab' => 'delivered']));
+        $this->assertNull($open([]));
+    }
+
+    public function test_a_branch_only_opens_its_own_trips_from_the_dashboard()
+    {
+        $cebu = $this->createTrip([[$this->item(10), 10]]);
+        $this->createTrip([[$this->item(20, destination: 'ILOILO'), 20]]);
+        $iloilo = Destination::where('name', 'ILOILO')->sole()->id;
+        $this->actingAs($this->cebuUser);
+
+        $this->assertSame([$cebu->id], $this->listed(['figure' => 'newly_booked']));
+        $report = $this->get(route('shipments.index', ['figure' => 'newly_booked', 'destinations' => [$iloilo]]))->inertiaProps('report');
+        $this->assertSame(['', 0, 0], [$report['destinations'], $report['trips'], $report['quantity']]);
+    }
+
+    public function test_an_unknown_number_of_the_dashboard_is_rejected()
+    {
+        $this->actingAs($this->monitoring)
+            ->get(route('shipments.index', ['figure' => 'lost', 'plants' => ['x']]))
+            ->assertSessionHasErrors(['figure', 'plants.0']);
+    }
+
     public function test_master_data_used_by_a_container_cannot_be_deleted()
     {
         $line = ShippingLine::where('name', 'MCC')->sole();
@@ -584,6 +712,14 @@ class ShipmentManagementTest extends TestCase
             ->patch(route('shipments.update', $shipment), ['version' => $shipment->fresh()->version, ...$changes])
             ->assertSessionHasNoErrors()
             ->assertRedirect();
+    }
+
+    /**
+     * @param  list<Shipment>  $reviewed
+     */
+    private function approveCv(Shipment $shipment, array $reviewed): TestResponse
+    {
+        return $this->post(route('shipments.cv.approve', $shipment), ['containers' => array_column($reviewed, 'id')]);
     }
 
     /**

@@ -5,19 +5,23 @@ namespace App\Http\Controllers;
 use App\Actions\Shipments\DeleteShipment;
 use App\Actions\Shipments\ListShipmentFields;
 use App\Actions\Shipments\UpdateShipment;
+use App\Enums\TripFigure;
 use App\Http\Requests\ChangeStoDetailRequest;
 use App\Http\Requests\FilterShipmentsRequest;
 use App\Http\Requests\UpdateShipmentRequest;
 use App\Models\Activity;
+use App\Models\Destination;
 use App\Models\MonitoringPeriod;
 use App\Models\ReplenImport;
 use App\Models\Shipment;
 use App\Models\ShipmentAllocation;
 use App\Models\ShipmentEvent;
 use App\Models\ShippingLine;
+use App\Models\SourcePlant;
 use App\Models\Sto;
 use App\Models\StoDr;
 use App\Models\Trucker;
+use App\Models\User;
 use App\Models\WarehouseStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -39,10 +43,12 @@ class ShipmentController extends Controller
         $user = $request->user();
         $filters = $request->filters();
         $month = $request->month();
+        $report = $request->report();
 
-        $matching = fn (): Builder => Shipment::query()
-            ->visibleTo($user)
-            ->when($month !== null, fn (Builder $query) => $query->inMonth((string) $month))
+        $listed = fn (): Builder => $report['figure'] === ''
+            ? Shipment::query()->visibleTo($user)->when($month !== null, fn (Builder $query) => $query->inMonth((string) $month))
+            : $this->countedInReport($user, $month, $report);
+        $matching = fn (): Builder => $listed()
             ->when($filters['search'] !== '', fn (Builder $query) => $query->search($filters['search']));
 
         $tabs = [
@@ -64,6 +70,8 @@ class ShipmentController extends Controller
             return redirect($shipments->url($shipments->lastPage()));
         }
 
+        $toReview = Shipment::query()->whereKey($shipments->pluck('id'))->withCvToReview($user)->pluck('id');
+
         return Inertia::render('shipments/index', [
             'shipments' => $shipments->through(fn (Shipment $shipment): array => [
                 'id' => $shipment->id,
@@ -71,10 +79,12 @@ class ShipmentController extends Controller
                 'stos' => $shipment->allocations->pluck('item.dr.sto.sto_number')->unique()->values(),
                 'status' => $shipment->overallStatus?->name,
                 'action' => $shipment->actionNeeded($user),
+                'cvToReview' => $toReview->contains($shipment->id),
                 'carriedFrom' => $this->carriedFrom($shipment, $month),
             ]),
             'counts' => $counts,
-            'filters' => $filters,
+            'filters' => [...$filters, ...$report],
+            'report' => $report['figure'] === '' ? null : $this->describeReport($user, $month, $report, $listed()),
             'months' => $this->months($month),
             'canCreate' => $user->can('create', Shipment::class),
             'canUpload' => $user->can('create', ReplenImport::class),
@@ -114,6 +124,7 @@ class ShipmentController extends Controller
                     'date' => $event->created_at->format('M j, Y g:i A'),
                 ]),
             ],
+            'sameCv' => $this->sameCv($shipment, $user),
             'history' => $this->history($shipment),
             'choices' => [
                 'month' => $this->monthChoices((string) $shipment->period?->month),
@@ -151,6 +162,77 @@ class ShipmentController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Container deleted. Its STOs can be loaded again.')]);
 
         return to_route('shipments.index');
+    }
+
+    /**
+     * The other containers of the month with the same CV Ref., to review.
+     *
+     * @return array{toReview: bool, month: string, containers: list<array<string, mixed>>}|null
+     */
+    private function sameCv(Shipment $shipment, User $user): ?array
+    {
+        if ($shipment->cv_ref_clean === null || Shipment::isBranchView($user)) {
+            return null;
+        }
+
+        $others = Shipment::query()
+            ->visibleTo($user)
+            ->withSameCvAs($shipment)
+            ->whereKeyNot($shipment->id)
+            ->with(['overallStatus', 'allocations.item.dr.sto:id,sto_number'])
+            ->orderBy('id')
+            ->get();
+
+        return $others->isEmpty() ? null : [
+            'toReview' => $others->push($shipment)->contains('cv_approved_at', null),
+            'month' => MonitoringPeriod::label((string) $shipment->period?->month),
+            'containers' => array_values($others->except([$shipment->id])->map(fn (Shipment $other): array => [
+                'id' => $other->id,
+                'status' => $other->overallStatus?->name,
+                'stos' => $other->allocations->pluck('item.dr.sto.sto_number')->unique()->values(),
+            ])->all()),
+        ];
+    }
+
+    /**
+     * The trips behind one number of the dashboard. They stay in their own
+     * month there, unlike in the normal list.
+     *
+     * @param  array{figure: string, plants: list<int>, destinations: list<int>}  $report
+     * @return Builder<Shipment>
+     */
+    private function countedInReport(User $user, ?string $month, array $report): Builder
+    {
+        $query = Shipment::query()->visibleTo($user);
+
+        if ($report['figure'] === FilterShipmentsRequest::CARRIED_OVER) {
+            return $query->carriedInto($month ?? now()->format('Y-m'));
+        }
+
+        return $query
+            ->when($month !== null, fn (Builder $query) => $query->whereRelation('period', 'month', $month))
+            ->inFigure(TripFigure::from($report['figure']))
+            ->countedUnder($report['plants'], $report['destinations']);
+    }
+
+    /**
+     * What the opened number is, with its total to compare.
+     *
+     * @param  array{figure: string, plants: list<int>, destinations: list<int>}  $report
+     * @param  Builder<Shipment>  $trips
+     * @return array{figure: string, plants: string, destinations: string, trips: int, quantity: int}
+     */
+    private function describeReport(User $user, ?string $month, array $report, Builder $trips): array
+    {
+        return [
+            'figure' => $report['figure'] === FilterShipmentsRequest::CARRIED_OVER
+                ? __('Carried over into :month', ['month' => MonitoringPeriod::label($month ?? now()->format('Y-m'))])
+                : TripFigure::from($report['figure'])->label(),
+            'plants' => SourcePlant::query()->whereKey($report['plants'])->orderBy('id')->pluck('name')->implode(', '),
+            'destinations' => Destination::query()->visibleTo($user)->whereKey($report['destinations'])->orderBy('name')->pluck('name')->implode(', '),
+            'trips' => $trips->count(),
+            'quantity' => (int) ShipmentAllocation::query()->whereIn('shipment_id', $trips->select('id'))->sum('quantity'),
+        ];
     }
 
     /**

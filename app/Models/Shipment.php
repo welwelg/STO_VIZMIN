@@ -4,7 +4,9 @@ namespace App\Models;
 
 use App\Concerns\LimitedToBranch;
 use App\Concerns\RecordsHistory;
+use App\Enums\LoadType;
 use App\Enums\PermissionName;
+use App\Enums\TripFigure;
 use Database\Factories\ShipmentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -13,6 +15,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
@@ -51,6 +54,7 @@ use Illuminate\Support\Str;
  * @property Carbon|null $delivered_date
  * @property string|null $remarks
  * @property string|null $notes
+ * @property Carbon|null $cv_approved_at When its CV Ref. was accepted next to the same one in its month.
  * @property int $version Goes up with every save, to catch two people saving at once.
  */
 #[Fillable([
@@ -100,6 +104,16 @@ class Shipment extends Model
      * Why a branch date is being corrected. Saved with the change in the history.
      */
     public ?string $correctionReason = null;
+
+    protected static function booted(): void
+    {
+        // An approval is for one CV in one month, so another one needs a new review.
+        static::updating(function (Shipment $shipment): void {
+            if ($shipment->isDirty(['cv_ref_clean', 'monitoring_period_id'])) {
+                $shipment->cv_approved_at = null;
+            }
+        });
+    }
 
     /**
      * A container number without spaces and hyphens, to compare and search with.
@@ -206,6 +220,72 @@ class Shipment extends Model
     }
 
     /**
+     * The trips of one month with the same CV Ref., this one included. The same
+     * container can only come back in another month.
+     *
+     * @param  Builder<Shipment>  $query
+     */
+    public function scopeWithSameCvAs(Builder $query, self $shipment): void
+    {
+        $query->whereNotNull('cv_ref_clean')
+            ->where('cv_ref_clean', $shipment->cv_ref_clean)
+            ->where('monitoring_period_id', $shipment->monitoring_period_id);
+    }
+
+    /**
+     * Trips with the same CV Ref. as another one of their month, until someone
+     * approved it. The branches do not enter CVs, so they do not review them.
+     *
+     * @param  Builder<Shipment>  $query
+     */
+    public function scopeWithCvToReview(Builder $query, User $user): void
+    {
+        if (self::isBranchView($user)) {
+            $query->whereKey([]);
+
+            return;
+        }
+
+        $query->whereExists(fn (QueryBuilder $query) => $query
+            ->from('shipments as others')
+            ->whereColumn('others.cv_ref_clean', 'shipments.cv_ref_clean')
+            ->whereColumn('others.monitoring_period_id', 'shipments.monitoring_period_id')
+            ->whereColumn('others.id', '<>', 'shipments.id')
+            ->unless($user->can(PermissionName::ViewAllBranches), fn (QueryBuilder $query) => $query
+                ->whereColumn('others.branch_id', 'shipments.branch_id'))
+            ->where(fn (QueryBuilder $query) => $query
+                ->whereNull('shipments.cv_approved_at')
+                ->orWhereNull('others.cv_approved_at')));
+    }
+
+    /**
+     * The trips behind one number of the dashboard.
+     *
+     * @param  Builder<Shipment>  $query
+     */
+    public function scopeInFigure(Builder $query, TripFigure $figure): void
+    {
+        $query->whereRaw($figure->condition());
+    }
+
+    /**
+     * The dashboard counts a trip once, under the plant and destination of its
+     * primary STO. Blank lists mean all.
+     *
+     * @param  Builder<Shipment>  $query
+     * @param  list<int>  $plantIds
+     * @param  list<int>  $destinationIds
+     */
+    public function scopeCountedUnder(Builder $query, array $plantIds, array $destinationIds): void
+    {
+        $query->whereHas('allocations', fn (Builder $query) => $query
+            ->where('load_type', LoadType::Primary)
+            ->whereHas('item.dr.sto', fn (Builder $query) => $query
+                ->when($plantIds !== [], fn (Builder $query) => $query->whereIn('source_plant_id', $plantIds))
+                ->when($destinationIds !== [], fn (Builder $query) => $query->whereIn('destination_id', $destinationIds))));
+    }
+
+    /**
      * The dispatch plan of one day. A trip that left without a schedule is
      * listed on the day it left.
      *
@@ -299,7 +379,7 @@ class Shipment extends Model
 
     /**
      * The trips someone still has to do something for. Says the same as
-     * actionNeeded().
+     * actionNeeded(), and includes the CVs to review.
      *
      * @param  Builder<Shipment>  $query
      */
@@ -309,6 +389,7 @@ class Shipment extends Model
             ->where(fn (Builder $query) => $query->whereNotNull('ata_port')->whereNull('delivered_date'))
             ->unless(self::isBranchView($user), fn (Builder $query) => $query
                 ->orWhereNull('date_dispatched')
+                ->orWhere(fn (Builder $query) => $query->withCvToReview($user))
                 ->orWhereHas('allocations.item.dr', fn (Builder $query) => $query->whereNull('dr_number'))));
     }
 
@@ -375,7 +456,7 @@ class Shipment extends Model
     {
         return [
             'period.month', 'overallStatus.name', 'pierStatus.name', 'warehouseStatus.name', 'shippingLine.name',
-            'trucker.name',
+            'trucker.name', 'cv_approved_at',
             ...array_values(array_filter(
                 $this->getFillable(),
                 fn (string $field): bool => ! str_ends_with($field, '_id'),
@@ -421,6 +502,7 @@ class Shipment extends Model
             'ata_port' => 'date',
             'discharged_date' => 'date',
             'delivered_date' => 'date',
+            'cv_approved_at' => 'datetime',
         ];
     }
 }

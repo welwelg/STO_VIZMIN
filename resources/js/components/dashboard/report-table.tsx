@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import { FigureLink } from '@/components/dashboard/figure-link';
 import {
     Table,
     TableBody,
@@ -8,7 +10,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import type { TripTotals } from '@/lib/trip-counts';
-import { addUpTrips, countVesselTrips, formatNumber } from '@/lib/trip-counts';
+import { addUpTrips, countVesselTrips } from '@/lib/trip-counts';
 import { cn } from '@/lib/utils';
 import type { MonthlyReport } from '@/types';
 
@@ -22,35 +24,78 @@ export type Source = {
 
 type Column = {
     label: string;
+    /** See TripFigure on the server. */
+    figure: string;
     value: (totals: TripTotals) => number;
     isTotal?: boolean;
 };
 
-type Props = Pick<MonthlyReport, 'destinations' | 'trips'> & {
+type Props = Pick<MonthlyReport, 'destinations' | 'trips' | 'month'> & {
     sources: Source[];
+    /** Whether the numbers open the containers behind them. */
+    canOpen: boolean;
 };
 
 const warehouseColumns: Column[] = [
-    { label: 'Dispatched trips', value: (totals) => totals.dispatched },
-    { label: 'Dispatched qty', value: (totals) => totals.dispatchedQuantity },
-    { label: 'For dispatch trips', value: (totals) => totals.forDispatch },
+    {
+        label: 'Dispatched trips',
+        figure: 'dispatched',
+        value: (totals) => totals.dispatched,
+    },
+    {
+        label: 'Dispatched qty',
+        figure: 'dispatched',
+        value: (totals) => totals.dispatchedQuantity,
+    },
+    {
+        label: 'For dispatch trips',
+        figure: 'for_dispatch',
+        value: (totals) => totals.forDispatch,
+    },
     {
         label: 'For dispatch qty',
+        figure: 'for_dispatch',
         value: (totals) => totals.forDispatchQuantity,
     },
-    { label: 'Newly booked trips', value: (totals) => totals.newlyBooked },
+    {
+        label: 'Newly booked trips',
+        figure: 'newly_booked',
+        value: (totals) => totals.newlyBooked,
+    },
     {
         label: 'Newly booked qty',
+        figure: 'newly_booked',
         value: (totals) => totals.newlyBookedQuantity,
     },
 ];
 
 const vesselColumns: Column[] = [
-    { label: 'At port of origin', value: (totals) => totals.atOriginPort },
-    { label: 'In transit', value: (totals) => totals.inTransit },
-    { label: 'At dest. port', value: (totals) => totals.atDestinationPort },
-    { label: 'Delivered', value: (totals) => totals.delivered },
-    { label: 'Total trips', value: countVesselTrips, isTotal: true },
+    {
+        label: 'At port of origin',
+        figure: 'at_origin_port',
+        value: (totals) => totals.atOriginPort,
+    },
+    {
+        label: 'In transit',
+        figure: 'in_transit',
+        value: (totals) => totals.inTransit,
+    },
+    {
+        label: 'At dest. port',
+        figure: 'at_destination_port',
+        value: (totals) => totals.atDestinationPort,
+    },
+    {
+        label: 'Delivered',
+        figure: 'delivered',
+        value: (totals) => totals.delivered,
+    },
+    {
+        label: 'Total trips',
+        figure: 'dispatched',
+        value: countVesselTrips,
+        isTotal: true,
+    },
 ];
 
 export function WarehouseTable(props: Props) {
@@ -82,6 +127,8 @@ function ReportTable({
     sources,
     destinations,
     trips,
+    month,
+    canOpen,
 }: Props & {
     title: string;
     headerClassName: string;
@@ -90,6 +137,24 @@ function ReportTable({
     const plantIds = sources.flatMap((source) => source.plantIds);
     const totals = addUpTrips(
         trips.filter((trip) => plantIds.includes(trip.plantId)),
+    );
+
+    /** The number of one line, or of the total when there is no destination. */
+    const figure = (
+        column: Column,
+        values: TripTotals,
+        source?: Source,
+        destination?: MonthlyReport['destinations'][number],
+    ) => (
+        <FigureLink
+            figure={column.figure}
+            plants={source?.plantIds ?? plantIds}
+            destinations={destination && [destination.id]}
+            value={column.value(values)}
+            label={`${column.label}, ${source && destination ? `${source.title} to ${destination.name}` : 'total'}`}
+            month={month}
+            canOpen={canOpen}
+        />
     );
 
     const rows = sources.map((source) => ({
@@ -146,7 +211,14 @@ function ReportTable({
                                         key={line.destination.id}
                                         title={line.destination.name}
                                         columns={columns}
-                                        totals={line.totals}
+                                        figure={(column) =>
+                                            figure(
+                                                column,
+                                                line.totals,
+                                                source,
+                                                line.destination,
+                                            )
+                                        }
                                     />
                                 ))}
                             </li>
@@ -156,7 +228,7 @@ function ReportTable({
                         <Figures
                             title="Total"
                             columns={columns}
-                            totals={totals}
+                            figure={(column) => figure(column, totals)}
                         />
                     </li>
                 </ul>
@@ -227,9 +299,14 @@ function ReportTable({
                                                     'font-semibold',
                                             )}
                                         >
-                                            {formatNumber(
-                                                column.value(line.totals),
-                                            ).replace(/^0$/, '-')}
+                                            {column.value(line.totals) === 0
+                                                ? '-'
+                                                : figure(
+                                                      column,
+                                                      line.totals,
+                                                      source,
+                                                      line.destination,
+                                                  )}
                                         </TableCell>
                                     ))}
                                 </TableRow>
@@ -246,7 +323,7 @@ function ReportTable({
                                     key={column.label}
                                     className="px-1.5 text-right font-semibold tabular-nums last:pr-4"
                                 >
-                                    {formatNumber(column.value(totals))}
+                                    {figure(column, totals)}
                                 </TableCell>
                             ))}
                         </TableRow>
@@ -261,11 +338,11 @@ function ReportTable({
 function Figures({
     title,
     columns,
-    totals,
+    figure,
 }: {
     title: string;
     columns: Column[];
-    totals: TripTotals;
+    figure: (column: Column) => ReactNode;
 }) {
     return (
         <div className="grid gap-1 text-sm">
@@ -279,9 +356,7 @@ function Figures({
                         <dt className="text-xs text-muted-foreground">
                             {column.label}
                         </dt>
-                        <dd className="tabular-nums">
-                            {formatNumber(column.value(totals))}
-                        </dd>
+                        <dd className="tabular-nums">{figure(column)}</dd>
                     </div>
                 ))}
             </dl>

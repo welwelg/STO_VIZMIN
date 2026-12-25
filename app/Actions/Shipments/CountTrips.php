@@ -3,7 +3,7 @@
 namespace App\Actions\Shipments;
 
 use App\Enums\LoadType;
-use App\Enums\WarehouseStatusCode;
+use App\Enums\TripFigure;
 use App\Models\Shipment;
 use App\Models\ShipmentAllocation;
 use App\Models\User;
@@ -27,15 +27,9 @@ class CountTrips
             ->selectRaw('shipment_id, sum(quantity) as quantity, min(case when load_type = ? then id end) as primary_id', [LoadType::Primary->value])
             ->groupBy('shipment_id');
 
-        $isDispatched = 'shipments.date_dispatched is not null';
-        $isOnsite = 'shipments.date_dispatched is null and warehouse_statuses.code = ?';
-        $isBooked = 'shipments.date_dispatched is null and (warehouse_statuses.code is null or warehouse_statuses.code <> ?)';
-        $onsite = [WarehouseStatusCode::Onsite->value];
-
         return array_values(Shipment::query()
             ->visibleTo($user)
             ->whereRelation('period', 'month', $month)
-            ->join('warehouse_statuses', 'warehouse_statuses.id', '=', 'shipments.warehouse_status_id')
             ->joinSub($loads, 'loads', 'loads.shipment_id', '=', 'shipments.id')
             ->join('shipment_allocations', 'shipment_allocations.id', '=', 'loads.primary_id')
             ->join('sto_items', 'sto_items.id', '=', 'shipment_allocations.sto_item_id')
@@ -43,16 +37,16 @@ class CountTrips
             ->join('stos', 'stos.id', '=', 'sto_drs.sto_id')
             ->toBase()
             ->select(['stos.source_plant_id', 'stos.destination_id'])
-            ->selectRaw("sum(case when {$isDispatched} then 1 else 0 end) as dispatched")
-            ->selectRaw("sum(case when {$isDispatched} then loads.quantity else 0 end) as dispatched_quantity")
-            ->selectRaw("sum(case when {$isOnsite} then 1 else 0 end) as for_dispatch", $onsite)
-            ->selectRaw("sum(case when {$isOnsite} then loads.quantity else 0 end) as for_dispatch_quantity", $onsite)
-            ->selectRaw("sum(case when {$isBooked} then 1 else 0 end) as newly_booked", $onsite)
-            ->selectRaw("sum(case when {$isBooked} then loads.quantity else 0 end) as newly_booked_quantity", $onsite)
-            ->selectRaw("sum(case when {$isDispatched} and shipments.atd is null then 1 else 0 end) as at_origin_port")
-            ->selectRaw('sum(case when shipments.atd is not null and shipments.ata_port is null then 1 else 0 end) as in_transit')
-            ->selectRaw('sum(case when shipments.ata_port is not null and shipments.delivered_date is null then 1 else 0 end) as at_destination_port')
-            ->selectRaw('sum(case when shipments.delivered_date is not null then 1 else 0 end) as delivered')
+            ->selectRaw($this->trips(TripFigure::Dispatched, 'dispatched'))
+            ->selectRaw($this->quantity(TripFigure::Dispatched, 'dispatched_quantity'))
+            ->selectRaw($this->trips(TripFigure::ForDispatch, 'for_dispatch'))
+            ->selectRaw($this->quantity(TripFigure::ForDispatch, 'for_dispatch_quantity'))
+            ->selectRaw($this->trips(TripFigure::NewlyBooked, 'newly_booked'))
+            ->selectRaw($this->quantity(TripFigure::NewlyBooked, 'newly_booked_quantity'))
+            ->selectRaw($this->trips(TripFigure::AtOriginPort, 'at_origin_port'))
+            ->selectRaw($this->trips(TripFigure::InTransit, 'in_transit'))
+            ->selectRaw($this->trips(TripFigure::AtDestinationPort, 'at_destination_port'))
+            ->selectRaw($this->trips(TripFigure::Delivered, 'delivered'))
             ->groupBy('stos.source_plant_id', 'stos.destination_id')
             ->orderBy('stos.source_plant_id')
             ->orderBy('stos.destination_id')
@@ -72,5 +66,23 @@ class CountTrips
                 'delivered' => (int) $row->delivered,
             ])
             ->all());
+    }
+
+    /**
+     * @param  literal-string  $name
+     * @return literal-string
+     */
+    private function trips(TripFigure $figure, string $name): string
+    {
+        return "sum(case when {$figure->condition()} then 1 else 0 end) as {$name}";
+    }
+
+    /**
+     * @param  literal-string  $name
+     * @return literal-string
+     */
+    private function quantity(TripFigure $figure, string $name): string
+    {
+        return "sum(case when {$figure->condition()} then loads.quantity else 0 end) as {$name}";
     }
 }

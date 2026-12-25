@@ -5,8 +5,18 @@ export type ShipmentSummary = {
     status: string;
     /** What someone still has to do, or null. */
     action: string | null;
+    /** Another container of its month has the same CV. */
+    cvToReview: boolean;
     /** Its own month, when the list shows a later one. */
     carriedFrom: string | null;
+};
+
+/** The other containers of the month with the same CV. */
+export type SameCv = {
+    /** False after someone approved it. */
+    toReview: boolean;
+    month: string;
+    containers: { id: number; status: string; stos: string[] }[];
 };
 
 export type ShipmentFilters = {
@@ -17,6 +27,13 @@ export type ShipmentFilters = {
     destination: string;
     line: string;
     pier: string;
+};
+
+/** One number of the dashboard. Blank lists mean all. */
+export type ReportFigure = {
+    figure: string;
+    plants: number[];
+    destinations: number[];
 };
 
 /** The value for the form, and the text to show. */

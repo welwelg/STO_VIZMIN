@@ -28,6 +28,7 @@ class Activity extends BaseActivity
         'booking_no' => 'Booking no.',
         'branch.name' => 'Branch',
         'critical_rdd' => 'CRITICAL-RDD',
+        'cv_approved_at' => 'Same CV approved',
         'cv_ref' => 'CV Ref.',
         'destination.name' => 'Destination',
         'dr_number' => 'DR #',

@@ -57,7 +57,7 @@ class DashboardController extends Controller
                 'trips' => $trips,
                 'carriedOver' => Shipment::query()->visibleTo($user)->carriedInto($month)->count(),
                 'stos' => $countStos->handle($user, $month),
-                'canOpenStos' => $user->can(PermissionName::ViewShipments),
+                'canOpenLists' => $user->can(PermissionName::ViewShipments),
             ],
         ]);
     }

@@ -31,5 +31,6 @@ export type MonthlyReport = {
     carriedOver: number;
     /** The STOs dated in this month. */
     stos: { count: number; quantity: number };
-    canOpenStos: boolean;
+    /** Whether the numbers open the STOs and containers behind them. */
+    canOpenLists: boolean;
 };
