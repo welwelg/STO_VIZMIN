@@ -27,24 +27,22 @@ class SaveSapValues
     ) {}
 
     /**
-     * @param  bool  $replaces  Whether SAP wins over a different saved value.
+     * SAP wins over a different saved value. A value that SAP leaves blank stays.
      *
      * @throws ValidationException
      */
-    public function handle(SapImport $sapImport, SapImportRow $row, Shipment $shipment, bool $replaces, User $user): void
+    public function handle(SapImport $sapImport, SapImportRow $row, Shipment $shipment, User $user): void
     {
         $values = $row->new_values;
         $shipment = $shipment->refresh();
+        $saved = $shipment->only(['cv_ref', 'sd_ref']);
         $attributes = [];
-        $isSameCv = $shipment->cv_ref_clean === Shipment::cleanCvRef($values['cv_ref']);
 
-        if ($shipment->cv_ref_clean === null || ($replaces && ! $isSameCv)) {
+        if ($shipment->cv_ref_clean !== Shipment::cleanCvRef($values['cv_ref'])) {
             $attributes['cv_ref'] = $values['cv_ref'];
         }
 
-        // The SD Ref. of a CV that the user did not want is not theirs either.
-        if ($values['sd_ref'] !== null && ($isSameCv || isset($attributes['cv_ref']))
-            && ($shipment->sd_ref === null || ($replaces && Str::upper($shipment->sd_ref) !== Str::upper($values['sd_ref'])))) {
+        if ($values['sd_ref'] !== null && Str::upper((string) $shipment->sd_ref) !== Str::upper($values['sd_ref'])) {
             $attributes['sd_ref'] = $values['sd_ref'];
         }
 
@@ -53,8 +51,8 @@ class SaveSapValues
         }
 
         $this->recordEvents($sapImport, $shipment, array_filter([
-            isset($attributes['cv_ref']) ? "CV Ref. {$attributes['cv_ref']}" : null,
-            isset($attributes['sd_ref']) ? "SD Ref. {$attributes['sd_ref']}" : null,
+            isset($attributes['cv_ref']) ? $this->describe('CV Ref.', $saved['cv_ref'], $attributes['cv_ref']) : null,
+            isset($attributes['sd_ref']) ? $this->describe('SD Ref.', $saved['sd_ref'], $attributes['sd_ref']) : null,
         ]), $user);
 
         if ($values['dr_number'] !== null && $row->sto_dr_id !== null) {
@@ -85,6 +83,11 @@ class SaveSapValues
         foreach ($trips as $trip) {
             $this->recordEvents($sapImport, $trip, ["DR {$number} for STO {$sto->sto_number}"], $user);
         }
+    }
+
+    private function describe(string $name, ?string $old, string $new): string
+    {
+        return $old === null ? "{$name} {$new}" : "{$name} changed from {$old} to {$new}";
     }
 
     /**

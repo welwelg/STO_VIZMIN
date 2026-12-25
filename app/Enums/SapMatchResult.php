@@ -28,13 +28,13 @@ enum SapMatchResult: string
     }
 
     /**
-     * The results with one possible answer.
+     * The results with one possible answer. In a conflict, SAP wins.
      *
      * @return list<self>
      */
     public static function clear(): array
     {
-        return [self::Matched, self::ToFollowResolved];
+        return [self::Matched, self::ToFollowResolved, self::Conflict];
     }
 
     /**

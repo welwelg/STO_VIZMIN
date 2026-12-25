@@ -258,7 +258,13 @@ class MatchSapRows
             $several = array_filter($trips->get($match['shipment_id'], []), fn (int $count): bool => $count > 1);
 
             if ($several !== []) {
-                $matches[$index]['result'] = SapMatchResult::MultipleMatch;
+                // A conflict stays one, but SAP cannot win with two values.
+                if ($match['result'] === SapMatchResult::Conflict) {
+                    $matches[$index]['asks_trip'] = true;
+                } else {
+                    $matches[$index]['result'] = SapMatchResult::MultipleMatch;
+                }
+
                 $matches[$index]['reason'] = $this->sentences($match['reason'], __('SAP has several :what for container :trip.', [
                     'what' => implode(' and ', array_keys($several)),
                     'trip' => $match['shipment_id'],

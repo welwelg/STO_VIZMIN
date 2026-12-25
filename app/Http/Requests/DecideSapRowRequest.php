@@ -26,12 +26,12 @@ class DecideSapRowRequest extends FormRequest
      */
     public function rules(): array
     {
-        $loads = $this->filled('choice') && $this->input('choice') !== DecideSapRow::KEEP;
+        $loads = $this->filled('choice');
 
         return [
             'token' => ['required', 'string', 'size:64'],
             'dr_id' => ['nullable', 'integer'],
-            'choice' => ['required_without:dr_id', 'nullable', 'string', 'regex:/^(keep|new|[1-9]\d{0,17})$/'],
+            'choice' => ['required_without:dr_id', 'nullable', 'string', 'regex:/^(new|[1-9]\d{0,17})$/'],
             'month' => $this->input('choice') === DecideSapRow::NEW_TRIP ? ['required', 'date_format:Y-m'] : ['nullable'],
             'quantities' => $loads ? ['required', 'array', 'max:500'] : ['nullable', 'array'],
             'quantities.*' => $loads ? ['required', 'integer', 'min:0', 'max:99999999'] : ['nullable'],

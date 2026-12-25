@@ -51,7 +51,7 @@ class ConfirmSapTrip
             }
 
             foreach ($rows->unique(fn (SapImportRow $row): string => json_encode([$row->new_values, $row->sto_dr_id], JSON_THROW_ON_ERROR)) as $row) {
-                $this->saveValues->handle($sapImport, $row, $shipment, false, $user);
+                $this->saveValues->handle($sapImport, $row, $shipment, $user);
             }
 
             return SapImportRow::query()->whereKey($rows->modelKeys())->update([

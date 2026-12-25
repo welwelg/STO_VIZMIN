@@ -56,15 +56,12 @@ type Props = {
               trips: number[];
           }[]
         | null;
-    canKeep: boolean;
-    savedTrip: number | null;
     trips: Trip[];
     items: Item[];
     month: string;
     months: FilterOption[];
 };
 
-const KEEP = 'keep';
 const NEW_TRIP = 'new';
 
 const formatNumber = (value: number) => value.toLocaleString('en-US');
@@ -81,8 +78,6 @@ export default function SapDecide(props: Props) {
     });
     const errors: Record<string, string | undefined> = form.errors;
     const { choice } = form.data;
-    const saved = trips.find(({ id }) => id === props.savedTrip);
-    const isLoading = choice !== '' && choice !== KEEP;
 
     const choose = (value: string) => {
         form.setData('choice', value);
@@ -171,20 +166,6 @@ export default function SapDecide(props: Props) {
                         legend={`Which container is ${row.cvRef}?`}
                         error={errors.choice}
                     >
-                        {props.canKeep && saved && (
-                            <Choice
-                                name="choice"
-                                value={KEEP}
-                                chosen={choice}
-                                onChoose={choose}
-                                title="Keep what is saved"
-                            >
-                                Container {saved.id} stays with CV Ref.{' '}
-                                {saved.cvRef ?? 'blank'} and SD Ref.{' '}
-                                {saved.sdRef ?? 'blank'}. The different value of
-                                SAP is not used.
-                            </Choice>
-                        )}
                         {trips.map((trip) => (
                             <Choice
                                 key={trip.id}
@@ -192,7 +173,7 @@ export default function SapDecide(props: Props) {
                                 value={String(trip.id)}
                                 chosen={choice}
                                 onChoose={choose}
-                                title={`${props.canKeep && trip.id === props.savedTrip ? 'Use SAP on container' : 'Container'} ${trip.id}, ${trip.month}`}
+                                title={`Container ${trip.id}, ${trip.month}`}
                             >
                                 CV Ref. {trip.cvRef ?? 'blank'}, SD Ref.{' '}
                                 {trip.sdRef ?? 'blank'}
@@ -248,7 +229,7 @@ export default function SapDecide(props: Props) {
                     </div>
                 )}
 
-                {!drs && isLoading && (
+                {!drs && choice !== '' && (
                     <Quantities
                         items={items}
                         target={choice}

@@ -8,13 +8,11 @@ namespace App\Enums;
 enum SapDecision: string
 {
     case Saved = 'SAVED';
-    case Kept = 'KEPT';
 
     public function label(): string
     {
         return match ($this) {
             self::Saved => 'Saved',
-            self::Kept => 'Kept the saved value',
         };
     }
 }

@@ -24,8 +24,6 @@ use Illuminate\Validation\ValidationException;
  */
 class DecideSapRow
 {
-    public const string KEEP = 'keep';
-
     public const string NEW_TRIP = 'new';
 
     public function __construct(
@@ -36,7 +34,7 @@ class DecideSapRow
     ) {}
 
     /**
-     * @param  SapChoice  $input  The choice is KEEP, NEW_TRIP or a trip ID.
+     * @param  SapChoice  $input  The choice is NEW_TRIP or a trip ID.
      *
      * @throws ValidationException
      */
@@ -110,32 +108,26 @@ class DecideSapRow
      */
     private function saveTrip(SapImport $sapImport, SapImportRow $row, array $case, array $input, User $user): void
     {
-        $keeps = $input['choice'] === self::KEEP && $row->result === SapMatchResult::Conflict;
-        $shipment = $keeps
-            ? $case['trips']->firstWhere('id', $row->shipment_id)
-            : $case['trips']->firstWhere('id', (int) $input['choice']);
+        $shipment = $case['trips']->firstWhere('id', (int) $input['choice']);
 
         if ($shipment === null && $input['choice'] !== self::NEW_TRIP) {
             throw ValidationException::withMessages(['choice' => __('Choose one of these.')]);
         }
 
-        if (! $keeps) {
-            $quantities = array_intersect_key($input['quantities'], array_flip($case['items']->modelKeys()));
+        $quantities = array_intersect_key($input['quantities'], array_flip($case['items']->modelKeys()));
 
-            if (count($quantities) < $case['items']->count()) {
-                throw ValidationException::withMessages(['quantities' => __('Enter the quantity of every item. Use 0 for an item that is not inside.')]);
-            }
-
-            // With several CVs, the other containers with a CV have their own share.
-            $source = $row->result === SapMatchResult::MultipleMatch ? null : $row->shipment_id;
-            $shipment = $this->moveLoad->handle($shipment, $quantities, $source, $input['month'], $user);
+        if (count($quantities) < $case['items']->count()) {
+            throw ValidationException::withMessages(['quantities' => __('Enter the quantity of every item. Use 0 for an item that is not inside.')]);
         }
 
-        $this->saveValues->handle($sapImport, $row, $shipment, ! $keeps, $user);
+        // With several CVs, the other containers with a CV have their own share.
+        $source = $row->result === SapMatchResult::MultipleMatch ? null : $row->shipment_id;
+        $shipment = $this->moveLoad->handle($shipment, $quantities, $source, $input['month'], $user);
+        $this->saveValues->handle($sapImport, $row, $shipment, $user);
 
         $row->sameCase()->update([
             'shipment_id' => $shipment->id,
-            'decision' => $keeps ? SapDecision::Kept : SapDecision::Saved,
+            'decision' => SapDecision::Saved,
             'decided_by' => $user->id,
             'decided_by_name' => $user->name,
             'decided_at' => now(),

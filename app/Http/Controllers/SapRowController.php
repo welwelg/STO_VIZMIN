@@ -6,7 +6,6 @@ use App\Actions\Sap\DecideSapRow;
 use App\Actions\Sap\ReadSapCase;
 use App\Actions\Sap\RecheckSapRows;
 use App\Enums\SapImportStatus;
-use App\Enums\SapMatchResult;
 use App\Http\Requests\DecideSapRowRequest;
 use App\Http\Requests\FilterSapRowsRequest;
 use App\Models\MonitoringPeriod;
@@ -64,8 +63,6 @@ class SapRowController extends Controller
                 ]),
                 'trips' => $dr->items->flatMap->allocations->pluck('shipment_id')->unique()->sort()->values(),
             ]) : null,
-            'canKeep' => $row->result === SapMatchResult::Conflict,
-            'savedTrip' => $row->shipment_id,
             'trips' => $case['trips']->map(fn (Shipment $trip): array => [
                 'id' => $trip->id,
                 'month' => $trip->period === null ? null : MonitoringPeriod::label($trip->period->month),

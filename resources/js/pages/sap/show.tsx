@@ -52,6 +52,8 @@ type Props = {
     filter: string;
     /** The number of rows in each tab. Null until the file is compared. */
     open: Record<string, number> | null;
+    /** The clear matches that replace a different saved value. */
+    replacing: number;
     /** Null until the file is compared. */
     rows: Paginated<SapRow> | null;
 };
@@ -60,10 +62,10 @@ const tabs = [
     { value: '', label: 'All' },
     { value: 'confirm', label: 'To confirm' },
     { value: 'decide', label: 'To decide' },
-    { value: 'done', label: 'Saved or kept' },
+    { value: 'done', label: 'Saved' },
 ];
 
-const reloaded = ['rows', 'filter', 'counts', 'open'];
+const reloaded = ['rows', 'filter', 'counts', 'open', 'replacing'];
 
 const formatNumber = (value: number) => value.toLocaleString('en-US');
 
@@ -75,6 +77,7 @@ export default function SapShow({
     counts,
     filter,
     open,
+    replacing,
     rows,
 }: Props) {
     const { start, stop } = usePoll(2000, {}, { autoStart: false });
@@ -179,7 +182,11 @@ export default function SapShow({
 
                 {rows && open && (
                     <>
-                        <Confirm upload={upload} open={open} />
+                        <Confirm
+                            upload={upload}
+                            open={open}
+                            replacing={replacing}
+                        />
 
                         <nav aria-label="Rows by result">
                             <ul className="grid grid-cols-2 gap-3 @xl:grid-cols-3 @4xl:grid-cols-6">
@@ -257,9 +264,11 @@ SapShow.layout = {
 function Confirm({
     upload,
     open,
+    replacing,
 }: {
     upload: Props['upload'];
     open: Record<string, number>;
+    replacing: number;
 }) {
     const { confirm: clear, decide } = open;
 
@@ -278,6 +287,8 @@ function Confirm({
                 {clear > 0
                     ? `${formatNumber(clear)} ${clear === 1 ? 'row has' : 'rows have'} one clear match.`
                     : 'There are no clear matches left to confirm.'}
+                {replacing > 0 &&
+                    ` In ${formatNumber(replacing)} of them, the value in SAP replaces a different saved value.`}
                 {decide > 0 &&
                     ` ${formatNumber(decide)} ${decide === 1 ? 'row needs' : 'rows need'} your choice. Open them one by one in the To decide tab.`}
             </p>

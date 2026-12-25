@@ -56,7 +56,7 @@ class SapImportController extends Controller
                 'date' => $sapImport->created_at?->format('M j, Y g:i A'),
                 'status' => $sapImport->status,
                 'counts' => $sapImport->status === SapImportStatus::Ready ? [
-                    ['label' => 'saved or kept', 'total' => $sapImport->getAttribute('done_count')],
+                    ['label' => 'saved', 'total' => $sapImport->getAttribute('done_count')],
                     ['label' => 'to confirm', 'total' => $sapImport->getAttribute('to_confirm_count')],
                     ['label' => 'to decide', 'total' => $sapImport->getAttribute('to_decide_count')],
                     ['label' => 'no change', 'total' => $sapImport->getAttribute('no_change_count')],
@@ -145,6 +145,7 @@ class SapImportController extends Controller
                 FilterSapRowsRequest::TO_DECIDE => $sapImport->rows()->needingDecision()->count(),
                 FilterSapRowsRequest::DONE => $sapImport->rows()->whereNotNull('decision')->count(),
             ] : null,
+            'replacing' => $isReady ? $sapImport->rows()->clear()->where('result', SapMatchResult::Conflict)->count() : 0,
             'rows' => $isReady ? $rows->through(fn (SapImportRow $row): array => $this->row($row)) : null,
         ]);
     }
