@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ArrivalController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DispatchPlanController;
 use App\Http\Controllers\ShipmentController;
 use App\Http\Controllers\ShipmentLoadController;
@@ -11,7 +12,7 @@ use Illuminate\Support\Facades\Route;
 Route::inertia('/', 'welcome')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'dashboard')->name('dashboard');
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
 
     Route::prefix('containers')->name('shipments.')->whereNumber('shipment')->group(function () {
         Route::get('/', [ShipmentController::class, 'index'])->name('index');

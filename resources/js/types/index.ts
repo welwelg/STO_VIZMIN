@@ -1,5 +1,6 @@
 export type * from './arrivals';
 export type * from './auth';
+export type * from './dashboard';
 export type * from './dispatch';
 export type * from './master-data';
 export type * from './navigation';
