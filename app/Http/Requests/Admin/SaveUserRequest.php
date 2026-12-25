@@ -52,7 +52,7 @@ class SaveUserRequest extends FormRequest
             'password' => $user
                 ? ['nullable', 'string', Password::default(), 'confirmed']
                 : $this->passwordRules(),
-            'branch_id' => ['nullable', 'integer', Rule::exists(Branch::class, 'id')],
+            'branch_id' => ['nullable', 'integer', Branch::selectableRule($user?->branch_id)],
             'is_active' => ['required', 'boolean'],
             'roles' => $this->canAssignRoles() ? ['array'] : ['prohibited'],
             'roles.*' => ['string', 'distinct', Rule::exists(Role::class, 'name')->where('guard_name', 'web')],

@@ -2,6 +2,7 @@ import { Form, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
 import UserController from '@/actions/App/Http/Controllers/Admin/UserController';
+import { ActiveField } from '@/components/active-field';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
@@ -26,14 +27,14 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import type { Branch, ManagedUser } from '@/types';
+import type { Branch, BranchChoice, ManagedUser } from '@/types';
 
 type Props = {
     /** The user to edit. Leave out to create one. */
     user?: ManagedUser;
     roles: string[];
     canAssignRoles: boolean;
-    branches: Branch[];
+    branches: BranchChoice[];
     passwordRules: string;
     trigger: ReactNode;
 };
@@ -49,6 +50,7 @@ export function UserFormDialog({
     const { auth } = usePage().props;
     const [open, setOpen] = useState(false);
     const id = useId();
+    const isSelf = user?.id === auth.user.id;
 
     const form = user
         ? UserController.update.form(user.id)
@@ -206,7 +208,12 @@ export function UserFormDialog({
                             <ActiveField
                                 id={`${id}-active`}
                                 initialActive={user?.active ?? true}
-                                isSelf={user?.id === auth.user.id}
+                                disabled={isSelf}
+                                help={
+                                    isSelf
+                                        ? 'You cannot deactivate your own account.'
+                                        : 'Untick to log them out and stop them from logging in.'
+                                }
                                 error={errors.is_active}
                             />
 
@@ -238,7 +245,7 @@ function BranchField({
     error,
 }: {
     id: string;
-    branches: Branch[];
+    branches: BranchChoice[];
     initialBranch: Branch | null;
     error?: string;
 }) {
@@ -266,53 +273,24 @@ function BranchField({
                 </SelectTrigger>
                 <SelectContent>
                     <SelectItem value={NO_BRANCH}>No branch</SelectItem>
-                    {branches.map((branch) => (
-                        <SelectItem key={branch.id} value={String(branch.id)}>
-                            {branch.name}
-                        </SelectItem>
-                    ))}
+                    {branches
+                        .filter(
+                            ({ id, active }) =>
+                                active || id === initialBranch?.id,
+                        )
+                        .map((branch) => (
+                            <SelectItem
+                                key={branch.id}
+                                value={String(branch.id)}
+                            >
+                                {branch.name}
+                                {!branch.active && ' (inactive)'}
+                            </SelectItem>
+                        ))}
                 </SelectContent>
             </Select>
             <p id={`${id}-help`} className="text-sm text-muted-foreground">
                 Needed for anyone who enters arrival dates.
-            </p>
-            <InputError id={`${id}-error`} message={error} />
-        </div>
-    );
-}
-
-function ActiveField({
-    id,
-    initialActive,
-    isSelf,
-    error,
-}: {
-    id: string;
-    initialActive: boolean;
-    isSelf: boolean;
-    error?: string;
-}) {
-    const [active, setActive] = useState(initialActive);
-
-    return (
-        <div className="grid gap-2">
-            {/* An unticked checkbox sends nothing, so the form sends this. */}
-            <input type="hidden" name="is_active" value={active ? '1' : '0'} />
-            <div className="flex items-center gap-2">
-                <Checkbox
-                    id={id}
-                    checked={active}
-                    onCheckedChange={(checked) => setActive(checked === true)}
-                    disabled={isSelf}
-                    aria-invalid={!!error}
-                    aria-describedby={`${id}-help ${id}-error`}
-                />
-                <Label htmlFor={id}>Active</Label>
-            </div>
-            <p id={`${id}-help`} className="text-sm text-muted-foreground">
-                {isSelf
-                    ? 'You cannot deactivate your own account.'
-                    : 'Untick to log them out and stop them from logging in.'}
             </p>
             <InputError id={`${id}-error`} message={error} />
         </div>

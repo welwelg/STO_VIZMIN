@@ -5,18 +5,13 @@ namespace App\Models;
 use Database\Factories\BranchFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Carbon;
 
 /**
- * @property int $id
  * @property string $name
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
  */
-#[Fillable(['name'])]
-class Branch extends Model
+#[Fillable(['name', 'is_active'])]
+class Branch extends MasterRecord
 {
     /** @use HasFactory<BranchFactory> */
     use HasFactory;
@@ -27,5 +22,26 @@ class Branch extends Model
     public function users(): HasMany
     {
         return $this->hasMany(User::class);
+    }
+
+    /**
+     * @return HasMany<Destination, $this>
+     */
+    public function destinations(): HasMany
+    {
+        return $this->hasMany(Destination::class);
+    }
+
+    /**
+     * @return HasMany<Shipment, $this>
+     */
+    public function shipments(): HasMany
+    {
+        return $this->hasMany(Shipment::class);
+    }
+
+    public function usageRelations(): array
+    {
+        return ['users' => 'user', 'destinations' => 'destination', 'shipments' => 'container'];
     }
 }

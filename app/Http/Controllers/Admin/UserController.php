@@ -66,7 +66,12 @@ class UserController extends Controller
             'roles' => $canAssignRoles
                 ? Role::where('guard_name', 'web')->orderBy('name')->pluck('name')
                 : [],
-            'branches' => Branch::query()->orderBy('name')->get(['id', 'name']),
+            'branches' => Branch::query()->orderBy('name')->get(['id', 'name', 'is_active'])
+                ->map(fn (Branch $branch): array => [
+                    'id' => $branch->id,
+                    'name' => $branch->name,
+                    'active' => $branch->is_active,
+                ]),
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
         ]);
     }

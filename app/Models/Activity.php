@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PermissionName;
+use App\Enums\PlantGroup;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use LogicException;
@@ -22,9 +23,53 @@ class Activity extends BaseActivity
      * Field names that do not read well when made from the column name.
      */
     private const array FIELD_LABELS = [
+        'ata_port' => 'ATA port',
+        'atd' => 'ATD',
+        'booking_no' => 'Booking no.',
         'branch.name' => 'Branch',
+        'critical_rdd' => 'CRITICAL-RDD',
+        'cv_ref' => 'CV Ref.',
+        'destination.name' => 'Destination',
+        'dr_number' => 'DR #',
+        'eta_port' => 'ETA port',
+        'etd' => 'ETD',
         'is_active' => 'Active',
+        'latest_eta_port' => 'Latest ETA port',
+        'latest_etd' => 'Latest ETD',
+        'overallStatus.name' => 'Overall status',
+        'period.month' => 'Month',
+        'pierStatus.name' => 'Status at pier',
+        'plant_group' => 'Dashboard group',
+        'plate_number' => 'Plate #',
+        'product.item_code' => 'Item code',
+        'sd_ref' => 'SD Ref.',
+        'shippingLine.name' => 'Shipping line',
+        'sort_order' => 'Position',
+        'sourcePlant.name' => 'Source plant',
+        'sto_date' => 'STO date',
+        'sto_number' => 'STO #',
+        'str_ref' => 'STR Ref.',
+        'trucker.name' => 'Trucker',
         'two_factor_confirmed_at' => 'Two-factor login',
+        'warehouseStatus.name' => 'Status at warehouse',
+    ];
+
+    /**
+     * Dates whose column name does not end in _date.
+     */
+    private const array DATE_FIELDS = [
+        'ata_port', 'atd', 'date_dispatched', 'dispatch_schedule', 'eta_port', 'etd', 'latest_eta_port', 'latest_etd',
+    ];
+
+    /**
+     * Kinds of record that do not read well when made from the class name.
+     */
+    private const array TYPE_LABELS = [
+        'Shipment' => 'Container',
+        'ShipmentAllocation' => 'Loaded item',
+        'Sto' => 'STO',
+        'StoDr' => 'DR',
+        'StoItem' => 'STO item',
     ];
 
     protected static function booted(): void
@@ -43,7 +88,9 @@ class Activity extends BaseActivity
 
     public static function typeLabel(string $subjectType): string
     {
-        return Str::ucfirst(Str::lower(Str::headline(class_basename($subjectType))));
+        $name = class_basename($subjectType);
+
+        return self::TYPE_LABELS[$name] ?? Str::ucfirst(Str::lower(Str::headline($name)));
     }
 
     /**
@@ -89,7 +136,9 @@ class Activity extends BaseActivity
                 fn (string $name): string => PermissionName::tryFrom($name)?->label() ?? $name,
                 $value,
             )),
+            $field === 'plant_group' && is_string($value) => PlantGroup::tryFrom($value)?->label() ?? $value,
             is_array($value) => implode(', ', $value),
+            Str::endsWith($field, '_date'), in_array($field, self::DATE_FIELDS, true) => Carbon::parse($value)->setTimezone(config('app.timezone'))->format('M j, Y'),
             Str::endsWith($field, '_at') => Carbon::parse($value)->setTimezone(config('app.timezone'))->format('M j, Y g:i A'),
             default => (string) $value,
         };

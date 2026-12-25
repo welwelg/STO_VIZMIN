@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import {
     Anchor,
     BookOpen,
+    Database,
     FolderGit2,
     History,
     LayoutGrid,
@@ -23,6 +24,7 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import { index as historyIndex } from '@/routes/admin/history';
+import { index as masterDataIndex } from '@/routes/admin/master-data';
 import { index as rolesIndex } from '@/routes/admin/roles';
 import { index as usersIndex } from '@/routes/admin/users';
 import { index as arrivalsIndex } from '@/routes/arrivals';
@@ -42,6 +44,12 @@ const mainNavItems: GuardedNavItem[] = [
         href: arrivalsIndex(),
         icon: Anchor,
         permission: 'arrivals.update',
+    },
+    {
+        title: 'Master data',
+        href: masterDataIndex(),
+        icon: Database,
+        permission: 'master_data.manage',
     },
     {
         title: 'Users',

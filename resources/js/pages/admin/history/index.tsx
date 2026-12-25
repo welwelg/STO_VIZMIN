@@ -1,18 +1,13 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { useId, useState } from 'react';
+import type { FilterOption } from '@/components/filter-select';
+import { FilterSelect } from '@/components/filter-select';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Pagination } from '@/components/pagination';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import {
     Table,
     TableBody,
@@ -25,13 +20,12 @@ import { index } from '@/routes/admin/history';
 import type { HistoryEntry, Paginated } from '@/types';
 
 type Filters = { user: string; type: string; from: string; to: string };
-type Option = { value: string; label: string };
 
 type Props = {
     entries: Paginated<HistoryEntry>;
     filters: Filters;
-    users: Option[];
-    types: Option[];
+    users: FilterOption[];
+    types: FilterOption[];
 };
 
 const NO_FILTERS: Filters = { user: '', type: '', from: '', to: '' };
@@ -148,8 +142,8 @@ function HistoryFilters({
     types,
 }: {
     initialFilters: Filters;
-    users: Option[];
-    types: Option[];
+    users: FilterOption[];
+    types: FilterOption[];
 }) {
     const [filters, setFilters] = useState(initialFilters);
     const { errors } = usePage().props;
@@ -228,48 +222,6 @@ function HistoryFilters({
                 </Button>
             </div>
             <InputError id={`${id}-to-error`} message={errors.to} />
-        </div>
-    );
-}
-
-const EVERYTHING = 'all';
-
-function FilterSelect({
-    id,
-    label,
-    everything,
-    options,
-    value,
-    onChange,
-}: {
-    id: string;
-    label: string;
-    everything: string;
-    options: Option[];
-    value: string;
-    onChange: (value: string) => void;
-}) {
-    return (
-        <div className="grid min-w-0 gap-2">
-            <Label htmlFor={id}>{label}</Label>
-            <Select
-                value={value || EVERYTHING}
-                onValueChange={(next) =>
-                    onChange(next === EVERYTHING ? '' : next)
-                }
-            >
-                <SelectTrigger id={id} className="w-full min-w-0">
-                    <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectItem value={EVERYTHING}>{everything}</SelectItem>
-                    {options.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                            {option.label}
-                        </SelectItem>
-                    ))}
-                </SelectContent>
-            </Select>
         </div>
     );
 }

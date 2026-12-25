@@ -1,11 +1,10 @@
-import { Head, router, usePage } from '@inertiajs/react';
-import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { Head, usePage } from '@inertiajs/react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import Heading from '@/components/heading';
 import { Pagination } from '@/components/pagination';
+import { SearchInput } from '@/components/search-input';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
     Table,
     TableBody,
@@ -17,7 +16,7 @@ import {
 import { DeleteUserDialog } from '@/components/users/delete-user-dialog';
 import { UserFormDialog } from '@/components/users/user-form-dialog';
 import { index } from '@/routes/admin/users';
-import type { Branch, ManagedUser, Paginated } from '@/types';
+import type { BranchChoice, ManagedUser, Paginated } from '@/types';
 
 type Props = {
     users: Paginated<ManagedUser>;
@@ -28,7 +27,7 @@ type Props = {
 type FormOptions = {
     roles: string[];
     canAssignRoles: boolean;
-    branches: Branch[];
+    branches: BranchChoice[];
     passwordRules: string;
 };
 
@@ -63,7 +62,13 @@ export default function UsersIndex({
                     />
                 </div>
 
-                <UserSearch initialValue={filters.search} />
+                <SearchInput
+                    label="Search users"
+                    placeholder="Search by name or email"
+                    initialValue={filters.search}
+                    url={index.url}
+                    only={['users', 'filters']}
+                />
 
                 {users.data.length === 0 ? (
                     <p className="rounded-lg border border-dashed p-8 text-center text-sm wrap-anywhere text-muted-foreground">
@@ -169,46 +174,6 @@ UsersIndex.layout = {
         },
     ],
 };
-
-function UserSearch({ initialValue }: { initialValue: string }) {
-    const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-    // Don't let a pending search pull the user back after they navigate away.
-    useEffect(() => () => clearTimeout(timer.current), []);
-
-    const search = (value: string) => {
-        clearTimeout(timer.current);
-
-        timer.current = setTimeout(() => {
-            const term = value.trim();
-
-            router.get(
-                index.url(term ? { query: { search: term } } : undefined),
-                {},
-                {
-                    only: ['users', 'filters'],
-                    preserveState: true,
-                    preserveScroll: true,
-                    replace: true,
-                },
-            );
-        }, 300);
-    };
-
-    return (
-        <div className="relative w-full max-w-sm">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-                type="search"
-                aria-label="Search users"
-                placeholder="Search by name or email"
-                defaultValue={initialValue}
-                onChange={(event) => search(event.target.value)}
-                className="pl-9"
-            />
-        </div>
-    );
-}
 
 function UserIdentity({ user }: { user: ManagedUser }) {
     const { auth } = usePage().props;

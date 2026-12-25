@@ -15,6 +15,9 @@ export type Branch = {
     name: string;
 };
 
+/** An inactive branch is only offered to a user who already has it. */
+export type BranchChoice = Branch & { active: boolean };
+
 export type ManagedRole = {
     id: number;
     name: string;
