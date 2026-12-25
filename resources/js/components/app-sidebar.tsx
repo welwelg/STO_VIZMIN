@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
+    Anchor,
     BookOpen,
     FolderGit2,
     History,
@@ -24,6 +25,7 @@ import { dashboard } from '@/routes';
 import { index as historyIndex } from '@/routes/admin/history';
 import { index as rolesIndex } from '@/routes/admin/roles';
 import { index as usersIndex } from '@/routes/admin/users';
+import { index as arrivalsIndex } from '@/routes/arrivals';
 import type { NavItem } from '@/types';
 
 /** Leave out the permission for pages that everyone may open. */
@@ -34,6 +36,12 @@ const mainNavItems: GuardedNavItem[] = [
         title: 'Dashboard',
         href: dashboard(),
         icon: LayoutGrid,
+    },
+    {
+        title: 'Branch arrivals',
+        href: arrivalsIndex(),
+        icon: Anchor,
+        permission: 'arrivals.update',
     },
     {
         title: 'Users',

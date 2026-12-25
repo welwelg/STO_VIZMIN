@@ -90,6 +90,7 @@ Three statuses are tracked separately. Store the values in tables so the admin c
 - ATA needs an ATD and cannot be earlier than it.
 - Discharged date needs an ATA and cannot be earlier than it.
 - Delivered date needs a discharged date and cannot be earlier than it.
+- ATA, discharged and delivered dates cannot be in the future. Planned dates, such as the latest ETA, can.
 - Saving ATD, ATA, discharged or delivered moves the pier and overall status forward.
 
 ## 4. SAP Excel upload
@@ -331,7 +332,7 @@ Build the data and rules first, and finish each phase with passing tests before 
 - [ ] **Phase 3: STOs, DRs and items.** Done when an STO can be saved with a to-follow DR and with repeated items.
 - [ ] **Phase 4: Trips and allocations.** Done when one CV holds two STOs, and one item is split 600 and 400 across two containers.
 - [ ] **Phase 5: Dispatch plan.** Done when changing a truck or status on a trip updates every STO inside.
-- [ ] **Phase 6: Vessel dates and branch updates.** Done when Cebu can save an arrival, cannot edit an Iloilo trip, and Luzon sees the change without a refresh.
+- [x] **Phase 6: Vessel dates and branch updates.** Done when Cebu can save an arrival, cannot edit an Iloilo trip, and Luzon sees the change without a refresh.
 - [ ] **Phase 7: SAP Excel upload.** Done when all eight matching results pass using a real SAP file.
 - [ ] **Phase 8: Dashboard and export.** Done when the December 2026 report matches the current Excel totals.
 - [ ] **Phase 9: Move old data and go live.** Done when one full month runs in both Excel and the system with the same totals.
