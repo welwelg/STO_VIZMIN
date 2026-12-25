@@ -191,6 +191,25 @@
         scrollbar-color: var(--color-neutral-400) transparent;
     }
 
+    /* Paper shows the page without the menu, on white in dark mode too. */
+    @media print {
+        body,
+        [data-slot='sidebar-wrapper'],
+        [data-slot='sidebar-inset'] {
+            background: #ffffff !important;
+        }
+
+        [data-slot='sidebar'],
+        [data-slot='sidebar-inset'] > header {
+            display: none !important;
+        }
+
+        [data-slot='sidebar-inset'] {
+            margin: 0 !important;
+            box-shadow: none !important;
+        }
+    }
+
     ::selection {
         background-color: var(--primary);
         color: var(--primary-foreground);

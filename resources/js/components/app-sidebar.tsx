@@ -9,6 +9,7 @@ import {
     History,
     LayoutGrid,
     ShieldCheck,
+    Truck,
     Users,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
@@ -30,6 +31,7 @@ import { index as masterDataIndex } from '@/routes/admin/master-data';
 import { index as rolesIndex } from '@/routes/admin/roles';
 import { index as usersIndex } from '@/routes/admin/users';
 import { index as arrivalsIndex } from '@/routes/arrivals';
+import { index as dispatchIndex } from '@/routes/dispatch';
 import { index as shipmentsIndex } from '@/routes/shipments';
 import { index as stosIndex } from '@/routes/stos';
 import type { NavItem } from '@/types';
@@ -47,6 +49,12 @@ const mainNavItems: GuardedNavItem[] = [
         title: 'STO monitoring',
         href: shipmentsIndex(),
         icon: Container,
+        permission: 'shipments.view',
+    },
+    {
+        title: 'Dispatch plan',
+        href: dispatchIndex(),
+        icon: Truck,
         permission: 'shipments.view',
     },
     {

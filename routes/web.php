@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ArrivalController;
+use App\Http\Controllers\DispatchPlanController;
 use App\Http\Controllers\ShipmentController;
 use App\Http\Controllers\ShipmentLoadController;
 use App\Http\Controllers\StoController;
@@ -24,6 +25,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('{shipment}/load', [ShipmentLoadController::class, 'update'])->name('load.update');
     });
 
+    Route::get('dispatch-plan', DispatchPlanController::class)->name('dispatch.index');
     Route::get('arrivals', ArrivalController::class)->name('arrivals.index');
 
     Route::get('stos/products', [StoController::class, 'products'])->name('stos.products');
