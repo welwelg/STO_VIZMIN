@@ -19,19 +19,21 @@ class FilterArrivalsRequest extends FormRequest
         return [
             'search' => ['nullable', 'string', 'max:255'],
             'tab' => ['nullable', Rule::in(Shipment::ARRIVAL_FIELDS)],
+            'destination' => ['nullable', 'integer'],
         ];
     }
 
     /**
      * Every filter as text, blank when it is not used.
      *
-     * @return array{search: string, tab: string}
+     * @return array{search: string, tab: string, destination: string}
      */
     public function filters(): array
     {
         return [
             'search' => trim((string) $this->validated('search')),
             'tab' => (string) $this->validated('tab'),
+            'destination' => (string) $this->validated('destination'),
         ];
     }
 }

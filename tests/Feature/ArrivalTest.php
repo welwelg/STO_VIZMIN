@@ -100,6 +100,25 @@ class ArrivalTest extends TestCase
         $this->assertSame([$left->id], $this->listed(['search' => 'cicu807303']));
     }
 
+    public function test_the_trips_are_filtered_by_destination(): void
+    {
+        $this->trip(self::LEFT_PORT);
+        $pfc = $this->trip(self::ARRIVED, 'PFC CEBU');
+        $iloilo = $this->trip(self::LEFT_PORT, 'ILOILO');
+        $id = fn (string $name): string => (string) Destination::where('name', $name)->sole()->id;
+        $this->actingAs($this->branchUser('Cebu'));
+
+        $page = $this->get(route('arrivals.index', ['destination' => $id('PFC CEBU')]))->assertOk();
+        $this->assertSame([$pfc->id], array_column($page->inertiaProps('trips.data'), 'id'));
+        $this->assertSame(['' => 1, 'ata_port' => 0, 'discharged_date' => 1, 'delivered_date' => 0], $page->inertiaProps('counts'));
+        $this->assertSame(['ADSIA CEBU', 'PFC CEBU'], array_column($page->inertiaProps('destinations'), 'label'));
+        $this->assertSame([], $this->listed(['destination' => $id('ILOILO')]));
+
+        $this->actingAs($this->branchUser(null, 'admin'));
+        $this->assertSame([$iloilo->id], $this->listed(['destination' => $id('ILOILO')]));
+        $this->assertSame(['ADSIA CEBU', 'ILOILO', 'MDC CDO', 'PFC CEBU'], array_column($this->get(route('arrivals.index'))->inertiaProps('destinations'), 'label'));
+    }
+
     public function test_a_branch_user_without_a_branch_sees_no_trips(): void
     {
         $this->trip(self::LEFT_PORT);
@@ -138,7 +157,7 @@ class ArrivalTest extends TestCase
 
         foreach (['ata_port' => 'AT_DESTINATION_PORT', 'discharged_date' => 'DISCHARGED', 'delivered_date' => 'COMPLETED'] as $field => $status) {
             $next = $this->get(route('arrivals.index'))->inertiaProps('trips.data.0');
-            $this->assertSame($field, $next['next']);
+            $this->assertSame([$field, $trip->fresh()->overallStatus->code], [$next['next'], $next['statusCode']]);
 
             $this->save($trip, $next['version'], [$field => '2026-12-10'])->assertSessionHasNoErrors();
             $this->assertSame($status, $trip->fresh()->overallStatus->code);

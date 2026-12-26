@@ -4,6 +4,8 @@ import { toast } from 'sonner';
 import InputError from '@/components/input-error';
 import type { ShipmentFieldName } from '@/components/shipments/shipment-field';
 import { fieldLabel } from '@/components/shipments/shipment-field';
+import { ShipmentRoute } from '@/components/shipments/shipment-route';
+import { VesselName } from '@/components/shipments/vessel-name';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,6 +14,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useHoldUpdates } from '@/hooks/use-hold-updates';
 import { useQueuedSave } from '@/hooks/use-queued-save';
 import { show, update } from '@/routes/shipments';
+import { cn } from '@/lib/utils';
 import type { ArrivalFieldName, ArrivalTrip } from '@/types';
 
 /** The date before each one, which it cannot be earlier than. */
@@ -21,8 +24,15 @@ const previous: Record<ArrivalFieldName, ShipmentFieldName> = {
     delivered_date: 'discharged_date',
 };
 
+/**
+ * The columns of a wide screen, for the rows and their titles. The rows are
+ * low, so a page with many containers stays short.
+ */
+export const arrivalColumns =
+    '@min-[64rem]:grid-cols-[11rem_minmax(0,1fr)_18rem_19rem]';
+
 /** One trip with the next date the branch has to enter. */
-export function ArrivalCard({
+export function ArrivalRow({
     trip,
     today,
     showBranch,
@@ -65,30 +75,44 @@ export function ArrivalCard({
     return (
         <article
             aria-labelledby={`${id}-name`}
-            className="@container grid content-start gap-3 rounded-xl border bg-card p-4"
+            className={cn(
+                'grid items-center gap-x-5 gap-y-3 rounded-xl border bg-card px-5 py-3 @2xl:grid-cols-2',
+                arrivalColumns,
+            )}
         >
-            <header className="flex flex-wrap items-start justify-between gap-2">
-                <h3
-                    id={`${id}-name`}
-                    className="min-w-0 text-lg font-semibold wrap-anywhere"
-                >
-                    <Link
-                        href={show(trip.id)}
-                        className="underline-offset-4 hover:underline"
+            <header className="flex min-w-0 flex-wrap items-start justify-between gap-x-2 gap-y-1">
+                <div className="grid min-w-0">
+                    <h3
+                        id={`${id}-name`}
+                        className="text-sm font-semibold wrap-anywhere"
                     >
-                        {name}
-                    </Link>
-                </h3>
+                        <Link
+                            href={show(trip.id)}
+                            className="underline-offset-4 hover:underline"
+                        >
+                            {name}
+                        </Link>
+                    </h3>
+                    {fields.vessel.text && (
+                        <VesselName name={fields.vessel.text} />
+                    )}
+                </div>
                 <Badge variant="outline">{trip.status}</Badge>
             </header>
 
-            <div className="grid gap-1 text-sm text-muted-foreground">
-                <p className="wrap-anywhere">
+            <ShipmentRoute
+                shipment={trip}
+                className="@min-[64rem]:col-start-3 @min-[64rem]:row-start-1"
+            />
+
+            <div className="grid min-w-0 gap-0.5 text-xs text-muted-foreground @min-[64rem]:col-start-2 @min-[64rem]:row-start-1">
+                <p className="text-sm wrap-anywhere text-foreground">
                     {trip.destinations.join(', ')}
                     {showBranch && `, ${trip.branch} branch`}
-                    {fields.vessel.text && `, ${fields.vessel.text}`}
                 </p>
-                <p className="wrap-anywhere">STO {trip.stos.join(', ')}</p>
+                <p className="wrap-anywhere tabular-nums">
+                    STO {trip.stos.join(', ')}
+                </p>
                 <p>
                     {next === 'ata_port' && fields[eta].text && (
                         <>
@@ -100,7 +124,7 @@ export function ArrivalCard({
             </div>
 
             <form
-                className="grid gap-2"
+                className="@container grid min-w-0 gap-1"
                 onSubmit={(event) => {
                     event.preventDefault();
                     // Taken now: a save that waits its turn keeps this step.
@@ -111,7 +135,7 @@ export function ArrivalCard({
                 }}
             >
                 <Label htmlFor={`${id}-date`}>{label}</Label>
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 @md:grid-cols-[minmax(0,1fr)_auto_auto]">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 @min-[18rem]:grid-cols-[minmax(0,1fr)_auto_auto]">
                     <Input
                         id={`${id}-date`}
                         type="date"
@@ -128,7 +152,7 @@ export function ArrivalCard({
                     <Button
                         type="button"
                         variant="outline"
-                        className="h-11"
+                        className="h-11 px-3"
                         disabled={saving}
                         aria-label={`Use today as ${label} of ${name}`}
                         onClick={() => change(today)}
@@ -137,7 +161,7 @@ export function ArrivalCard({
                     </Button>
                     <Button
                         type="submit"
-                        className="col-span-full h-11 @md:col-span-1"
+                        className="col-span-full h-11 @min-[18rem]:col-span-1"
                         disabled={saving || date === ''}
                         aria-label={`Save ${label} of ${name}`}
                     >

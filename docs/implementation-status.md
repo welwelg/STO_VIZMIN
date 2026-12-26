@@ -123,7 +123,8 @@ NEW, FOR BOOKING and AT ORIGIN PORT exist as overall statuses, but the system ne
 
 - [x] A branch saves only ATA Port, discharged and delivered, and only on its own trips
 - [x] A tab that lists trips needing action. Trips in transit, which need an ATA, are not in it
-- [x] Branch arrivals page with the next missing date ready to fill in, easy to use on a phone
+- [x] Branch arrivals page with the next missing date ready to fill in, easy to use on a phone. One low row per container, 25 on a page, with a filter by destination
+- [x] The vessel below the CV No. and the ship that moves by status, as in STO monitoring
 - [x] Live updates with Reverb and Echo on the dashboard, containers, full table, dispatch plan and arrivals pages
 - [x] Date dispatched, ATD, ATA Port, discharged and delivered cannot be in the future. Only planned dates can
 - [x] Private channels per branch. A message carries only the trip number

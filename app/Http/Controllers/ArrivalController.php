@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Shipments\ListShipmentFields;
 use App\Http\Requests\FilterArrivalsRequest;
+use App\Models\Destination;
 use App\Models\Shipment;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -37,6 +38,8 @@ class ArrivalController extends Controller
         $matching = fn (?string $field = null): Builder => Shipment::query()
             ->visibleTo($user)
             ->waitingForArrival($field)
+            ->when($filters['destination'] !== '', fn (Builder $query) => $query
+                ->whereHas('allocations.item.dr.sto', fn (Builder $query) => $query->where('destination_id', $filters['destination'])))
             ->when($filters['search'] !== '', fn (Builder $query) => $query->search($filters['search']));
 
         $counts = ['' => $matching()->count()];
@@ -65,6 +68,7 @@ class ArrivalController extends Controller
             'trips' => $trips->through(fn (Shipment $shipment): array => $this->trip($shipment)),
             'counts' => $counts,
             'filters' => $filters,
+            'destinations' => Destination::choices(Destination::query()->visibleTo($user)),
             'today' => today()->toDateString(),
         ]);
     }
@@ -81,6 +85,7 @@ class ArrivalController extends Controller
             'version' => $shipment->version,
             'cvRef' => $shipment->cv_ref,
             'status' => $shipment->overallStatus?->name,
+            'statusCode' => $shipment->overallStatus?->code,
             'branch' => $shipment->branch?->name,
             'destinations' => $stos->pluck('destination.name')->unique()->values(),
             'stos' => $stos->pluck('sto_number')->values(),
