@@ -92,6 +92,26 @@ class ReplenImportTest extends TestCase
         $this->assertTrue(Activity::query()->where('subject_label', '4700423683')->where('causer_id', auth()->id())->exists());
     }
 
+    public function test_the_containers_are_booked_on_the_day_of_the_upload_and_wait_on_the_dispatch_plan()
+    {
+        $replen = $this->upload([
+            $this->row(['sto' => 'STO-1', 'cv' => 1, 'schedule' => '']),
+            $this->row(['sto' => 'STO-2', 'cv' => 1]),
+        ]);
+        $preview = $this->get(route('replens.show', $replen))->assertOk();
+        $this->assertSame(['Sep 15, 2026', 'Sep 14, 2026'], [$preview->inertiaProps('replen.bookingDate'), $preview->inertiaProps('containers.0.stos.0.date')]);
+
+        $this->travelTo('2026-09-17 09:00:00');
+        $this->post(route('replens.import', $replen), ['month' => '2026-09'])->assertSessionHasNoErrors();
+
+        $trips = $this->get(route('dispatch.index'))->assertOk()->inertiaProps('trips.data');
+        $this->assertSame([['STO-2'], ['STO-1']], array_map(fn (array $trip): array => array_column($trip['stos'], 'number'), $trips));
+
+        foreach ($trips as $trip) {
+            $this->assertSame(['Sep 15, 2026', 'Sep 14, 2026'], [$trip['fields']['booking_date']['text'], $trip['stos'][0]['fields']['sto_date']['text']]);
+        }
+    }
+
     public function test_the_same_file_twice_adds_nothing_and_a_longer_file_adds_only_the_new_stos()
     {
         $old = $this->row(['sto' => 'STO-1', 'dr' => 'DR-1', 'cv' => 1]);

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Events\ShipmentChanged;
 use App\Models\Activity;
 use App\Models\Branch;
 use App\Models\Destination;
@@ -19,6 +20,8 @@ use Database\Seeders\MasterDataSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
@@ -53,10 +56,23 @@ class DispatchPlanTest extends TestCase
 
         $this->assertSame([$early->id, $late->id, $noTime->id], $this->listed());
 
-        $row = $this->get(route('dispatch.index'))->inertiaProps('trips.data.0');
+        $row = $this->get(route('dispatch.index', ['date' => self::TODAY]))->inertiaProps('trips.data.0');
         $this->assertSame(['8:00 AM', 'ABC 123', 20], [$row['fields']['call_time_from']['text'], $row['fields']['plate_number']['text'], $row['quantity']]);
         $this->assertSame($early->allocations->pluck('item.dr.sto.sto_number')->all(), array_column($row['items'], 'sto'));
         $this->assertCount(2, $row['items']);
+    }
+
+    public function test_the_page_opens_with_every_trip_that_did_not_leave_yet_by_schedule()
+    {
+        $unscheduled = $this->trip([]);
+        $later = $this->trip(['dispatch_schedule' => '2026-12-30']);
+        $late = $this->trip(['dispatch_schedule' => '2026-12-20']);
+        $this->trip(['dispatch_schedule' => self::TODAY, 'date_dispatched' => self::TODAY]);
+
+        $page = $this->get(route('dispatch.index'))->assertOk();
+
+        $this->assertSame('waiting', $page->inertiaProps('filters.tab'));
+        $this->assertSame([$late->id, $later->id, $unscheduled->id], array_column($page->inertiaProps('trips.data'), 'id'));
     }
 
     public function test_late_and_unscheduled_trips_are_not_lost()
@@ -69,7 +85,7 @@ class DispatchPlanTest extends TestCase
         $this->assertSame([$leftWithoutSchedule->id], $this->listed());
         $this->assertSame([$late->id], $this->listed(['tab' => 'late']));
         $this->assertSame([$unscheduled->id], $this->listed(['tab' => 'unscheduled']));
-        $this->assertSame(['' => 1, 'late' => 1, 'unscheduled' => 1], $this->get(route('dispatch.index'))->inertiaProps('counts'));
+        $this->assertSame(['waiting' => 2, '' => 1, 'late' => 1, 'unscheduled' => 1], $this->get(route('dispatch.index'))->inertiaProps('counts'));
     }
 
     public function test_the_plan_can_be_filtered_by_plant_destination_and_warehouse_status()
@@ -121,6 +137,92 @@ class DispatchPlanTest extends TestCase
         );
     }
 
+    public function test_selected_trips_get_the_same_details_with_their_history_and_one_message_per_branch()
+    {
+        $cebu = [$this->trip(['plate_number' => 'ABC 123']), $this->trip([])];
+        $iloilo = $this->trip([], destination: 'ILOILO');
+        $notSelected = $this->trip([]);
+        $trucker = Trucker::factory()->create();
+        Event::fake([ShipmentChanged::class]);
+
+        $this->updateTrips([...$cebu, $iloilo], ['trucker_id' => $trucker->id, 'date_dispatched' => self::TODAY])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('dispatch.index'));
+
+        foreach ([...$cebu, $iloilo] as $trip) {
+            $trip->refresh();
+            $this->assertSame([$trucker->id, self::TODAY, 'DISPATCHED', 2], [
+                $trip->trucker_id, $trip->date_dispatched->toDateString(), $trip->warehouseStatus->code, $trip->version,
+            ]);
+            $this->assertTrue($trip->events()->where('description', "Trucker: {$trucker->name}")->exists());
+            $this->assertTrue(Activity::query()->whereMorphedTo('subject', $trip)->where('event', 'updated')->where('causer_id', auth()->id())->exists());
+        }
+
+        $this->assertSame('ABC 123', $cebu[0]->plate_number);
+        $this->assertSame([null, 1], [$notSelected->fresh()->trucker_id, $notSelected->fresh()->version]);
+        Event::assertDispatchedTimes(ShipmentChanged::class, 2);
+        Event::assertDispatched(ShipmentChanged::class, fn (ShipmentChanged $event): bool => $event->broadcastWith() === ['ids' => array_column($cebu, 'id')]);
+    }
+
+    public function test_no_trip_is_saved_when_one_of_them_changed_in_the_meantime()
+    {
+        $first = $this->trip([]);
+        $second = $this->trip(['cv_ref' => 'TCLU-1']);
+        $this->patch(route('shipments.update', $second), ['version' => 1, 'vessel' => 'Someone else']);
+
+        $this->updateTrips([$first, $second], ['vessel' => 'MV Test'])->assertSessionHasErrors([
+            'trips' => "Trip {$second->id}, TCLU-1: Someone else changed this container first. The page now shows the latest version. Check it, then save again.",
+        ]);
+
+        $this->assertSame([null, 'Someone else'], [$first->fresh()->vessel, $second->fresh()->vessel]);
+    }
+
+    public function test_trips_that_cannot_take_a_detail_are_all_named_and_nothing_is_saved()
+    {
+        $open = $this->trip([]);
+        $withEtd = [$this->trip(['etd' => '2026-12-20']), $this->trip(['etd' => '2026-12-21'])];
+        $delivered = $this->trip(['date_dispatched' => '2026-12-01', 'atd' => '2026-12-02', 'ata_port' => '2026-12-03', 'discharged_date' => '2026-12-04', 'delivered_date' => '2026-12-05']);
+
+        $this->updateTrips([$open, ...$withEtd, $delivered], ['etd' => '2026-12-28'])->assertSessionHasErrors([
+            'etd' => "The first date is already saved and cannot change: Trip {$withEtd[0]->id}; Trip {$withEtd[1]->id}. Use the latest date for these.",
+            'trips' => "Already delivered, so the details are locked: Trip {$delivered->id}.",
+        ]);
+
+        $this->assertNull($open->fresh()->etd);
+    }
+
+    public function test_a_wrong_bulk_change_is_explained()
+    {
+        $trip = $this->trip([]);
+
+        $this->updateTrips([$trip], [])->assertSessionHasErrors(['trips' => 'Fill in at least one detail to change.']);
+        $this->updateTrips([], ['vessel' => 'MV Test'])->assertSessionHasErrors('trips');
+        $this->updateTrips([$trip], ['date_dispatched' => '2026-12-25'])->assertSessionHasErrors(['date_dispatched' => 'The date dispatched cannot be in the future.']);
+        $this->updateTrips([$trip], ['warehouse_status_id' => WarehouseStatus::where('code', 'DISPATCHED')->sole()->id])
+            ->assertSessionHasErrors(['warehouse_status_id' => "Trip {$trip->id}: Enter the date dispatched. The status then changes by itself."]);
+        $this->assertSame(1, $trip->fresh()->version);
+    }
+
+    public function test_a_bulk_change_needs_the_permission_for_its_details_and_reaches_only_visible_trips()
+    {
+        $own = $this->trip([]);
+        $other = $this->trip([], destination: 'ILOILO');
+        $user = User::factory()->create(['branch_id' => $own->branch_id]);
+        $user->givePermissionTo('shipments.view', 'dispatch.manage');
+        $this->actingAs($user);
+
+        $this->updateTrips([$own], ['vessel' => 'MV Test'])->assertForbidden();
+        $this->updateTrips([$own, $other], ['call_time_from' => '08:00'])->assertSessionHasErrors([
+            'trips' => 'Some of these containers are no longer in the list. Check it, then select them again.',
+        ]);
+        $this->assertNull($own->fresh()->call_time_from);
+        $this->updateTrips([$own], ['call_time_from' => '08:00'])->assertSessionHasNoErrors();
+        $this->assertStringStartsWith('08:00', $own->fresh()->call_time_from);
+
+        $this->actingAs(User::factory()->create()->assignRole('Planner'));
+        $this->updateTrips([$own], ['call_time_from' => '09:00'])->assertForbidden();
+    }
+
     public function test_one_truck_can_have_two_trips_at_the_same_call_time()
     {
         $details = ['dispatch_schedule' => self::TODAY, 'call_time_from' => '08:00', 'plate_number' => 'ABC 123'];
@@ -132,17 +234,53 @@ class DispatchPlanTest extends TestCase
         $this->assertSame([$first->id, $second->id], $this->listed());
     }
 
-    public function test_only_dispatch_managers_edit_the_plan()
+    public function test_the_truck_vessel_and_booking_details_can_change_on_the_plan()
+    {
+        $trip = $this->trip(['dispatch_schedule' => self::TODAY, 'etd' => '2026-12-26']);
+
+        $page = $this->get(route('dispatch.index'));
+        // The first ETD never changes, and the dates after departure are not on the plan.
+        $this->assertSame([
+            'month', 'shipping_line_id', 'cv_ref', 'sd_ref', 'booking_no', 'vessel', 'shipment_mode', 'booking_date', 'eta_port',
+            'latest_etd', 'latest_eta_port', 'notes', 'trucker_id', 'plate_number', 'warehouse_status_id', 'dispatch_schedule',
+            'call_time_from', 'call_time_to', 'date_dispatched', 'remarks',
+        ], $page->inertiaProps('trips.data.0.editable'));
+        $this->assertSame(['month', 'shipping_line_id', 'trucker_id', 'warehouse_status_id', 'shipment_mode'], array_keys($page->inertiaProps('choices')));
+
+        $this->from(route('dispatch.index'))
+            ->patch(route('shipments.update', $trip), ['version' => 1, 'vessel' => 'MV Test'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('dispatch.index'));
+        $this->assertSame('MV Test', $this->get(route('dispatch.index'))->inertiaProps('trips.data.0.fields.vessel.text'));
+    }
+
+    public function test_each_sto_on_the_plan_shows_its_own_details_to_change()
+    {
+        $trip = $this->trip(['dispatch_schedule' => self::TODAY], stos: 2);
+        [$first, $second] = $trip->allocations->pluck('item.dr.sto')->all();
+        $first->update(['sto_date' => '2026-12-22']);
+        $second->update(['sto_date' => null]);
+
+        $this->from(route('dispatch.index'))
+            ->patch(route('stos.details', $second), ['version' => $second->fresh()->version, 'critical_rdd' => 'Rush'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('dispatch.index'));
+
+        $row = $this->get(route('dispatch.index'))->inertiaProps('trips.data.0');
+        $this->assertSame([$first->sto_number, $second->sto_number], array_column($row['stos'], 'number'));
+        $this->assertSame(['Dec 22, 2026', null], array_column(array_column(array_column($row['stos'], 'fields'), 'sto_date'), 'text'));
+        $this->assertSame('Rush', $row['stos'][1]['fields']['critical_rdd']['text']);
+        $this->assertContains('critical_rdd', $row['editableSto']);
+    }
+
+    public function test_only_dispatch_managers_edit_the_trips_of_the_plan()
     {
         $trip = $this->trip(['dispatch_schedule' => self::TODAY]);
-        $this->assertSame(
-            ['trucker_id', 'plate_number', 'warehouse_status_id', 'dispatch_schedule', 'call_time_from', 'call_time_to', 'date_dispatched', 'remarks'],
-            $this->get(route('dispatch.index'))->inertiaProps('trips.data.0.editable'),
-        );
 
-        foreach (['Planner', 'Viewer'] as $role) {
+        foreach (['Planner' => true, 'Viewer' => false] as $role => $editsStos) {
             $this->actingAs(User::factory()->create()->assignRole($role));
-            $this->assertSame([], $this->get(route('dispatch.index'))->assertOk()->inertiaProps('trips.data.0.editable'));
+            $row = $this->get(route('dispatch.index'))->assertOk()->inertiaProps('trips.data.0');
+            $this->assertSame([[], $editsStos], [$row['editable'], in_array('sto_date', $row['editableSto'], true)]);
             $this->patch(route('shipments.update', $trip), ['version' => 1, 'plate_number' => 'ABC 123'])->assertForbidden();
         }
 
@@ -158,7 +296,7 @@ class DispatchPlanTest extends TestCase
 
         $this->assertSame([$own->id], $this->listed());
         $page = $this->get(route('dispatch.index'));
-        $this->assertSame(['' => 1, 'late' => 0, 'unscheduled' => 0], $page->inertiaProps('counts'));
+        $this->assertSame(['waiting' => 1, '' => 1, 'late' => 0, 'unscheduled' => 0], $page->inertiaProps('counts'));
         $this->assertSame(['ADSIA CEBU', 'PFC CEBU'], array_column($page->inertiaProps('destinations'), 'label'));
     }
 
@@ -201,11 +339,25 @@ class DispatchPlanTest extends TestCase
     }
 
     /**
+     * Change these trips together, from the version they were made with.
+     *
+     * @param  list<Shipment>  $trips
+     * @param  array<string, mixed>  $details
+     */
+    private function updateTrips(array $trips, array $details): TestResponse
+    {
+        return $this->from(route('dispatch.index'))->patch(route('dispatch.update'), [
+            'trips' => array_map(fn (Shipment $trip): array => ['id' => $trip->id, 'version' => 1], $trips),
+            ...$details,
+        ]);
+    }
+
+    /**
      * @param  array<string, string|int>  $filters
      * @return list<int>
      */
     private function listed(array $filters = []): array
     {
-        return array_column($this->get(route('dispatch.index', $filters))->assertOk()->inertiaProps('trips.data'), 'id');
+        return array_column($this->get(route('dispatch.index', ['date' => self::TODAY, ...$filters]))->assertOk()->inertiaProps('trips.data'), 'id');
     }
 }

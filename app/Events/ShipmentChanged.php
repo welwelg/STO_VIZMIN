@@ -10,7 +10,7 @@ use Illuminate\Contracts\Broadcasting\ShouldRescue;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 
 /**
- * Tells open screens that a trip changed. It only carries the trip number: each
+ * Tells open screens that trips changed. It only carries the trip numbers: each
  * screen then reloads its own data, which checks what the user may see.
  *
  * The trip is already saved when this is sent, so a live connection that is
@@ -20,7 +20,16 @@ class ShipmentChanged implements ShouldBroadcastNow, ShouldDispatchAfterCommit, 
 {
     use InteractsWithSockets;
 
-    public function __construct(private readonly Shipment $shipment) {}
+    /** @var list<Shipment> */
+    private readonly array $shipments;
+
+    /**
+     * @param  Shipment  ...$shipments  All of one branch, because the message goes to that branch.
+     */
+    public function __construct(Shipment ...$shipments)
+    {
+        $this->shipments = array_values($shipments);
+    }
 
     /**
      * One channel for users who see all branches, and one for the trip's own
@@ -32,15 +41,15 @@ class ShipmentChanged implements ShouldBroadcastNow, ShouldDispatchAfterCommit, 
     {
         return [
             new PrivateChannel('shipments'),
-            new PrivateChannel("shipments.branch.{$this->shipment->branch_id}"),
+            new PrivateChannel("shipments.branch.{$this->shipments[0]->branch_id}"),
         ];
     }
 
     /**
-     * @return array{id: int}
+     * @return array{ids: list<int>}
      */
     public function broadcastWith(): array
     {
-        return ['id' => $this->shipment->id];
+        return ['ids' => array_map(fn (Shipment $shipment): int => $shipment->id, $this->shipments)];
     }
 }

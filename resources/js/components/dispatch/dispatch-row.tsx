@@ -1,6 +1,11 @@
 import { Link } from '@inertiajs/react';
 import { ChevronDown } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useId, useState } from 'react';
+import {
+    DetailFields,
+    DetailSection,
+    vesselFields,
+} from '@/components/shipments/detail-fields';
 import type { ShipmentFieldName } from '@/components/shipments/shipment-field';
 import {
     fieldLabel,
@@ -8,102 +13,218 @@ import {
 } from '@/components/shipments/shipment-field';
 import { DrBadge } from '@/components/stos/dr-badge';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { cn } from '@/lib/utils';
 import { show } from '@/routes/shipments';
 import type { Choice, DispatchTrip } from '@/types';
 
-const planFields: ShipmentFieldName[] = [
+/** What changes for almost every trip, so it is on the line itself. */
+export const rowFields: ShipmentFieldName[] = [
     'plate_number',
     'trucker_id',
     'warehouse_status_id',
-    'date_dispatched',
     'dispatch_schedule',
-    'call_time_from',
-    'call_time_to',
-    'remarks',
+    'date_dispatched',
 ];
 
-/** Entered on the container page. */
-const bookingFields: ShipmentFieldName[] = [
-    'booking_date',
-    'shipment_mode',
-    'vessel',
+/** The columns of the lines and of their titles, when the page is wide. */
+export const rowColumns =
+    'min-w-0 flex-1 items-center gap-x-2 @4xl:grid-cols-[minmax(0,1fr)_5.5rem_7rem_11rem_6.75rem_6.75rem] @5xl:grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)_6.5rem_8.5rem_11rem_7rem_7rem]';
+
+/** The planned dates of the vessel, the latest ones first. */
+const plannedDates: ShipmentFieldName[][] = [
+    ['latest_etd', 'etd'],
+    ['latest_eta_port', 'eta_port'],
 ];
 
+type Props = {
+    trip: DispatchTrip;
+    choices: Record<string, Choice[]>;
+};
+
+/** One line for a container, which opens to show the rest. */
 export function DispatchRow({
     trip,
     choices,
-}: {
-    trip: DispatchTrip;
-    choices: Record<string, Choice[]>;
+    selected,
+    canSelect,
+    onSelect,
+}: Props & {
+    selected: boolean;
+    /** Whether the list has checkboxes. */
+    canSelect: boolean;
+    /** Left out when this container is locked for the user. */
+    onSelect?: (selected: boolean) => void;
 }) {
+    const [open, setOpen] = useState(false);
+    const id = useId();
+    const name = trip.cvRef ?? `Trip ${trip.id}, no CV yet`;
+    const { plate_number, warehouse_status_id, dispatch_schedule } =
+        trip.fields;
+
     return (
-        <article
-            aria-labelledby={`trip-${trip.id}`}
-            className="@container rounded-xl border bg-card"
-        >
-            <div className="grid gap-4 p-4">
-                <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-                    <div className="min-w-0">
-                        <h3
-                            id={`trip-${trip.id}`}
-                            className="font-semibold wrap-anywhere"
-                        >
+        <li className={cn(selected && 'bg-accent/50')}>
+            <div className="flex items-start @4xl:items-center">
+                {canSelect && (
+                    <label className="flex shrink-0 cursor-pointer p-3">
+                        <Checkbox
+                            aria-label={`Select ${name}`}
+                            className="bg-background"
+                            checked={selected}
+                            disabled={!onSelect}
+                            onCheckedChange={(checked) =>
+                                onSelect?.(checked === true)
+                            }
+                        />
+                    </label>
+                )}
+                <div
+                    className={cn(
+                        'grid py-2',
+                        !canSelect && 'pl-3',
+                        rowColumns,
+                    )}
+                >
+                    <div className="grid min-w-0 gap-1 @5xl:contents">
+                        <div className="min-w-0">
                             <Link
                                 href={show(trip.id)}
-                                className="underline-offset-4 hover:underline"
+                                className="font-semibold wrap-anywhere underline-offset-4 hover:underline"
                             >
                                 {trip.cvRef ?? 'No CV yet'}
                             </Link>
-                        </h3>
-                        <p className="text-sm text-muted-foreground">
-                            Trip {trip.id}, {trip.plants.join(', ')} to{' '}
-                            {trip.destinations.join(', ')}
+                            <p className="text-xs text-muted-foreground">
+                                Trip {trip.id}, {trip.plants.join(', ')} to{' '}
+                                {trip.destinations.join(', ')}
+                            </p>
+                        </div>
+                        <ul
+                            aria-label="STOs inside"
+                            className="flex min-w-0 flex-wrap gap-1"
+                        >
+                            {trip.stos.map((sto) => (
+                                <li key={sto.id}>
+                                    <Badge variant="secondary">
+                                        {sto.number}
+                                    </Badge>
+                                </li>
+                            ))}
+                        </ul>
+                        <p className="text-sm @4xl:hidden">
+                            {[
+                                warehouse_status_id.text,
+                                dispatch_schedule.text
+                                    ? `schedule ${dispatch_schedule.text}`
+                                    : 'no schedule yet',
+                                plate_number.text
+                                    ? `plate # ${plate_number.text}`
+                                    : 'no plate # yet',
+                            ].join(', ')}
                         </p>
                     </div>
-                    <Badge variant="outline">{trip.status}</Badge>
-                </header>
-
-                <dl className="grid grid-cols-2 gap-x-3 gap-y-3 @2xl:grid-cols-4 @5xl:grid-cols-[1fr_1.1fr_1.4fr_1fr_1fr_0.85fr_0.85fr_1.6fr]">
-                    {planFields.map((name) => (
-                        <Detail key={name} label={fieldLabel(name)}>
+                    {rowFields.map((field) => (
+                        <div key={field} className="hidden min-w-0 @4xl:block">
                             <ShipmentField
                                 shipment={trip}
-                                name={name}
+                                name={field}
                                 choices={choices}
                             />
-                        </Detail>
-                    ))}
-                </dl>
-
-                <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-                    {bookingFields.map((name) => (
-                        <div key={name} className="flex min-w-0 gap-1.5">
-                            <dt className="text-muted-foreground">
-                                {fieldLabel(name)}
-                            </dt>
-                            <dd className="min-w-0 wrap-anywhere">
-                                {trip.fields[name].text ?? 'Not yet'}
-                            </dd>
                         </div>
                     ))}
-                </dl>
+                </div>
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    className="m-1 shrink-0"
+                    aria-label={`Details of ${name}`}
+                    aria-expanded={open}
+                    aria-controls={open ? id : undefined}
+                    onClick={() => setOpen(!open)}
+                >
+                    <ChevronDown className={cn(open && 'rotate-180')} />
+                </Button>
             </div>
+            {open && (
+                <div id={id} className="border-t px-4">
+                    <TripDetails trip={trip} choices={choices} />
+                </div>
+            )}
+        </li>
+    );
+}
 
-            <details className="group border-t">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm [&::-webkit-details-marker]:hidden">
-                    <span>
-                        <span className="font-medium">
-                            {trip.items.length}{' '}
-                            {trip.items.length === 1 ? 'item' : 'items'}
-                        </span>
-                        , total qty {trip.quantity.toLocaleString('en-US')}
-                    </span>
-                    <ChevronDown
-                        aria-hidden="true"
-                        className="size-4 shrink-0 text-muted-foreground group-open:rotate-180"
-                    />
-                </summary>
-                <ul className="mx-4 mb-4 divide-y border-y text-sm">
+function TripDetails({ trip, choices }: Props) {
+    const vesselSummary = [
+        trip.fields.vessel.text ?? 'no vessel yet',
+        ...plannedDates.flatMap((names) => {
+            const planned = names.find((name) => trip.fields[name].text);
+
+            return planned
+                ? `${fieldLabel(planned)} ${trip.fields[planned].text}`
+                : [];
+        }),
+    ].join(', ');
+
+    return (
+        <div className="divide-y">
+            <div className="grid gap-3 py-4">
+                <p className="text-sm text-muted-foreground">
+                    Overall status: {trip.status}
+                </p>
+                {/* On a wide page these are on the line itself. */}
+                <DetailFields
+                    trip={trip}
+                    fields={rowFields}
+                    choices={choices}
+                    className="grid-cols-2 gap-x-3 @2xl:grid-cols-3 @4xl:hidden"
+                />
+                <DetailFields
+                    trip={trip}
+                    fields={[
+                        'call_time_from',
+                        'call_time_to',
+                        'booking_date',
+                        'shipment_mode',
+                        'remarks',
+                    ]}
+                    stoFields={['sto_date', 'critical_rdd']}
+                    choices={choices}
+                    className="grid-cols-2 gap-x-3 @2xl:grid-cols-3 @5xl:grid-cols-5"
+                />
+            </div>
+            <DetailSection
+                title="Vessel and booking"
+                summary={vesselSummary}
+                open
+            >
+                <DetailFields
+                    trip={trip}
+                    fields={vesselFields}
+                    choices={choices}
+                    className="grid-cols-2 gap-x-3 pb-4 @2xl:grid-cols-3 @5xl:grid-cols-5"
+                />
+            </DetailSection>
+            <DetailSection title="Other details">
+                <DetailFields
+                    trip={trip}
+                    fields={['month', 'notes']}
+                    stoFields={[
+                        'transmittal_date',
+                        'plan_to_dispatch_transmittal',
+                        'source_area',
+                        'weeks_cover',
+                        'str_ref',
+                    ]}
+                    choices={choices}
+                    className="grid-cols-2 gap-x-3 pb-4 @2xl:grid-cols-3 @5xl:grid-cols-5"
+                />
+            </DetailSection>
+            <DetailSection
+                title={`${trip.items.length} ${trip.items.length === 1 ? 'item' : 'items'}`}
+                summary={`total qty ${trip.quantity.toLocaleString('en-US')}`}
+            >
+                <ul className="mb-4 divide-y border-y text-sm">
                     {trip.items.map((item) => (
                         <li
                             key={item.id}
@@ -125,18 +246,7 @@ export function DispatchRow({
                         </li>
                     ))}
                 </ul>
-            </details>
-        </article>
-    );
-}
-
-function Detail({ label, children }: { label: string; children: ReactNode }) {
-    return (
-        <div className="grid min-w-0 content-start gap-1">
-            <dt className="text-sm text-muted-foreground @5xl:text-xs">
-                {label}
-            </dt>
-            <dd className="min-w-0">{children}</dd>
+            </DetailSection>
         </div>
     );
 }

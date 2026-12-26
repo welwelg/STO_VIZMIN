@@ -1,19 +1,13 @@
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft, ChevronDown } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import { DeleteShipmentDialog } from '@/components/shipments/delete-shipment-dialog';
+import {
+    DetailFields,
+    DetailSection,
+    vesselFields,
+} from '@/components/shipments/detail-fields';
 import { LiveUpdates } from '@/components/shipments/live-updates';
 import { LoadedStos } from '@/components/shipments/loaded-stos';
-import type {
-    ShipmentFieldName,
-    StoFieldName,
-} from '@/components/shipments/shipment-field';
-import {
-    fieldLabel,
-    ShipmentField,
-    StoField,
-    stoFieldLabel,
-} from '@/components/shipments/shipment-field';
 import { SameCvReview } from '@/components/shipments/same-cv-review';
 import { ShipmentProgress } from '@/components/shipments/shipment-progress';
 import { Badge } from '@/components/ui/badge';
@@ -31,54 +25,6 @@ type Props = {
     /** Delivered, so this user can no longer change its load and details. */
     isLocked: boolean;
 };
-
-type SectionConfig = {
-    title: string;
-    fields: ShipmentFieldName[];
-    /** Details that belong to each STO, shown after those of the container. */
-    stoFields: StoFieldName[];
-};
-
-const sections: SectionConfig[] = [
-    {
-        title: 'Truck and warehouse',
-        fields: [
-            'plate_number',
-            'trucker_id',
-            'warehouse_status_id',
-            'dispatch_schedule',
-            'shipment_mode',
-        ],
-        stoFields: ['critical_rdd'],
-    },
-    {
-        title: 'Vessel and booking',
-        fields: [
-            'vessel',
-            'cv_ref',
-            'booking_no',
-            'sd_ref',
-            'etd',
-            'eta_port',
-            'latest_etd',
-            'latest_eta_port',
-            'shipping_line_id',
-        ],
-        stoFields: [],
-    },
-    {
-        title: 'Other details',
-        fields: ['month', 'call_time_from', 'call_time_to', 'remarks', 'notes'],
-        stoFields: [
-            'sto_date',
-            'transmittal_date',
-            'plan_to_dispatch_transmittal',
-            'source_area',
-            'weeks_cover',
-            'str_ref',
-        ],
-    },
-];
 
 const reloaded = ['shipment', 'sameCv', 'history', 'canManage', 'isLocked'];
 
@@ -166,53 +112,57 @@ export default function ShipmentShow({
                             choices={choices}
                         />
                         <div className="order-2 min-w-0 divide-y rounded-xl border bg-card px-4 @4xl:order-0">
-                            {sections.map((section) => (
-                                <Section
-                                    key={section.title}
-                                    title={section.title}
-                                    open={section.title !== 'Other details'}
-                                >
-                                    <dl className="grid gap-x-4 gap-y-3 pb-4 @md:grid-cols-2">
-                                        {section.fields.map((name) => (
-                                            <Detail
-                                                key={name}
-                                                label={fieldLabel(name)}
-                                            >
-                                                <ShipmentField
-                                                    shipment={shipment}
-                                                    name={name}
-                                                    choices={choices}
-                                                />
-                                            </Detail>
-                                        ))}
-                                        {shipment.stos.flatMap((sto) =>
-                                            section.stoFields.map((name) => (
-                                                <Detail
-                                                    key={`${sto.id}-${name}`}
-                                                    label={stoFieldLabel(name)}
-                                                    note={
-                                                        shipment.stos.length > 1
-                                                            ? `STO ${sto.number}`
-                                                            : undefined
-                                                    }
-                                                >
-                                                    <StoField
-                                                        shipment={shipment}
-                                                        sto={sto}
-                                                        name={name}
-                                                    />
-                                                </Detail>
-                                            )),
-                                        )}
-                                    </dl>
-                                </Section>
-                            ))}
+                            <DetailSection title="Truck and warehouse" open>
+                                <DetailFields
+                                    trip={shipment}
+                                    fields={[
+                                        'plate_number',
+                                        'trucker_id',
+                                        'warehouse_status_id',
+                                        'dispatch_schedule',
+                                        'shipment_mode',
+                                    ]}
+                                    stoFields={['critical_rdd']}
+                                    choices={choices}
+                                    className="pb-4 @md:grid-cols-2"
+                                />
+                            </DetailSection>
+                            <DetailSection title="Vessel and booking" open>
+                                <DetailFields
+                                    trip={shipment}
+                                    fields={vesselFields}
+                                    choices={choices}
+                                    className="pb-4 @md:grid-cols-2"
+                                />
+                            </DetailSection>
+                            <DetailSection title="Other details">
+                                <DetailFields
+                                    trip={shipment}
+                                    fields={[
+                                        'month',
+                                        'call_time_from',
+                                        'call_time_to',
+                                        'remarks',
+                                        'notes',
+                                    ]}
+                                    stoFields={[
+                                        'sto_date',
+                                        'transmittal_date',
+                                        'plan_to_dispatch_transmittal',
+                                        'source_area',
+                                        'weeks_cover',
+                                        'str_ref',
+                                    ]}
+                                    choices={choices}
+                                    className="pb-4 @md:grid-cols-2"
+                                />
+                            </DetailSection>
                         </div>
                     </div>
                     <div className="order-1 grid min-w-0 gap-4 @4xl:order-0">
                         <LoadedStos shipment={shipment} canManage={canManage} />
                         <div className="rounded-xl border bg-card px-4">
-                            <Section title="Timeline" open={false}>
+                            <DetailSection title="Timeline">
                                 <ul className="divide-y pb-2 text-sm">
                                     {shipment.events.map((event) => (
                                         <li key={event.id} className="py-2">
@@ -227,7 +177,7 @@ export default function ShipmentShow({
                                         </li>
                                     ))}
                                 </ul>
-                            </Section>
+                            </DetailSection>
                         </div>
                     </div>
                 </div>
@@ -246,49 +196,6 @@ ShipmentShow.layout = {
         },
     ],
 };
-
-function Detail({
-    label,
-    note,
-    children,
-}: {
-    label: string;
-    note?: string;
-    children: ReactNode;
-}) {
-    return (
-        <div className="grid min-w-0 content-start gap-1">
-            <dt className="text-sm wrap-anywhere text-muted-foreground">
-                {label}
-                {note && `, ${note}`}
-            </dt>
-            <dd className="min-w-0">{children}</dd>
-        </div>
-    );
-}
-
-function Section({
-    title,
-    open,
-    children,
-}: {
-    title: string;
-    open: boolean;
-    children: ReactNode;
-}) {
-    return (
-        <details open={open} className="group">
-            <summary className="flex cursor-pointer list-none items-center justify-between py-3 font-semibold [&::-webkit-details-marker]:hidden">
-                {title}
-                <ChevronDown
-                    aria-hidden="true"
-                    className="size-4 text-muted-foreground group-open:rotate-180"
-                />
-            </summary>
-            {children}
-        </details>
-    );
-}
 
 function History({
     entries,

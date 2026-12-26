@@ -1,4 +1,4 @@
-import type { ShipmentDetails } from './shipments';
+import type { EditableTrip, ShipmentDetails } from './shipments';
 
 export type DispatchFilters = {
     /** Such as 2026-12-24. */
@@ -9,10 +9,9 @@ export type DispatchFilters = {
     status: string;
 };
 
-export type DispatchTrip = Pick<
-    ShipmentDetails,
-    'id' | 'version' | 'cvRef' | 'status' | 'fields' | 'editable'
-> & {
+export type DispatchTrip = EditableTrip & {
+    cvRef: ShipmentDetails['cvRef'];
+    status: ShipmentDetails['status'];
     plants: string[];
     destinations: string[];
     quantity: number;

@@ -96,7 +96,9 @@ All three were fixed in phase 9B.
 
 - [x] One row per trip by dispatch date, with its items
 - [x] Edit truck, plate, schedule, call time, status and remarks
-- [x] Lists of late trips and trips without a schedule
+- [x] One line per trip that opens for the vessel, booking and STO details, up to 100 on a page
+- [x] Select several trips, or all on the page, and update them in one save
+- [x] Lists of trips to dispatch, late trips and trips without a schedule
 - [x] Filters for date, plant, destination and status, and a print layout
 
 ### Phase 6A: vessel dates and statuses (done)
@@ -199,6 +201,7 @@ This reads the Planner's replenishment Excel file. It is not the SAP upload of p
 
 - [x] Upload an .xlsx file, check the preview, then import
 - [x] Adds products, STOs, DRs, items, and one container for each "# of CV"
+- [x] The booking date is the day of the upload, and the containers are on the dispatch plan at once
 - [x] The same file twice adds nothing
 - [x] One wrong row stops the whole file, with its Excel row number
 - [x] Described in the workflow, including who may use it

@@ -107,6 +107,14 @@ export type ShipmentDetails = {
     }[];
 };
 
+/** What the details of a trip and its STOs need, to show and change them. */
+export type EditableTrip = Pick<
+    ShipmentDetails,
+    'id' | 'version' | 'fields' | 'editable' | 'editableSto'
+> & {
+    stos: Pick<LoadedSto, 'id' | 'number' | 'version' | 'fields'>[];
+};
+
 export type ShipmentChange = {
     id: number;
     date: string;

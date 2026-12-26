@@ -25,6 +25,7 @@ type Group = {
     stos: {
         number: string;
         route: string | null;
+        date: string | null;
         drs: (string | null)[];
         items: {
             line: string;
@@ -44,7 +45,13 @@ type Container = Group & {
 };
 
 type Props = {
-    replen: { id: number; fileName: string; sheets: string[] };
+    replen: {
+        id: number;
+        fileName: string;
+        sheets: string[];
+        /** The day of the upload. */
+        bookingDate: string;
+    };
     errorNotes: Note[];
     warningNotes: Note[];
     counts: {
@@ -140,6 +147,7 @@ export default function ReplenShow({
                             group={container}
                             remarks={container.remarks}
                             details={[
+                                `Booking date: ${replen.bookingDate}`,
                                 (container.shippingLine ||
                                     container.requestedLine) &&
                                     `Shipping line: ${container.shippingLine ?? `${container.requestedLine} (kept as a note)`}`,
@@ -333,6 +341,9 @@ function GroupDetails({
                         {sto.route && (
                             <p className="text-muted-foreground">{sto.route}</p>
                         )}
+                        <p className="text-muted-foreground">
+                            STO date: {sto.date ?? 'blank in the file'}
+                        </p>
                         <ul className="mt-2 divide-y border-y">
                             {sto.items.map((item) => (
                                 <li

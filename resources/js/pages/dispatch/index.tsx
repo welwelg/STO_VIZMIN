@@ -1,8 +1,8 @@
 import { Head, router } from '@inertiajs/react';
 import { Printer } from 'lucide-react';
 import { DateFilter } from '@/components/dispatch/date-filter';
+import { DispatchList } from '@/components/dispatch/dispatch-list';
 import { DispatchPrint } from '@/components/dispatch/dispatch-print';
-import { DispatchRow } from '@/components/dispatch/dispatch-row';
 import { FilterSelect } from '@/components/filter-select';
 import Heading from '@/components/heading';
 import { Pagination } from '@/components/pagination';
@@ -63,6 +63,7 @@ export default function DispatchIndex({
         );
 
     const tabs = [
+        { value: 'waiting', label: 'To dispatch' },
         { value: '', label: formatDay(date) },
         { value: 'late', label: 'Late' },
         { value: 'unscheduled', label: 'No schedule yet' },
@@ -94,11 +95,13 @@ export default function DispatchIndex({
 
     const hasFilters = [plant, destination, status].some(Boolean);
     const emptyText: Record<string, string> = {
+        waiting: 'Every trip already left.',
         '': `No trips are planned for ${formatDay(date)}.`,
         late: 'No trips are late.',
         unscheduled: 'Every trip has a dispatch schedule.',
     };
     const planTitle: Record<string, string> = {
+        waiting: `Trips to dispatch, as of ${formatDay(today)}`,
         '': `Dispatch plan, ${formatDay(date)}`,
         late: `Late trips, as of ${formatDay(today)}`,
         unscheduled: `Trips without a dispatch schedule, as of ${formatDay(today)}`,
@@ -114,7 +117,7 @@ export default function DispatchIndex({
                 <div className="flex flex-wrap items-start justify-between gap-4 [&>header]:mb-0">
                     <Heading
                         title="Dispatch plan"
-                        description="Trips by dispatch date. A change here applies to every STO inside."
+                        description="Trips by dispatch date, with the containers of each replen upload. A change here applies to every STO inside."
                     />
                     <Button
                         variant="outline"
@@ -158,15 +161,12 @@ export default function DispatchIndex({
                     </p>
                 ) : (
                     <>
-                        <div className="grid gap-3">
-                            {trips.data.map((trip) => (
-                                <DispatchRow
-                                    key={trip.id}
-                                    trip={trip}
-                                    choices={choices}
-                                />
-                            ))}
-                        </div>
+                        <DispatchList
+                            // Another list starts with nothing selected.
+                            key={`${urlFor({})} ${trips.current_page}`}
+                            trips={trips.data}
+                            choices={choices}
+                        />
                         <Pagination page={trips} only={reloaded} />
                     </>
                 )}

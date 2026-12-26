@@ -16,7 +16,7 @@ class FilterDispatchRequest extends FormRequest
     {
         return [
             'date' => ['nullable', 'date_format:Y-m-d'],
-            'tab' => ['nullable', 'in:late,unscheduled'],
+            'tab' => ['nullable', 'in:waiting,late,unscheduled'],
             'plant' => ['nullable', 'integer'],
             'destination' => ['nullable', 'integer'],
             'status' => ['nullable', 'integer'],
@@ -25,7 +25,8 @@ class FilterDispatchRequest extends FormRequest
 
     /**
      * Every filter as text, blank when it is not used. The date is today by
-     * default.
+     * default. The blank tab is the plan of the date, and without a date or tab
+     * the page opens with every trip that did not leave yet.
      *
      * @return array{date: string, tab: string, plant: string, destination: string, status: string}
      */
@@ -33,7 +34,7 @@ class FilterDispatchRequest extends FormRequest
     {
         return [
             'date' => $this->validated('date') ?? today()->toDateString(),
-            'tab' => (string) $this->validated('tab'),
+            'tab' => $this->validated('tab') ?? ($this->validated('date') === null ? 'waiting' : ''),
             'plant' => (string) $this->validated('plant'),
             'destination' => (string) $this->validated('destination'),
             'status' => (string) $this->validated('status'),

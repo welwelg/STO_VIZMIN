@@ -45,6 +45,23 @@ class UpdateShipment
     public function handle(Shipment $shipment, int $version, array $attributes, ?string $reason, User $user): void
     {
         DB::transaction(function () use ($shipment, $version, $attributes, $reason, $user): void {
+            if ($this->save($shipment, $version, $attributes, $reason, $user)) {
+                broadcast(new ShipmentChanged($shipment))->toOthers();
+            }
+        });
+    }
+
+    /**
+     * The same, without telling the open screens. Returns whether something
+     * changed.
+     *
+     * @param  array<string, mixed>  $attributes
+     *
+     * @throws ValidationException
+     */
+    public function save(Shipment $shipment, int $version, array $attributes, ?string $reason, User $user): bool
+    {
+        return DB::transaction(function () use ($shipment, $version, $attributes, $reason, $user): bool {
             $shipment = $this->lockShipment->handle($shipment, $version);
             $shipment->fill(Arr::except($attributes, 'month'));
 
@@ -58,7 +75,7 @@ class UpdateShipment
 
             // Only the version is new, so there is nothing to save.
             if (array_keys($shipment->getDirty()) === ['version']) {
-                return;
+                return false;
             }
 
             $shipment->correctionReason = $reason;
@@ -69,7 +86,7 @@ class UpdateShipment
                 $this->recordEvent->handle($shipment, $user, $event);
             }
 
-            broadcast(new ShipmentChanged($shipment))->toOthers();
+            return true;
         });
     }
 

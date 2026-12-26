@@ -2,15 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Shipments\ListShipmentChoices;
 use App\Actions\Shipments\ListShipmentFields;
+use App\Actions\Stos\ListStoFields;
+use App\Http\Requests\ChangeStoDetailRequest;
 use App\Http\Requests\FilterDispatchRequest;
 use App\Models\Destination;
 use App\Models\Shipment;
 use App\Models\ShipmentAllocation;
 use App\Models\SourcePlant;
-use App\Models\Trucker;
+use App\Models\Sto;
 use App\Models\User;
-use App\Models\WarehouseStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Arr;
@@ -19,17 +21,24 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * The trips by dispatch date. These are the same trips as on the STO monitoring
- * page, and a change here is saved by ShipmentController::update().
+ * The trips by dispatch date, first those that did not leave yet. These are the
+ * same trips as on the STO monitoring page, so the containers of a replen file
+ * are here at once. A change here is saved by ShipmentController::update(),
+ * StoDetailController, or DispatchPlanUpdateController for several trips.
  */
 class DispatchPlanController extends Controller
 {
     /**
-     * Shown on the plan, and entered on the page of the container.
+     * What happens after a trip left. This is entered on the page of the
+     * container.
      */
-    private const array BOOKING_FIELDS = ['booking_date', 'shipment_mode', 'vessel'];
+    private const array LATER_FIELDS = ['atd', ...Shipment::ARRIVAL_FIELDS];
 
-    public function __construct(private ListShipmentFields $listFields) {}
+    public function __construct(
+        private ListShipmentFields $listFields,
+        private ListShipmentChoices $listChoices,
+        private ListStoFields $listStoFields,
+    ) {}
 
     public function __invoke(FilterDispatchRequest $request): Response|RedirectResponse
     {
@@ -48,6 +57,7 @@ class DispatchPlanController extends Controller
                     ->when($filters['destination'] !== '', fn (Builder $query) => $query->where('destination_id', $filters['destination']))));
 
         $tabs = [
+            'waiting' => $matching()->whereNull('date_dispatched'),
             '' => $matching()->dispatchOn($filters['date']),
             'late' => $matching()->lateToDispatch(),
             'unscheduled' => $matching()->whereNull('dispatch_schedule')->whereNull('date_dispatched'),
@@ -59,11 +69,13 @@ class DispatchPlanController extends Controller
                 'period', 'overallStatus', 'warehouseStatus', 'shippingLine', 'trucker', 'allocations.item.product',
                 'allocations.item.dr.sto.sourcePlant', 'allocations.item.dr.sto.destination',
             ])
-            ->when($filters['tab'] === 'late', fn (Builder $query) => $query->orderBy('dispatch_schedule'))
+            ->when(in_array($filters['tab'], ['waiting', 'late'], true), fn (Builder $query) => $query
+                ->orderByRaw('dispatch_schedule is null')
+                ->orderBy('dispatch_schedule'))
             ->orderByRaw('call_time_from is null')
             ->orderBy('call_time_from')
             ->orderBy('id')
-            ->paginate(50)
+            ->paginate(100)
             ->withQueryString();
 
         if ($trips->currentPage() > $trips->lastPage()) {
@@ -77,10 +89,7 @@ class DispatchPlanController extends Controller
             'today' => today()->toDateString(),
             'plants' => SourcePlant::choices(SourcePlant::query()),
             'destinations' => Destination::choices(Destination::query()->visibleTo($user)),
-            'choices' => [
-                'trucker_id' => Trucker::choices(Trucker::query()),
-                'warehouse_status_id' => WarehouseStatus::choices(WarehouseStatus::query()->orderBy('sort_order')),
-            ],
+            'choices' => $this->listChoices->handle(),
         ]);
     }
 
@@ -99,8 +108,15 @@ class DispatchPlanController extends Controller
             'plants' => $stos->pluck('sourcePlant.name')->unique()->values(),
             'destinations' => $stos->pluck('destination.name')->unique()->values(),
             'quantity' => (int) $shipment->allocations->sum('quantity'),
-            'fields' => Arr::only($this->listFields->handle($shipment), [...Shipment::DISPATCH_FIELDS, ...self::BOOKING_FIELDS]),
-            'editable' => array_values(array_intersect($shipment->editableFields($user), Shipment::DISPATCH_FIELDS)),
+            'fields' => Arr::except($this->listFields->handle($shipment), self::LATER_FIELDS),
+            'editable' => array_values(array_diff($shipment->editableFields($user), self::LATER_FIELDS)),
+            'editableSto' => ChangeStoDetailRequest::editableFields($user),
+            'stos' => $stos->map(fn (Sto $sto): array => [
+                'id' => $sto->id,
+                'number' => $sto->sto_number,
+                'version' => $sto->version,
+                'fields' => $this->listStoFields->handle($sto),
+            ])->values(),
             'items' => $shipment->allocations->map(fn (ShipmentAllocation $allocation): array => [
                 'id' => $allocation->id,
                 'code' => $allocation->item?->product?->item_code,

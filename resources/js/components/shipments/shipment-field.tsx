@@ -1,7 +1,7 @@
 import { EditableField } from '@/components/shipments/editable-field';
 import { update } from '@/routes/shipments';
 import { details } from '@/routes/stos';
-import type { Choice, LoadedSto, ShipmentDetails } from '@/types';
+import type { Choice, EditableTrip, LoadedSto, ShipmentDetails } from '@/types';
 
 type FieldConfig = {
     label: string;
@@ -44,6 +44,9 @@ const arrivals: ShipmentFieldName[] = [
     'discharged_date',
     'delivered_date',
 ];
+
+export const fieldConfig = (name: ShipmentFieldName): FieldConfig =>
+    configs[name];
 
 export const fieldLabel = (name: ShipmentFieldName) => configs[name].label;
 
@@ -95,8 +98,8 @@ export function StoField({
     sto,
     name,
 }: {
-    shipment: ShipmentDetails;
-    sto: LoadedSto;
+    shipment: EditableTrip;
+    sto: EditableTrip['stos'][number];
     name: StoFieldName;
 }) {
     const { label, type }: FieldConfig = stoConfigs[name];

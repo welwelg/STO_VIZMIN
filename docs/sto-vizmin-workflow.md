@@ -166,12 +166,15 @@ Saving needs `shipments.manage` and `stos.manage` too.
 
 ### Dispatch plan
 
-The dispatch plan shows one row per trip, and opening a trip shows its items. It combines the trip summary sheet and the item detail sheet, so each value is entered once.
+The dispatch plan shows one line per trip, and opening it shows its details and items. It combines the trip summary sheet and the item detail sheet, so each value is entered once.
 
 - **Per trip:** plate number, dispatch schedule, call time, booking date, shipment mode, warehouse status, trucker, vessel, remarks.
 - **Per item:** item code, STO #, DR #, quantity.
 - Changing the warehouse status on a trip changes it for every STO inside.
 - A truck can have more than one trip on the same day.
+- The page opens with every trip that did not leave yet, so the containers of a replen upload are there at once.
+- The vessel, booking and STO details can also be changed here. The ATD and the branch dates are entered elsewhere.
+- Selected trips can get the same truck, status, dates and vessel in one save. All of them are saved, or none.
 - Late trips and trips without a schedule have their own lists, so they are not forgotten.
 - The plan of a day can be printed.
 
@@ -468,6 +471,7 @@ The Planner’s replenishment Excel file adds new STOs, so nobody types them aga
 
 - New products, STOs, DRs and items, with Weeks Cover and STR Ref. per item.
 - One container without a CV Ref. for each “# of CV” cell with a 1. Items beside one merged cell go in the same container.
+- The booking date of each container is the day of the upload. The STO date comes from the file.
 - The Planner’s remarks become the CRITICAL-RDD. Notes beside the table become the remarks of the container.
 
 ### Rules

@@ -34,8 +34,8 @@ export function LiveUpdates({ only, tripId }: Props) {
         const live = echo();
         const { channel: trips, release } = live.share(channel, 'private');
         const addChange = () => setChanges((count) => count + 1);
-        const onChange = ({ id }: { id: number }) => {
-            if (tripId === undefined || tripId === id) {
+        const onChange = ({ ids }: { ids: number[] }) => {
+            if (tripId === undefined || ids.includes(tripId)) {
                 addChange();
             }
         };

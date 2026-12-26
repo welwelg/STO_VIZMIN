@@ -66,6 +66,7 @@ Planners do not add containers or upload the replen file. Monitoring does that.
 2. Choose the .xlsx file and press **Upload and check**.
 3. Read the preview. If something is wrong, correct the Excel file and upload it again.
 4. Choose the month and press **Import**. Uploading the same file again adds nothing twice.
+5. The containers are now in **STO monitoring** and in the **Dispatch plan**. Their booking date is the day of the upload, and the STO date comes from the file.
 
 **Add a container by hand**
 
@@ -78,18 +79,26 @@ All STOs in one container must go to the same branch.
 
 **Dispatch plan of the day**
 
-1. Open **Dispatch plan** and choose the date.
-2. Fill in the plate #, trucker, call time and remarks.
+1. Open **Dispatch plan**. **To dispatch** lists every container that did not leave yet. For the plan of one day, choose the date.
+2. Fill in the plate # and trucker on the line of the container. Press the arrow at the end of the line for the call time, remarks, vessel, booking and other details.
 3. Set the status to **ONSITE** when the truck is at the warehouse.
 4. When it leaves, enter the **Date dispatched**. The status then changes by itself.
 5. Check **Late** and **No schedule yet** every day.
 6. Press **Print** for a paper copy.
 
+**Update several containers at once**
+
+1. In **Dispatch plan**, tick the containers, or tick the box at the top to select all on the page.
+2. Press **Update selected** and fill in only what they have in common, such as the trucker, schedule or vessel. Blank fields stay as they are.
+3. Press **Update**. If one container cannot be saved, none are, and the message names it.
+
+The plate #, CV Ref., booking no. and remarks are changed one by one.
+
 **Vessel dates**
 
-1. Open the container and enter the vessel, ETD and ETA port.
+1. Open the container, or **Vessel and booking** in the **Dispatch plan**, and enter the vessel, ETD and ETA port.
 2. The first ETD and ETA cannot be changed. When the schedule moves, use **Latest ETD** and **Latest ETA port**.
-3. Enter the **ATD** when the vessel leaves. The branch can then enter its dates.
+3. Open the container and enter the **ATD** when the vessel leaves. The branch can then enter its dates.
 
 **Upload the SAP file**
 
