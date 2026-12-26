@@ -89,6 +89,7 @@ All three were fixed in phase 9B.
 - [x] The user chooses the month of a trip. Unfinished trips show as carry-over
 - [x] Search by CV with or without spaces and hyphens, and by STO, DR or item
 - [x] Timeline and change history on each trip
+- [x] The container page has its progress across the top, its STOs with their dates on the left, and the truck and vessel on the right
 - [x] If two people edit the same trip, the second save is stopped
 - [ ] Upcoming, active or closed on monitoring periods, as in section 8 of the workflow
 - [x] Warning on containers with the same CV Ref. in one month, until someone reviews and approves it

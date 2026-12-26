@@ -4,12 +4,12 @@ import { DeleteShipmentDialog } from '@/components/shipments/delete-shipment-dia
 import {
     DetailFields,
     DetailSection,
-    vesselFields,
 } from '@/components/shipments/detail-fields';
 import { LiveUpdates } from '@/components/shipments/live-updates';
 import { LoadedStos } from '@/components/shipments/loaded-stos';
 import { SameCvReview } from '@/components/shipments/same-cv-review';
 import { ShipmentProgress } from '@/components/shipments/shipment-progress';
+import type { ShipmentFieldName } from '@/components/shipments/shipment-field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { index } from '@/routes/shipments';
@@ -25,6 +25,21 @@ type Props = {
     /** Delivered, so this user can no longer change its load and details. */
     isLocked: boolean;
 };
+
+/** In rows of three, so each latest date is beside its original date. */
+const vesselFields: ShipmentFieldName[] = [
+    'vessel',
+    'shipping_line_id',
+    'cv_ref',
+    'booking_no',
+    'etd',
+    'latest_etd',
+    'sd_ref',
+    'eta_port',
+    'latest_eta_port',
+];
+
+const columns = 'pb-4 @xs:grid-cols-2 @lg:grid-cols-3';
 
 const reloaded = ['shipment', 'sameCv', 'history', 'canManage', 'isLocked'];
 
@@ -65,20 +80,20 @@ export default function ShipmentShow({
 
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <header className="grid min-w-0 gap-1">
-                        <h2 className="text-3xl font-semibold tracking-tight wrap-anywhere">
-                            {shipment.cvRef ?? 'No CV yet'}
-                        </h2>
-                        <p className="text-muted-foreground">
-                            {plants.join(', ')} to {destinations.join(', ')}
-                            {line && `, ${line}`}. Trip {shipment.id}
-                        </p>
-                        <p className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <h2 className="text-3xl font-semibold tracking-tight wrap-anywhere">
+                                {shipment.cvRef ?? 'No CV yet'}
+                            </h2>
                             <Badge variant="outline">{shipment.status}</Badge>
                             {shipment.action && (
                                 <span className="text-sm font-medium text-red-700 dark:text-red-400">
                                     {shipment.action}
                                 </span>
                             )}
+                        </div>
+                        <p className="text-muted-foreground">
+                            {plants.join(', ')} to {destinations.join(', ')}
+                            {line && `, ${line}`}. Trip {shipment.id}
                         </p>
                     </header>
                     {canManage && <DeleteShipmentDialog shipment={shipment} />}
@@ -104,85 +119,82 @@ export default function ShipmentShow({
                     </p>
                 )}
 
-                <div className="grid items-start gap-4 @4xl:grid-cols-2">
-                    {/* On a narrow page the STOs come right after the progress. */}
-                    <div className="contents min-w-0 gap-4 @4xl:grid">
-                        <ShipmentProgress
-                            shipment={shipment}
-                            choices={choices}
-                        />
-                        <div className="order-2 min-w-0 divide-y rounded-xl border bg-card px-4 @4xl:order-0">
-                            <DetailSection title="Truck and warehouse" open>
-                                <DetailFields
-                                    trip={shipment}
-                                    fields={[
-                                        'plate_number',
-                                        'trucker_id',
-                                        'warehouse_status_id',
-                                        'dispatch_schedule',
-                                        'shipment_mode_id',
-                                    ]}
-                                    stoFields={['critical_rdd']}
-                                    choices={choices}
-                                    className="pb-4 @md:grid-cols-2"
-                                />
-                            </DetailSection>
-                            <DetailSection title="Vessel and booking" open>
-                                <DetailFields
-                                    trip={shipment}
-                                    fields={vesselFields}
-                                    choices={choices}
-                                    className="pb-4 @md:grid-cols-2"
-                                />
-                            </DetailSection>
-                            <DetailSection title="Other details">
-                                <DetailFields
-                                    trip={shipment}
-                                    fields={[
-                                        'month',
-                                        'call_time_from',
-                                        'call_time_to',
-                                        'remarks',
-                                        'notes',
-                                    ]}
-                                    stoFields={[
-                                        'sto_date',
-                                        'transmittal_date',
-                                        'plan_to_dispatch_transmittal',
-                                        'source_area',
-                                        'weeks_cover',
-                                        'str_ref',
-                                    ]}
-                                    choices={choices}
-                                    className="pb-4 @md:grid-cols-2"
-                                />
-                            </DetailSection>
-                        </div>
-                    </div>
-                    <div className="order-1 grid min-w-0 gap-4 @4xl:order-0">
-                        <LoadedStos shipment={shipment} canManage={canManage} />
-                        <div className="rounded-xl border bg-card px-4">
-                            <DetailSection title="Timeline">
-                                <ul className="divide-y pb-2 text-sm">
-                                    {shipment.events.map((event) => (
-                                        <li key={event.id} className="py-2">
-                                            <p className="wrap-anywhere">
-                                                {event.description}
-                                            </p>
-                                            <p className="text-muted-foreground">
-                                                {event.date}
-                                                {event.user &&
-                                                    `, ${event.user}`}
-                                            </p>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </DetailSection>
-                        </div>
+                <ShipmentProgress shipment={shipment} choices={choices} />
+
+                <div className="grid items-start gap-4 @min-[60rem]:grid-cols-2">
+                    <LoadedStos shipment={shipment} canManage={canManage} />
+                    <div className="@container min-w-0 divide-y rounded-xl border bg-card px-4">
+                        <DetailSection title="Truck and warehouse" open>
+                            <DetailFields
+                                trip={shipment}
+                                fields={[
+                                    'plate_number',
+                                    'trucker_id',
+                                    'warehouse_status_id',
+                                    'dispatch_schedule',
+                                    'call_time_from',
+                                    'call_time_to',
+                                    'shipment_mode_id',
+                                    'remarks',
+                                ]}
+                                fieldClasses={{ remarks: '@lg:col-span-2' }}
+                                choices={choices}
+                                className={columns}
+                            />
+                        </DetailSection>
+                        <DetailSection title="Vessel and booking" open>
+                            <DetailFields
+                                trip={shipment}
+                                fields={vesselFields}
+                                fieldClasses={{
+                                    sd_ref: '@xs:col-span-2 @lg:col-span-1',
+                                }}
+                                choices={choices}
+                                className={columns}
+                            />
+                        </DetailSection>
+                        <DetailSection title="Month and notes" open>
+                            <DetailFields
+                                trip={shipment}
+                                fields={['month', 'notes']}
+                                fieldClasses={{ notes: '@lg:col-span-2' }}
+                                choices={choices}
+                                className={columns}
+                            />
+                        </DetailSection>
                     </div>
                 </div>
 
-                <History entries={history} canEdit={canEdit} />
+                <div className="grid items-start gap-4 @min-[60rem]:grid-cols-2">
+                    <div className="min-w-0 rounded-xl border bg-card px-4">
+                        <DetailSection
+                            title="Timeline"
+                            summary={lastEntry(shipment.events)}
+                        >
+                            <ul className="divide-y pb-2 text-sm">
+                                {shipment.events.map((event) => (
+                                    <li key={event.id} className="py-2">
+                                        <p className="wrap-anywhere">
+                                            {event.description}
+                                        </p>
+                                        <p className="text-muted-foreground">
+                                            {event.date}
+                                            {event.user && `, ${event.user}`}
+                                        </p>
+                                    </li>
+                                ))}
+                            </ul>
+                        </DetailSection>
+                    </div>
+                    <div className="min-w-0 rounded-xl border bg-card px-4">
+                        <DetailSection
+                            title="Change history"
+                            summary={lastEntry(history)}
+                        >
+                            <History entries={history} />
+                        </DetailSection>
+                    </div>
+                </div>
             </div>
         </>
     );
@@ -197,38 +209,34 @@ ShipmentShow.layout = {
     ],
 };
 
-function History({
-    entries,
-    canEdit,
-}: {
-    entries: ShipmentChange[];
-    canEdit: boolean;
-}) {
+/** When the newest entry was added, to read without opening the list. */
+const lastEntry = (entries: { date: string }[]) =>
+    entries.length === 0 ? 'nothing yet' : `last ${entries[0].date}`;
+
+function History({ entries }: { entries: ShipmentChange[] }) {
     return (
-        <section className="rounded-xl border bg-card p-4">
-            <h3 className="font-semibold">Change history</h3>
-            {entries.length === 0 ? (
-                <p className="mt-1 text-sm text-muted-foreground">
-                    No changes yet.
-                    {canEdit && ' Click a yellow field to edit it.'}
-                </p>
-            ) : (
-                <ul className="mt-2 divide-y text-sm">
-                    {entries.map((entry) => (
-                        <li key={entry.id} className="grid gap-1 py-2">
-                            <p>
-                                <span className="font-medium">
-                                    {entry.user ?? 'System'}
-                                </span>
-                                <span className="text-muted-foreground">
-                                    {entry.branch && `, ${entry.branch}`},{' '}
-                                    {entry.date}
-                                </span>
-                            </p>
-                            {entry.changes.map((change) => (
-                                <p key={change.field} className="wrap-anywhere">
+        <ul className="divide-y pb-2 text-sm">
+            {entries.map((entry) => (
+                <li key={entry.id} className="grid gap-1 py-2">
+                    <p>
+                        <span className="font-medium">
+                            {entry.user ?? 'System'}
+                        </span>
+                        <span className="text-muted-foreground">
+                            {entry.branch && `, ${entry.branch}`}, {entry.date}
+                        </span>
+                    </p>
+                    <dl className="grid gap-1">
+                        {entry.changes.map((change) => (
+                            <div
+                                key={change.field}
+                                className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-4 wrap-anywhere"
+                            >
+                                <dt className="text-muted-foreground">
                                     {entry.subject && `${entry.subject}, `}
-                                    {change.field}:{' '}
+                                    {change.field}
+                                </dt>
+                                <dd>
                                     {change.old !== undefined && (
                                         <>
                                             <s className="text-muted-foreground">
@@ -240,12 +248,12 @@ function History({
                                     <span className="font-medium">
                                         {change.new ?? 'Blank'}
                                     </span>
-                                </p>
-                            ))}
-                        </li>
-                    ))}
-                </ul>
-            )}
-        </section>
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                </li>
+            ))}
+        </ul>
     );
 }

@@ -42,13 +42,15 @@ export function ShipmentProgress({
 }) {
     return (
         <section className="grid gap-3 rounded-xl border bg-card p-4">
-            <div>
+            <div className="flex flex-wrap items-baseline gap-x-3">
                 <h3 className="font-semibold">Shipment progress</h3>
                 <p className="text-sm text-muted-foreground">
                     One date applies to every STO in this container.
                 </p>
             </div>
-            <ol>
+            {/* From top to bottom on a narrow page, from left to right on a
+                wide one. There the steps share their rows, so the dates align. */}
+            <ol className="@min-[60rem]:grid @min-[60rem]:grid-cols-6 @min-[60rem]:grid-rows-[auto_auto_auto] @min-[60rem]:gap-x-3">
                 {steps.map(
                     ({ name, label, planned = [], plannedLabel }, position) => {
                         // A container in the system is always booked.
@@ -62,22 +64,22 @@ export function ShipmentProgress({
                         return (
                             <li
                                 key={name}
-                                className="group grid grid-cols-[1rem_minmax(0,1fr)] gap-x-3"
+                                className="group grid min-w-0 grid-cols-[1rem_minmax(0,1fr)] gap-x-3 @min-[60rem]:row-span-3 @min-[60rem]:grid-cols-1 @min-[60rem]:grid-rows-subgrid @min-[60rem]:gap-y-1.5"
                             >
                                 <div
                                     aria-hidden="true"
-                                    className="flex flex-col items-center"
+                                    className="flex flex-col items-center @min-[60rem]:flex-row"
                                 >
                                     <span
                                         className={cn(
-                                            'mt-2.5 size-4 shrink-0 rounded-full border-3',
+                                            'mt-2.5 size-4 shrink-0 rounded-full border-3 @min-[60rem]:mt-0',
                                             done && 'border-vessel bg-vessel',
                                         )}
                                     />
-                                    <span className="w-0.5 grow bg-border group-last:hidden" />
+                                    <span className="w-0.5 grow bg-border group-last:hidden @min-[60rem]:-mr-3 @min-[60rem]:h-0.5 @min-[60rem]:w-auto" />
                                 </div>
-                                <div className="grid min-w-0 gap-x-3 pb-3 @md:grid-cols-[minmax(0,1fr)_12rem]">
-                                    <div className="py-1.5 text-sm">
+                                <div className="grid min-w-0 gap-x-3 pb-3 @md:grid-cols-[minmax(0,1fr)_12rem] @min-[60rem]:row-span-2 @min-[60rem]:grid-cols-1 @min-[60rem]:grid-rows-subgrid @min-[60rem]:pb-0">
+                                    <div className="py-1.5 text-sm @min-[60rem]:py-0">
                                         <p className="font-medium">
                                             {label}
                                             <span className="sr-only">

@@ -30,19 +30,26 @@ export function DetailFields({
     trip,
     fields,
     stoFields = [],
+    fieldClasses = {},
     choices,
     className,
 }: {
     trip: EditableTrip;
     fields: ShipmentFieldName[];
     stoFields?: StoFieldName[];
+    /** For fields that take more than one column, such as the remarks. */
+    fieldClasses?: Partial<Record<ShipmentFieldName, string>>;
     choices: Record<string, Choice[]>;
     className?: string;
 }) {
     return (
         <dl className={cn('grid gap-x-4 gap-y-3', className)}>
             {fields.map((name) => (
-                <Detail key={name} label={fieldLabel(name)}>
+                <Detail
+                    key={name}
+                    label={fieldLabel(name)}
+                    className={fieldClasses[name]}
+                >
                     <ShipmentField
                         shipment={trip}
                         name={name}
@@ -69,17 +76,19 @@ export function DetailFields({
     );
 }
 
-function Detail({
+export function Detail({
     label,
     note,
+    className,
     children,
 }: {
     label: string;
     note?: string;
+    className?: string;
     children: ReactNode;
 }) {
     return (
-        <div className="grid min-w-0 content-start gap-1">
+        <div className={cn('grid min-w-0 content-start gap-1', className)}>
             <dt className="text-sm wrap-anywhere text-muted-foreground">
                 {label}
                 {note && `, ${note}`}
