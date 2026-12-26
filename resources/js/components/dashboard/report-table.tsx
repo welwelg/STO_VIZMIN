@@ -24,6 +24,8 @@ export type Source = {
 
 type Column = {
     label: string;
+    /** The title above it and the columns beside it, such as Dispatched. */
+    group?: string;
     /** See TripFigure on the server. */
     figure: string;
     value: (totals: TripTotals) => number;
@@ -38,36 +40,51 @@ type Props = Pick<MonthlyReport, 'destinations' | 'trips' | 'month'> & {
 
 const warehouseColumns: Column[] = [
     {
-        label: 'Dispatched trips',
+        group: 'Dispatched',
+        label: 'Trips',
         figure: 'dispatched',
         value: (totals) => totals.dispatched,
     },
     {
-        label: 'Dispatched qty',
+        group: 'Dispatched',
+        label: 'Qty',
         figure: 'dispatched',
         value: (totals) => totals.dispatchedQuantity,
     },
     {
-        label: 'For dispatch trips',
+        group: 'For dispatch',
+        label: 'Trips',
         figure: 'for_dispatch',
         value: (totals) => totals.forDispatch,
     },
     {
-        label: 'For dispatch qty',
+        group: 'For dispatch',
+        label: 'Qty',
         figure: 'for_dispatch',
         value: (totals) => totals.forDispatchQuantity,
     },
     {
-        label: 'Newly booked trips',
+        group: 'Newly booked',
+        label: 'Trips',
         figure: 'newly_booked',
         value: (totals) => totals.newlyBooked,
     },
     {
-        label: 'Newly booked qty',
+        group: 'Newly booked',
+        label: 'Qty',
         figure: 'newly_booked',
         value: (totals) => totals.newlyBookedQuantity,
     },
 ];
+
+/** The full name of a column, where its group is not above it. */
+const nameOf = ({ group, label }: Column) =>
+    group ? `${group} ${label.toLowerCase()}` : label;
+
+/** The first column of a group has a line before it. */
+const startsGroup = (columns: Column[], position: number) =>
+    columns[position].group !== undefined &&
+    columns[position].group !== columns[position - 1]?.group;
 
 const vesselColumns: Column[] = [
     {
@@ -151,12 +168,13 @@ function ReportTable({
             plants={source?.plantIds ?? plantIds}
             destinations={destination && [destination.id]}
             value={column.value(values)}
-            label={`${column.label}, ${source && destination ? `${source.title} to ${destination.name}` : 'total'}`}
+            label={`${nameOf(column)}, ${source && destination ? `${source.title} to ${destination.name}` : 'total'}`}
             month={month}
             canOpen={canOpen}
         />
     );
 
+    const grouped = columns.some((column) => column.group);
     const rows = sources.map((source) => ({
         source,
         lines: destinations.map((destination) => ({
@@ -235,36 +253,74 @@ function ReportTable({
             </div>
 
             <div className="hidden @lg:block">
-                <Table className="text-xs">
-                    <TableHeader>
-                        <TableRow
-                            className={cn(
-                                'hover:bg-transparent',
-                                headerClassName,
-                            )}
-                        >
+                {/* Fixed widths, so the same column lines up in every table. */}
+                <Table className="table-fixed">
+                    <colgroup>
+                        <col className="w-[15%]" />
+                        <col className="w-[19%]" />
+                        {columns.map((column) => (
+                            <col
+                                key={nameOf(column)}
+                                className={cn(
+                                    column.group &&
+                                        (column.label === 'Qty'
+                                            ? 'w-[13%]'
+                                            : 'w-[9%]'),
+                                )}
+                            />
+                        ))}
+                    </colgroup>
+                    <TableHeader className={headerClassName}>
+                        <TableRow className="border-report-foreground/25 hover:bg-transparent">
                             {['Source', 'Destination'].map((label) => (
                                 <TableHead
                                     key={label}
-                                    className={cn(
-                                        'py-2 align-bottom text-report-foreground first:pl-4',
-                                        label === 'Source'
-                                            ? 'w-[14%]'
-                                            : 'w-[18%]',
-                                    )}
+                                    rowSpan={grouped ? 2 : 1}
+                                    className="pb-2 align-bottom text-xs text-report-foreground first:pl-4"
                                 >
                                     {label}
                                 </TableHead>
                             ))}
-                            {columns.map((column) => (
-                                <TableHead
-                                    key={column.label}
-                                    className="px-1.5 py-2 text-right align-bottom whitespace-normal text-report-foreground last:pr-4"
-                                >
-                                    {column.label}
-                                </TableHead>
-                            ))}
+                            {grouped
+                                ? columns
+                                      .filter((_, position) =>
+                                          startsGroup(columns, position),
+                                      )
+                                      .map((column) => (
+                                          <TableHead
+                                              key={column.group}
+                                              scope="colgroup"
+                                              colSpan={2}
+                                              className="h-8 border-l border-report-foreground/25 text-center text-xs text-report-foreground"
+                                          >
+                                              {column.group}
+                                          </TableHead>
+                                      ))
+                                : columns.map((column) => (
+                                      <TableHead
+                                          key={column.label}
+                                          className="h-15 pb-2 text-right align-bottom text-xs whitespace-normal text-report-foreground last:pr-4"
+                                      >
+                                          {column.label}
+                                      </TableHead>
+                                  ))}
                         </TableRow>
+                        {grouped && (
+                            <TableRow className="border-report-foreground/25 hover:bg-transparent">
+                                {columns.map((column, position) => (
+                                    <TableHead
+                                        key={nameOf(column)}
+                                        className={cn(
+                                            'h-7 pb-2 text-right align-bottom text-xs text-report-foreground last:pr-4',
+                                            startsGroup(columns, position) &&
+                                                'border-l border-report-foreground/25',
+                                        )}
+                                    >
+                                        {column.label}
+                                    </TableHead>
+                                ))}
+                            </TableRow>
+                        )}
                     </TableHeader>
                     {rows.map(({ source, lines }) => (
                         <TableBody
@@ -277,36 +333,44 @@ function ReportTable({
                                         <th
                                             scope="rowgroup"
                                             rowSpan={lines.length}
-                                            className="bg-card py-1.5 pr-2 pl-4 text-left align-top font-semibold"
+                                            className="bg-card py-2 pr-2 pl-4 text-left align-top font-semibold"
                                         >
                                             {source.title}
                                             {source.subtitle && (
-                                                <span className="mt-1 block font-normal text-muted-foreground">
+                                                <span className="block text-xs font-normal wrap-anywhere text-muted-foreground">
                                                     {source.subtitle}
                                                 </span>
                                             )}
                                         </th>
                                     )}
-                                    <TableCell className="py-1.5 whitespace-normal">
+                                    <TableCell className="whitespace-normal">
                                         {line.destination.name}
                                     </TableCell>
-                                    {columns.map((column) => (
+                                    {columns.map((column, position) => (
                                         <TableCell
-                                            key={column.label}
+                                            key={nameOf(column)}
                                             className={cn(
-                                                'px-1.5 py-1.5 text-right tabular-nums last:pr-4',
+                                                'text-right tabular-nums last:pr-4',
+                                                startsGroup(
+                                                    columns,
+                                                    position,
+                                                ) && 'border-l',
                                                 column.isTotal &&
                                                     'font-semibold',
                                             )}
                                         >
-                                            {column.value(line.totals) === 0
-                                                ? '-'
-                                                : figure(
-                                                      column,
-                                                      line.totals,
-                                                      source,
-                                                      line.destination,
-                                                  )}
+                                            {column.value(line.totals) === 0 ? (
+                                                <span className="font-normal text-muted-foreground">
+                                                    -
+                                                </span>
+                                            ) : (
+                                                figure(
+                                                    column,
+                                                    line.totals,
+                                                    source,
+                                                    line.destination,
+                                                )
+                                            )}
                                         </TableCell>
                                     ))}
                                 </TableRow>
@@ -318,10 +382,14 @@ function ReportTable({
                             <TableCell colSpan={2} className="pl-4">
                                 Total
                             </TableCell>
-                            {columns.map((column) => (
+                            {columns.map((column, position) => (
                                 <TableCell
-                                    key={column.label}
-                                    className="px-1.5 text-right font-semibold tabular-nums last:pr-4"
+                                    key={nameOf(column)}
+                                    className={cn(
+                                        'text-right font-semibold tabular-nums last:pr-4',
+                                        startsGroup(columns, position) &&
+                                            'border-l',
+                                    )}
                                 >
                                     {figure(column, totals)}
                                 </TableCell>
@@ -350,11 +418,11 @@ function Figures({
             <dl className="grid grid-cols-2 gap-x-4 gap-y-1">
                 {columns.map((column) => (
                     <div
-                        key={column.label}
+                        key={nameOf(column)}
                         className="flex items-baseline justify-between gap-2"
                     >
                         <dt className="text-xs text-muted-foreground">
-                            {column.label}
+                            {nameOf(column)}
                         </dt>
                         <dd className="tabular-nums">{figure(column)}</dd>
                     </div>
