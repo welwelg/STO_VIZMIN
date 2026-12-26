@@ -37,7 +37,7 @@ class ListTableRows
             ->with([
                 'product', 'dr.sto.sourcePlant', 'dr.sto.destination', 'tableAllocation.shipment.shippingLine',
                 'tableAllocation.shipment.trucker', 'tableAllocation.shipment.warehouseStatus',
-                'tableAllocation.shipment.pierStatus',
+                'tableAllocation.shipment.pierStatus', 'tableAllocation.shipment.shipmentMode',
             ])
             ->when($filters['sort'] !== '', fn (Builder $query) => $this->sort(
                 $query,
@@ -109,7 +109,7 @@ class ListTableRows
             TableColumn::StoDate => $sto?->sto_date,
             TableColumn::Booking => $trip?->booking_date,
             TableColumn::Dispatched => $trip?->date_dispatched,
-            TableColumn::Mode => $trip?->shipment_mode,
+            TableColumn::Mode => $trip?->shipmentMode?->name,
             TableColumn::Area => $sto?->source_area,
             TableColumn::Plan => $sto?->plan_to_dispatch_transmittal,
             TableColumn::WeeksCover => $item->weeks_cover ?? $sto?->weeks_cover,
@@ -191,6 +191,7 @@ class ListTableRows
             ->leftJoin('shipments', 'shipments.id', '=', 'shipment_allocations.shipment_id')
             ->leftJoin('shipping_lines', 'shipping_lines.id', '=', 'shipments.shipping_line_id')
             ->leftJoin('truckers', 'truckers.id', '=', 'shipments.trucker_id')
+            ->leftJoin('shipment_modes', 'shipment_modes.id', '=', 'shipments.shipment_mode_id')
             ->leftJoin('pier_statuses', 'pier_statuses.id', '=', 'shipments.pier_status_id')
             ->leftJoin('warehouse_statuses', 'warehouse_statuses.id', '=', 'shipments.warehouse_status_id')
             ->orderByRaw("{$value} is null")

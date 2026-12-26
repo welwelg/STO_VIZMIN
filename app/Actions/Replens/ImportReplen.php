@@ -15,7 +15,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Saves what the preview showed: products, STOs with their DRs and items, and
- * one container without a CV Ref. for each "# of CV".
+ * one container without a CV Ref. for each "# of CV". The containers are booked
+ * on the day of the upload.
  *
  * @phpstan-import-type Plan from PlanReplen
  * @phpstan-import-type PlannedSto from PlanReplen
@@ -56,7 +57,7 @@ class ImportReplen
             $itemIds = $this->addStos($plan['stos'], $user);
 
             foreach ($plan['containers'] as $container) {
-                $this->addContainer($container, $itemIds, $month, $user);
+                $this->addContainer($container, $itemIds, $month, $replen, $user);
             }
 
             $replen->forceFill([
@@ -136,13 +137,14 @@ class ImportReplen
      * @param  PlannedContainer  $container
      * @param  array<int|string, int>  $itemIds
      */
-    private function addContainer(array $container, array $itemIds, string $month, User $user): void
+    private function addContainer(array $container, array $itemIds, string $month, ReplenImport $replen, User $user): void
     {
         $requested = $container['requestedLine'];
 
         $this->loadShipment->create([
             'month' => $month,
             'shipping_line_id' => $container['shippingLineId'],
+            'booking_date' => $replen->created_at?->toDateString(),
             'dispatch_schedule' => $container['schedule'],
             'remarks' => $container['remarks'],
             // A line the system does not know, such as "Regular", is not lost.

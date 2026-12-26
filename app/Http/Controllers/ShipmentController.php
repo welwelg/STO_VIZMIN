@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Shipments\DeleteShipment;
+use App\Actions\Shipments\ListShipmentChoices;
 use App\Actions\Shipments\ListShipmentFields;
 use App\Actions\Shipments\UpdateShipment;
+use App\Actions\Stos\ListStoFields;
 use App\Enums\TripFigure;
 use App\Http\Requests\ChangeStoDetailRequest;
 use App\Http\Requests\FilterShipmentsRequest;
@@ -16,13 +18,10 @@ use App\Models\ReplenImport;
 use App\Models\Shipment;
 use App\Models\ShipmentAllocation;
 use App\Models\ShipmentEvent;
-use App\Models\ShippingLine;
 use App\Models\SourcePlant;
 use App\Models\Sto;
 use App\Models\StoDr;
-use App\Models\Trucker;
 use App\Models\User;
-use App\Models\WarehouseStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
@@ -33,6 +32,12 @@ use Inertia\Response;
 
 class ShipmentController extends Controller
 {
+    public function __construct(
+        private ListShipmentFields $listFields,
+        private ListShipmentChoices $listChoices,
+        private ListStoFields $listStoFields,
+    ) {}
+
     /**
      * List the containers of a month, newest first, with the STOs inside.
      */
@@ -93,14 +98,14 @@ class ShipmentController extends Controller
         ]);
     }
 
-    public function show(Request $request, Shipment $shipment, ListShipmentFields $listFields): Response
+    public function show(Request $request, Shipment $shipment): Response
     {
         Gate::authorize('view', $shipment);
 
         $user = $request->user();
 
         $shipment->load([
-            'period', 'branch:id,name', 'overallStatus', 'pierStatus', 'warehouseStatus', 'shippingLine', 'trucker',
+            'period', 'branch:id,name', 'overallStatus', 'pierStatus', 'warehouseStatus', 'shippingLine', 'trucker', 'shipmentMode',
             'events', 'allocations.item.product', 'allocations.item.dr.sto.sourcePlant',
             'allocations.item.dr.sto.destination',
             'allocations.item.allocations.shipment:id,cv_ref',
@@ -115,7 +120,7 @@ class ShipmentController extends Controller
                 'status' => $shipment->overallStatus?->name,
                 'pierStatus' => $shipment->pierStatus?->name,
                 'action' => $shipment->actionNeeded($user),
-                'fields' => $listFields->handle($shipment),
+                'fields' => $this->listFields->handle($shipment),
                 'editable' => $shipment->editableFields($user),
                 'editableSto' => ChangeStoDetailRequest::editableFields($user),
                 'stos' => $this->loadedStos($shipment->allocations),
@@ -128,16 +133,7 @@ class ShipmentController extends Controller
             ],
             'sameCv' => $this->sameCv($shipment, $user),
             'history' => $this->history($shipment),
-            'choices' => [
-                'month' => $this->monthChoices((string) $shipment->period?->month),
-                'shipping_line_id' => ShippingLine::choices(ShippingLine::query()),
-                'trucker_id' => Trucker::choices(Trucker::query()),
-                'warehouse_status_id' => WarehouseStatus::choices(WarehouseStatus::query()->orderBy('sort_order')),
-                'shipment_mode' => array_map(
-                    fn (string $mode): array => ['value' => $mode, 'label' => $mode, 'active' => true],
-                    Shipment::MODES,
-                ),
-            ],
+            'choices' => $this->listChoices->handle(),
             'canManage' => $user->can('manage', $shipment),
             'canReviewCv' => $user->can('reviewCv', $shipment),
             'isLocked' => $shipment->isLockedFor($user),
@@ -261,17 +257,6 @@ class ShipmentController extends Controller
     }
 
     /**
-     * @return list<array{value: string, label: string, active: bool}>
-     */
-    private function monthChoices(string $own): array
-    {
-        return array_map(
-            fn (array $month): array => [...$month, 'active' => true],
-            MonitoringPeriod::options([$own, now()->startOfMonth()->addMonth()->format('Y-m')]),
-        );
-    }
-
-    /**
      * The loaded items by STO, in the order they were loaded.
      *
      * @param  Collection<int, ShipmentAllocation>  $allocations
@@ -291,7 +276,7 @@ class ShipmentController extends Controller
                     'loadType' => $loaded->first()->load_type,
                     'sourcePlant' => $sto->sourcePlant?->name,
                     'destination' => $sto->destination?->name,
-                    'fields' => $this->stoFields($sto),
+                    'fields' => $this->listStoFields->handle($sto),
                     'drs' => $loaded->pluck('item.dr')->unique('id')
                         ->map(fn (StoDr $dr): array => ['id' => $dr->id, 'number' => $dr->dr_number])
                         ->values(),
@@ -315,26 +300,6 @@ class ShipmentController extends Controller
                 ];
             })
             ->all());
-    }
-
-    /**
-     * @return array<string, array{value: string, text: string|null}>
-     */
-    private function stoFields(Sto $sto): array
-    {
-        $fields = [];
-
-        foreach (['critical_rdd', 'source_area', 'plan_to_dispatch_transmittal', 'weeks_cover', 'str_ref'] as $field) {
-            $value = $sto->getAttribute($field);
-            $fields[$field] = ['value' => (string) $value, 'text' => $value];
-        }
-
-        foreach (['sto_date', 'transmittal_date'] as $field) {
-            $date = $sto->getAttribute($field);
-            $fields[$field] = ['value' => (string) $date?->format('Y-m-d'), 'text' => $date?->format('M j, Y')];
-        }
-
-        return $fields;
     }
 
     /**

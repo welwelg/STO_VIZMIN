@@ -8,7 +8,8 @@ use App\Models\Sto;
 use Illuminate\Http\RedirectResponse;
 
 /**
- * Changes one detail of an STO in place, from the page of its container.
+ * Changes one detail of an STO in place, from its container or the dispatch
+ * plan.
  */
 class StoDetailController extends Controller
 {

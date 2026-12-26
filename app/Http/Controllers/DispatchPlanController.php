@@ -2,34 +2,53 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Shipments\ListShipmentChoices;
 use App\Actions\Shipments\ListShipmentFields;
+use App\Actions\Shipments\SummarizeDispatch;
+use App\Actions\Stos\ListStoFields;
+use App\Enums\WarehouseStatusCode;
+use App\Http\Requests\ChangeStoDetailRequest;
 use App\Http\Requests\FilterDispatchRequest;
 use App\Models\Destination;
+use App\Models\OverallStatus;
 use App\Models\Shipment;
 use App\Models\ShipmentAllocation;
 use App\Models\SourcePlant;
-use App\Models\Trucker;
+use App\Models\Sto;
+use App\Models\StoDr;
 use App\Models\User;
 use App\Models\WarehouseStatus;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use stdClass;
 
 /**
- * The trips by dispatch date. These are the same trips as on the STO monitoring
- * page, and a change here is saved by ShipmentController::update().
+ * The trips by dispatch date, first those that did not leave yet. Those that
+ * left are in a tab of their own, by the day they left. These are the
+ * same trips as on the STO monitoring page, so the containers of a replen file
+ * are here at once. DispatchPlanSaveController saves the changed lines, and
+ * DispatchPlanUpdateController gives several trips the same details.
  */
 class DispatchPlanController extends Controller
 {
     /**
-     * Shown on the plan, and entered on the page of the container.
+     * What happens after a trip left. This is entered on the page of the
+     * container.
      */
-    private const array BOOKING_FIELDS = ['booking_date', 'shipment_mode', 'vessel'];
+    public const array LATER_FIELDS = ['atd', ...Shipment::ARRIVAL_FIELDS];
 
-    public function __construct(private ListShipmentFields $listFields) {}
+    public function __construct(
+        private ListShipmentFields $listFields,
+        private ListShipmentChoices $listChoices,
+        private ListStoFields $listStoFields,
+        private SummarizeDispatch $summarize,
+    ) {}
 
     public function __invoke(FilterDispatchRequest $request): Response|RedirectResponse
     {
@@ -48,39 +67,99 @@ class DispatchPlanController extends Controller
                     ->when($filters['destination'] !== '', fn (Builder $query) => $query->where('destination_id', $filters['destination']))));
 
         $tabs = [
+            'waiting' => $matching()->whereNull('date_dispatched'),
             '' => $matching()->dispatchOn($filters['date']),
             'late' => $matching()->lateToDispatch(),
             'unscheduled' => $matching()->whereNull('dispatch_schedule')->whereNull('date_dispatched'),
+            'dispatched' => $matching()->whereNotNull('date_dispatched'),
         ];
         $counts = array_map(fn (Builder $query): int => $query->count(), $tabs);
 
-        $trips = $tabs[$filters['tab']]
-            ->with([
-                'period', 'overallStatus', 'warehouseStatus', 'shippingLine', 'trucker', 'allocations.item.product',
-                'allocations.item.dr.sto.sourcePlant', 'allocations.item.dr.sto.destination',
-            ])
-            ->when($filters['tab'] === 'late', fn (Builder $query) => $query->orderBy('dispatch_schedule'))
-            ->orderByRaw('call_time_from is null')
-            ->orderBy('call_time_from')
-            ->orderBy('id')
-            ->paginate(50)
-            ->withQueryString();
+        // The dispatched tab starts with the days, and shows the trips of one.
+        $isDayList = $filters['tab'] === 'dispatched' && $filters['dispatched'] === '';
+        $list = $isDayList
+            ? $this->dispatchedDays($tabs['dispatched'])
+            : $this->trips($tabs[$filters['tab']], $filters, $user);
 
-        if ($trips->currentPage() > $trips->lastPage()) {
-            return redirect($trips->url($trips->lastPage()));
+        if ($list->currentPage() > $list->lastPage()) {
+            return redirect($list->url($list->lastPage()));
         }
 
         return Inertia::render('dispatch/index', [
-            'trips' => $trips->through(fn (Shipment $shipment): array => $this->trip($shipment, $user)),
+            'trips' => $isDayList ? null : $list,
+            'days' => $isDayList ? $list : null,
             'counts' => $counts,
+            'summary' => $this->summarize->handle($matching()),
             'filters' => $filters,
             'today' => today()->toDateString(),
             'plants' => SourcePlant::choices(SourcePlant::query()),
             'destinations' => Destination::choices(Destination::query()->visibleTo($user)),
-            'choices' => [
-                'trucker_id' => Trucker::choices(Trucker::query()),
-                'warehouse_status_id' => WarehouseStatus::choices(WarehouseStatus::query()->orderBy('sort_order')),
-            ],
+            'choices' => $this->listChoices->handle(),
+            // Entering the date dispatched also gives this status.
+            'dispatchedStatus' => (string) WarehouseStatus::query()->where('code', WarehouseStatusCode::Dispatched)->value('id'),
+        ]);
+    }
+
+    /**
+     * @param  Builder<Shipment>  $query
+     * @param  array{tab: string, dispatched: string, ...}  $filters
+     * @return LengthAwarePaginator<int, array<string, mixed>>
+     */
+    private function trips(Builder $query, array $filters, User $user): LengthAwarePaginator
+    {
+        return $query
+            ->with([
+                'period', 'overallStatus', 'warehouseStatus', 'shippingLine', 'trucker', 'shipmentMode', 'allocations.item.product',
+                'allocations.item.dr.sto.sourcePlant', 'allocations.item.dr.sto.destination',
+            ])
+            ->when(in_array($filters['tab'], ['waiting', 'late'], true), fn (Builder $query) => $query
+                ->orderByRaw('dispatch_schedule is null')
+                ->orderBy('dispatch_schedule'))
+            ->when($filters['tab'] === 'dispatched', fn (Builder $query) => $query->whereDate('date_dispatched', $filters['dispatched']))
+            ->orderByRaw('call_time_from is null')
+            ->orderBy('call_time_from')
+            ->orderBy('id')
+            ->paginate(100)
+            ->withQueryString()
+            ->through(fn (Shipment $shipment): array => $this->trip($shipment, $user));
+    }
+
+    /**
+     * The days that trips left, the latest first, with where those trips are
+     * now.
+     *
+     * @param  Builder<Shipment>  $dispatched
+     * @return LengthAwarePaginator<array-key, array{date: string, trips: int, statuses: list<array{name: string, total: int}>}>
+     */
+    private function dispatchedDays(Builder $dispatched): LengthAwarePaginator
+    {
+        $days = $dispatched->clone()->toBase()
+            ->selectRaw('date(date_dispatched) as day, count(*) as trips')
+            ->groupByRaw('date(date_dispatched)')
+            ->orderByDesc('day')
+            ->paginate(31)
+            ->withQueryString();
+
+        $totals = $dispatched->clone()->toBase()
+            ->selectRaw('date(date_dispatched) as day, overall_status_id, count(*) as total')
+            ->when($days->isNotEmpty(), fn (QueryBuilder $query) => $query
+                ->whereDate('date_dispatched', '<=', $days->max('day'))
+                ->whereDate('date_dispatched', '>=', $days->min('day')))
+            ->groupByRaw('date(date_dispatched), overall_status_id')
+            ->get()
+            ->groupBy('day');
+        $statuses = OverallStatus::query()->orderBy('sort_order')->pluck('name', 'id');
+
+        return $days->through(fn (stdClass $day): array => [
+            'date' => (string) $day->day,
+            'trips' => (int) $day->trips,
+            'statuses' => array_values($statuses
+                ->map(fn (string $name, int $id): array => [
+                    'name' => $name,
+                    'total' => (int) $totals->get($day->day)?->firstWhere('overall_status_id', $id)?->total,
+                ])
+                ->where('total', '>', 0)
+                ->all()),
         ]);
     }
 
@@ -89,7 +168,8 @@ class DispatchPlanController extends Controller
      */
     private function trip(Shipment $shipment, User $user): array
     {
-        $stos = $shipment->allocations->pluck('item.dr.sto')->unique('id');
+        $drs = $shipment->allocations->pluck('item.dr')->unique('id');
+        $stos = $drs->pluck('sto')->unique('id');
 
         return [
             'id' => $shipment->id,
@@ -99,8 +179,18 @@ class DispatchPlanController extends Controller
             'plants' => $stos->pluck('sourcePlant.name')->unique()->values(),
             'destinations' => $stos->pluck('destination.name')->unique()->values(),
             'quantity' => (int) $shipment->allocations->sum('quantity'),
-            'fields' => Arr::only($this->listFields->handle($shipment), [...Shipment::DISPATCH_FIELDS, ...self::BOOKING_FIELDS]),
-            'editable' => array_values(array_intersect($shipment->editableFields($user), Shipment::DISPATCH_FIELDS)),
+            'fields' => Arr::except($this->listFields->handle($shipment), self::LATER_FIELDS),
+            'editable' => array_values(array_diff($shipment->editableFields($user), self::LATER_FIELDS)),
+            'editableSto' => ChangeStoDetailRequest::editableFields($user),
+            'stos' => $stos->map(fn (Sto $sto): array => [
+                'id' => $sto->id,
+                'number' => $sto->sto_number,
+                'version' => $sto->version,
+                'fields' => $this->listStoFields->handle($sto),
+                'drs' => $drs->where('sto_id', $sto->id)
+                    ->map(fn (StoDr $dr): array => ['id' => $dr->id, 'number' => $dr->dr_number])
+                    ->values(),
+            ])->values(),
             'items' => $shipment->allocations->map(fn (ShipmentAllocation $allocation): array => [
                 'id' => $allocation->id,
                 'code' => $allocation->item?->product?->item_code,

@@ -79,10 +79,10 @@ class OldDataImportTest extends TestCase
 
         $this->save(1);
 
-        $trip = Shipment::with('period', 'shippingLine', 'pierStatus', 'warehouseStatus', 'allocations.item.dr.sto')->sole();
+        $trip = Shipment::with('period', 'shippingLine', 'pierStatus', 'warehouseStatus', 'shipmentMode', 'allocations.item.dr.sto')->sole();
         $this->assertSame(
             ['2026-11', 'SUDU 09833-9', 'EVERBEST', 'MV ONE', 'AT DESTINATION PORT', 'DISPATCHED', 'Pier to Pier', 'ABC 123'],
-            [$trip->period->month, $trip->cv_ref, $trip->shippingLine->name, $trip->vessel, $trip->pierStatus->name, $trip->warehouseStatus->name, $trip->shipment_mode, $trip->plate_number],
+            [$trip->period->month, $trip->cv_ref, $trip->shippingLine->name, $trip->vessel, $trip->pierStatus->name, $trip->warehouseStatus->name, $trip->shipmentMode->name, $trip->plate_number],
         );
         $this->assertSame(
             ['2026-11-10', '2026-11-12', '2026-11-12', '2026-11-15', null],
@@ -254,7 +254,7 @@ class OldDataImportTest extends TestCase
                 'All STOs in one container must go to the same branch.',
             ],
             'unknown shipping line' => [[['line' => 'MC']], '"MC" is not an active Shipping Line in Master data. Is it MCC?'],
-            'unknown shipment mode' => [[['mode' => 'By sea']], '"By sea" is not a shipment mode. Use Pier to Pier or Door to Door.'],
+            'unknown shipment mode' => [[['mode' => 'By sea']], '"By sea" is not an active Shipment Mode in Master data.'],
             'no quantity' => [[['quantity' => '']], 'The STO Qty must be a whole number, more than zero.'],
             'no STO' => [[['sto' => '']], 'The STO # is blank.'],
             'text as a date' => [[['etd' => 'next week']], 'The ETD "next week" is not a date.'],

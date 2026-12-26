@@ -227,7 +227,7 @@ class ArrivalTest extends TestCase
 
         Event::assertDispatchedOnce(ShipmentChanged::class);
         Event::assertDispatched(ShipmentChanged::class, fn (ShipmentChanged $event): bool => array_map(strval(...), $event->broadcastOn()) === ['private-shipments', "private-shipments.branch.{$branch->id}"]
-            && $event->broadcastWith() === ['id' => $trip->id]
+            && $event->broadcastWith() === ['ids' => [$trip->id]]
             && $event->socket === '123.456');
     }
 

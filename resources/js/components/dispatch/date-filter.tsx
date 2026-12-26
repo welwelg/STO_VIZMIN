@@ -13,12 +13,18 @@ const moveDay = (date: string, days: number) => {
 };
 
 export function DateFilter({
+    label,
     date,
     today,
+    past = false,
     onChange,
 }: {
+    label: string;
+    /** Blank when no date is chosen. */
     date: string;
     today: string;
+    /** Only for days that already happened. */
+    past?: boolean;
     onChange: (date: string) => void;
 }) {
     const [draft, setDraft] = useState(date);
@@ -41,27 +47,29 @@ export function DateFilter({
 
     return (
         <div className="grid min-w-0 gap-2">
-            <Label htmlFor="date">Dispatch date</Label>
-            <div className="flex gap-1">
+            <Label htmlFor="date">{label}</Label>
+            <div className="flex min-w-0 flex-wrap gap-1">
                 <Button
                     variant="outline"
                     size="icon"
                     aria-label="Day before"
-                    onClick={() => onChange(moveDay(date, -1))}
+                    onClick={() => onChange(date ? moveDay(date, -1) : today)}
                 >
                     <ChevronLeft />
                 </Button>
                 <Input
                     id="date"
                     type="date"
+                    max={past ? today : undefined}
                     value={draft}
                     onChange={(event) => type(event.target.value)}
-                    className="min-w-0"
+                    className="w-auto min-w-0 flex-1 basis-36"
                 />
                 <Button
                     variant="outline"
                     size="icon"
                     aria-label="Day after"
+                    disabled={past && (!date || date >= today)}
                     onClick={() => onChange(moveDay(date, 1))}
                 >
                     <ChevronRight />

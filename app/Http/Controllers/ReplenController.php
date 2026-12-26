@@ -78,7 +78,7 @@ class ReplenController extends Controller
         $month = substr((string) max(['', ...array_filter(array_column($plan['stos'], 'date'))]), 0, 7) ?: now()->format('Y-m');
 
         return Inertia::render('replens/show', [
-            'replen' => ['id' => $replen->id, 'fileName' => $replen->file_name, 'sheets' => $plan['sheets']],
+            'replen' => ['id' => $replen->id, 'fileName' => $replen->file_name, 'sheets' => $plan['sheets'], 'bookingDate' => $replen->created_at?->format('M j, Y')],
             'errorNotes' => $plan['errors'],
             'warningNotes' => $plan['warnings'],
             'counts' => [
@@ -99,7 +99,7 @@ class ReplenController extends Controller
     {
         $replen = $importReplen->handle($replen, $request->validated('month'), $request->user());
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __(':stos STOs and :containers containers added.', [
+        Inertia::flash('toast', ['type' => 'success', 'message' => __(':stos STOs added, with :containers containers in STO monitoring and the dispatch plan.', [
             'stos' => $replen->stos_added,
             'containers' => $replen->containers_added,
         ])]);
@@ -151,6 +151,7 @@ class ReplenController extends Controller
             'stos' => collect($rows)->groupBy('sto')->map(fn ($stoRows, string|int $number): array => [
                 'number' => (string) $number,
                 'route' => isset($stos[$number]) ? "{$stos[$number]['sourcePlant']} to {$stos[$number]['destination']}" : null,
+                'date' => isset($stos[$number]['date']) ? CarbonImmutable::parse($stos[$number]['date'])->format('M j, Y') : null,
                 'drs' => $stoRows->pluck('dr')->unique()->map(fn (string $dr): ?string => $dr === '' ? null : $dr)->values(),
                 'items' => $stoRows->map(fn (array $row): array => [
                     'line' => $row['line'],

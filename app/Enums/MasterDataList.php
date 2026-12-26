@@ -8,6 +8,7 @@ use App\Models\MasterRecord;
 use App\Models\OverallStatus;
 use App\Models\PierStatus;
 use App\Models\Product;
+use App\Models\ShipmentMode;
 use App\Models\ShippingLine;
 use App\Models\SourcePlant;
 use App\Models\Trucker;
@@ -28,6 +29,7 @@ enum MasterDataList: string
     case Products = 'products';
     case ShippingLines = 'shipping-lines';
     case Truckers = 'truckers';
+    case ShipmentModes = 'shipment-modes';
     case WarehouseStatuses = 'warehouse-statuses';
     case PierStatuses = 'pier-statuses';
     case OverallStatuses = 'overall-statuses';
@@ -54,6 +56,7 @@ enum MasterDataList: string
             self::Products => 'The items that can be put on an STO.',
             self::ShippingLines => 'The lines that carry the containers.',
             self::Truckers => 'The companies that bring containers to the port.',
+            self::ShipmentModes => 'How far a shipment is carried, such as Door to Door.',
             self::WarehouseStatuses => 'The steps of a trip at the warehouse, in order.',
             self::PierStatuses => 'The steps of a container from port to delivery, in order.',
             self::OverallStatuses => 'The steps of a shipment from request to completion, in order.',
@@ -72,6 +75,7 @@ enum MasterDataList: string
             self::Products => Product::class,
             self::ShippingLines => ShippingLine::class,
             self::Truckers => Trucker::class,
+            self::ShipmentModes => ShipmentMode::class,
             self::WarehouseStatuses => WarehouseStatus::class,
             self::PierStatuses => PierStatus::class,
             self::OverallStatuses => OverallStatus::class,

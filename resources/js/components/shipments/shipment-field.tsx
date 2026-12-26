@@ -1,7 +1,7 @@
 import { EditableField } from '@/components/shipments/editable-field';
 import { update } from '@/routes/shipments';
 import { details } from '@/routes/stos';
-import type { Choice, LoadedSto, ShipmentDetails } from '@/types';
+import type { Choice, EditableTrip, LoadedSto, ShipmentDetails } from '@/types';
 
 type FieldConfig = {
     label: string;
@@ -29,7 +29,7 @@ const configs = {
     cv_ref: { label: 'CV Ref.' },
     booking_no: { label: 'Booking no.' },
     sd_ref: { label: 'SD Ref. (2nd leg)' },
-    shipment_mode: { label: 'Shipment mode' },
+    shipment_mode_id: { label: 'Shipment mode' },
     etd: { label: 'ETD', type: 'date' },
     eta_port: { label: 'ETA port', type: 'date' },
     latest_etd: { label: 'Latest ETD', type: 'date' },
@@ -45,9 +45,15 @@ const arrivals: ShipmentFieldName[] = [
     'delivered_date',
 ];
 
+export const fieldConfig = (name: ShipmentFieldName): FieldConfig =>
+    configs[name];
+
 export const fieldLabel = (name: ShipmentFieldName) => configs[name].label;
 
-/** One detail of a trip, which saves by itself when the user may change it. */
+/**
+ * One detail of a trip. When the user may change it, it saves by itself, or with
+ * the Save button on a page with drafts.
+ */
 export function ShipmentField({
     shipment,
     name,
@@ -71,6 +77,7 @@ export function ShipmentField({
             url={update.url(shipment.id)}
             body={(next) => ({ version: shipment.version, [name]: next })}
             errorKey={name}
+            draftKey={`trips.${shipment.id}.details.${name}`}
         />
     );
 }
@@ -95,8 +102,8 @@ export function StoField({
     sto,
     name,
 }: {
-    shipment: ShipmentDetails;
-    sto: LoadedSto;
+    shipment: EditableTrip;
+    sto: EditableTrip['stos'][number];
     name: StoFieldName;
 }) {
     const { label, type }: FieldConfig = stoConfigs[name];
@@ -112,6 +119,7 @@ export function StoField({
             url={details.url(sto.id)}
             body={(next) => ({ version: sto.version, [name]: next })}
             errorKey={name}
+            draftKey={`stos.${sto.id}.details.${name}`}
         />
     );
 }

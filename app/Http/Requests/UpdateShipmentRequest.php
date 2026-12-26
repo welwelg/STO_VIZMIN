@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\PermissionName;
 use App\Models\Shipment;
+use App\Models\ShipmentMode;
 use App\Models\ShippingLine;
 use App\Models\Trucker;
 use App\Models\WarehouseStatus;
@@ -12,7 +13,6 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\Rule;
 
 /**
  * Changes only the fields that are sent, because the page saves them one by one.
@@ -87,6 +87,7 @@ class UpdateShipmentRequest extends FormRequest
             'latest_eta_port' => 'latest ETA port',
             'latest_etd' => 'latest ETD',
             'sd_ref' => 'SD Ref.',
+            'shipment_mode_id' => 'shipment mode',
             'shipping_line_id' => 'shipping line',
             'trucker_id' => 'trucker',
             'warehouse_status_id' => 'status at warehouse',
@@ -123,7 +124,7 @@ class UpdateShipmentRequest extends FormRequest
             'sd_ref' => $text(50),
             'booking_no' => $text(50),
             'vessel' => $text(100),
-            'shipment_mode' => ['nullable', Rule::in(Shipment::MODES)],
+            'shipment_mode_id' => ['nullable', 'integer', ShipmentMode::selectableRule($shipment->shipment_mode_id)],
             'booking_date' => $date,
             'etd' => $date,
             'eta_port' => $date,

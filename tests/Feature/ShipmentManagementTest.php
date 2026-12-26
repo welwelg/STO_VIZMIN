@@ -9,6 +9,7 @@ use App\Models\Destination;
 use App\Models\Product;
 use App\Models\Shipment;
 use App\Models\ShipmentAllocation;
+use App\Models\ShipmentMode;
 use App\Models\ShippingLine;
 use App\Models\SourcePlant;
 use App\Models\Sto;
@@ -693,6 +694,29 @@ class ShipmentManagementTest extends TestCase
         $this->actingAs($this->monitoring)
             ->get(route('shipments.index', ['figure' => 'lost', 'plants' => ['x']]))
             ->assertSessionHasErrors(['figure', 'plants.0']);
+    }
+
+    public function test_a_container_uses_the_shipment_modes_of_master_data()
+    {
+        $modes = fn (): array => collect($this->actingAs($this->monitoring)->get(route('dispatch.index'))->inertiaProps('choices.shipment_mode_id'))
+            ->map(fn (array $choice): array => [$choice['label'], $choice['active']])->all();
+        $shipment = $this->createTrip([[$this->item(10), 10]]);
+        $this->assertSame([['Door to Door', true], ['Door to Pier', true], ['Pier to Door', true], ['Pier to Pier', true]], $modes());
+
+        $mode = ShipmentMode::where('name', 'Door to Pier')->sole();
+        $this->change($shipment, ['shipment_mode_id' => $mode->id]);
+        $this->assertSame(
+            [['field' => 'Shipment mode', 'old' => null, 'new' => 'Door to Pier']],
+            Activity::query()->whereMorphedTo('subject', $shipment)->latest('id')->firstOrFail()->fieldChanges(),
+        );
+
+        $mode->update(['name' => 'Door to Port', 'is_active' => false]);
+        $this->assertSame(['Door to Port', false], $modes()[1]);
+        $this->get(route('shipments.show', $shipment))->assertInertia(fn ($page) => $page
+            ->where('shipment.fields.shipment_mode_id.text', 'Door to Port'));
+        $other = $this->createTrip([[$this->item(10), 10]]);
+        $this->patch(route('shipments.update', $other), ['version' => 1, 'shipment_mode_id' => $mode->id])
+            ->assertSessionHasErrors(['shipment_mode_id' => 'The selected shipment mode is invalid.']);
     }
 
     public function test_master_data_used_by_a_container_cannot_be_deleted()

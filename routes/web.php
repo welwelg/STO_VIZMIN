@@ -4,6 +4,8 @@ use App\Http\Controllers\ArrivalController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DashboardExportController;
 use App\Http\Controllers\DispatchPlanController;
+use App\Http\Controllers\DispatchPlanSaveController;
+use App\Http\Controllers\DispatchPlanUpdateController;
 use App\Http\Controllers\ReplenController;
 use App\Http\Controllers\SameCvController;
 use App\Http\Controllers\SapConfirmationController;
@@ -42,6 +44,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     Route::get('dispatch-plan', DispatchPlanController::class)->name('dispatch.index');
+    Route::patch('dispatch-plan', DispatchPlanUpdateController::class)->name('dispatch.update');
+    Route::patch('dispatch-plan/changes', DispatchPlanSaveController::class)->name('dispatch.save');
     Route::get('arrivals', ArrivalController::class)->name('arrivals.index');
 
     Route::post('replens/{replen}/import', [ReplenController::class, 'import'])->whereNumber('replen')->name('replens.import');

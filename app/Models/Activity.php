@@ -44,6 +44,7 @@ class Activity extends BaseActivity
         'plate_number' => 'Plate #',
         'product.item_code' => 'Item code',
         'sd_ref' => 'SD Ref.',
+        'shipmentMode.name' => 'Shipment mode',
         'shippingLine.name' => 'Shipping line',
         'sort_order' => 'Position',
         'sourcePlant.name' => 'Source plant',

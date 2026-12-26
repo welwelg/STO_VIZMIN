@@ -13,6 +13,7 @@ use App\Models\Product;
 use App\Models\ReportExport;
 use App\Models\Shipment;
 use App\Models\ShipmentAllocation;
+use App\Models\ShipmentMode;
 use App\Models\ShippingLine;
 use App\Models\SourcePlant;
 use App\Models\Sto;
@@ -58,6 +59,7 @@ class ExportTest extends TestCase
         $item->update(['weeks_cover' => 2.5]);
         $this->trip([[$item, 600]], [
             'cv_ref' => '123456789012', 'etd' => '2026-12-26', 'shipping_line_id' => ShippingLine::firstWhere('name', 'MCC')->id,
+            'shipment_mode_id' => ShipmentMode::firstWhere('name', 'Door to Pier')->id,
         ]);
 
         $sheet = $this->sheet($this->get(route('shipments.table.export')));
@@ -71,7 +73,7 @@ class ExportTest extends TestCase
         ], $sheet->rangeToArray('A1:AI1')[0]);
         $this->assertSame('AI2', $sheet->getHighestDataColumn().$sheet->getHighestDataRow());
 
-        foreach (['C2' => '0047000001', 'D2' => '0080000001', 'I2' => '123456789012', 'W2' => '=1+1', 'H2' => 'MCC'] as $cell => $text) {
+        foreach (['C2' => '0047000001', 'D2' => '0080000001', 'I2' => '123456789012', 'W2' => '=1+1', 'H2' => 'MCC', 'AD2' => 'Door to Pier'] as $cell => $text) {
             $this->assertSame([$text, DataType::TYPE_STRING], [$sheet->getCell($cell)->getValue(), $sheet->getCell($cell)->getDataType()], $cell);
         }
         foreach (['E2' => 600, 'J2' => 1, 'AG2' => 2.5] as $cell => $number) {

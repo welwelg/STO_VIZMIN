@@ -20,10 +20,11 @@ class ListShipmentFields
             'month' => ['value' => $month, 'text' => MonitoringPeriod::label($month)],
             'shipping_line_id' => ['value' => (string) $shipment->shipping_line_id, 'text' => $shipment->shippingLine?->name],
             'trucker_id' => ['value' => (string) $shipment->trucker_id, 'text' => $shipment->trucker?->name],
+            'shipment_mode_id' => ['value' => (string) $shipment->shipment_mode_id, 'text' => $shipment->shipmentMode?->name],
             'warehouse_status_id' => ['value' => (string) $shipment->warehouse_status_id, 'text' => $shipment->warehouseStatus?->name],
         ];
 
-        foreach (['cv_ref', 'sd_ref', 'booking_no', 'vessel', 'shipment_mode', 'plate_number', 'remarks', 'notes'] as $field) {
+        foreach (['cv_ref', 'sd_ref', 'booking_no', 'vessel', 'plate_number', 'remarks', 'notes'] as $field) {
             $value = $shipment->getAttribute($field);
             $fields[$field] = ['value' => (string) $value, 'text' => $value];
         }

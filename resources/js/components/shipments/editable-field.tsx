@@ -1,4 +1,4 @@
-import type { FormEvent, KeyboardEvent } from 'react';
+import type { FormEvent, KeyboardEvent, MouseEvent } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -11,8 +11,10 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { useDrafts } from '@/hooks/use-drafts';
 import { useHoldUpdates } from '@/hooks/use-hold-updates';
 import { useQueuedSave } from '@/hooks/use-queued-save';
+import { cn } from '@/lib/utils';
 import type { Choice } from '@/types';
 
 type Props = {
@@ -33,6 +35,8 @@ type Props = {
     body: (value: string) => Record<string, unknown>;
     /** The name of this field in the server's error messages. */
     errorKey: string;
+    /** The name of this field on a page with drafts. */
+    draftKey?: string;
 };
 
 /** A select item cannot be blank, so this stands in for no choice. */
@@ -41,8 +45,11 @@ const NONE = 'none';
 /**
  * A value that saves by itself: click it, change it, then press Enter or leave
  * the field. Escape cancels. When the save is stopped, the typed text stays.
+ * On a page with drafts, it waits for the Save button instead.
  */
 export function EditableField(props: Props) {
+    const drafts = useDrafts();
+
     if (!props.editable) {
         return (
             <p className="py-1.5 text-sm wrap-anywhere whitespace-pre-wrap">
@@ -50,6 +57,20 @@ export function EditableField(props: Props) {
                     <span className="text-muted-foreground">Not yet</span>
                 )}
             </p>
+        );
+    }
+
+    if (drafts && props.draftKey) {
+        const { draftKey, label, type, choices, required } = props;
+        const value = drafts.values[draftKey] ?? props.value;
+
+        return (
+            <DraftField
+                {...{ label, type, choices, required, value, draftKey }}
+                changed={value !== props.value}
+                error={drafts.errors[draftKey]}
+                change={drafts.change}
+            />
         );
     }
 
@@ -77,37 +98,136 @@ function SelectField(props: Props & { choices: Choice[] }) {
 
     return (
         <div className="grid gap-1">
-            <Select
-                value={value || NONE}
+            <ChoiceSelect
+                {...{ label, value, choices, required, errorId }}
+                invalid={!!error}
                 disabled={saving}
                 onOpenChange={setOpen}
-                onValueChange={(next) => save(next === NONE ? '' : next)}
-            >
-                <SelectTrigger
-                    aria-label={label}
-                    aria-invalid={!!error}
-                    aria-describedby={errorId}
-                    className="w-full min-w-0 bg-editable dark:bg-editable"
-                >
-                    <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                    {!required && <SelectItem value={NONE}>None</SelectItem>}
-                    {choices
-                        .filter(
-                            (choice) => choice.active || choice.value === value,
-                        )
-                        .map((choice) => (
-                            <SelectItem key={choice.value} value={choice.value}>
-                                {choice.label}
-                                {!choice.active && ' (inactive)'}
-                            </SelectItem>
-                        ))}
-                </SelectContent>
-            </Select>
+                onChange={save}
+            />
             <InputError id={errorId} role="alert" message={error} />
         </div>
     );
+}
+
+function ChoiceSelect({
+    label,
+    value,
+    choices,
+    required,
+    invalid,
+    errorId,
+    disabled,
+    className,
+    onOpenChange,
+    onChange,
+}: Pick<Props, 'label' | 'value' | 'required'> & {
+    choices: Choice[];
+    invalid: boolean;
+    errorId: string;
+    disabled?: boolean;
+    className?: string;
+    onOpenChange?: (open: boolean) => void;
+    onChange: (value: string) => void;
+}) {
+    return (
+        <Select
+            value={value || NONE}
+            disabled={disabled}
+            onOpenChange={onOpenChange}
+            onValueChange={(next) => onChange(next === NONE ? '' : next)}
+        >
+            <SelectTrigger
+                aria-label={label}
+                aria-invalid={invalid}
+                aria-describedby={errorId}
+                className={cn(
+                    'w-full min-w-0 bg-editable dark:bg-editable',
+                    className,
+                )}
+            >
+                <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+                {!required && <SelectItem value={NONE}>None</SelectItem>}
+                {choices
+                    .filter((choice) => choice.active || choice.value === value)
+                    .map((choice) => (
+                        <SelectItem key={choice.value} value={choice.value}>
+                            {choice.label}
+                            {!choice.active && ' (inactive)'}
+                        </SelectItem>
+                    ))}
+            </SelectContent>
+        </Select>
+    );
+}
+
+/** A field that waits for the Save button of the page. */
+function DraftField({
+    label,
+    value,
+    type = 'text',
+    choices,
+    required,
+    changed,
+    error,
+    draftKey,
+    change,
+}: Pick<Props, 'label' | 'value' | 'type' | 'choices' | 'required'> & {
+    changed: boolean;
+    error?: string;
+    draftKey: string;
+    /** The same function for every field, so only the changed one renders. */
+    change: (key: string, value: string) => void;
+}) {
+    const errorId = useId();
+    const onChange = (next: string) => change(draftKey, next);
+    const isDate = type === 'date' || type === 'time';
+    const field = {
+        value,
+        'aria-label': label,
+        'aria-invalid': !!error,
+        'aria-describedby': errorId,
+        className: cn(
+            'bg-editable px-2 dark:bg-editable',
+            isDate &&
+                '[&::-webkit-calendar-picker-indicator]:ml-auto [&::-webkit-calendar-picker-indicator]:p-0',
+            changed && 'border-primary ring-1 ring-primary',
+        ),
+        onChange: (event: { target: { value: string } }) =>
+            onChange(event.target.value),
+    };
+
+    return (
+        <div className="grid gap-1">
+            {choices ? (
+                <ChoiceSelect
+                    {...{ label, value, choices, required, errorId, onChange }}
+                    invalid={!!error}
+                    className={field.className}
+                />
+            ) : type === 'textarea' ? (
+                <Textarea {...field} rows={2} />
+            ) : (
+                <Input
+                    {...field}
+                    type={type}
+                    onClick={isDate ? openPicker : undefined}
+                />
+            )}
+            <InputError id={errorId} role="alert" message={error} />
+        </div>
+    );
+}
+
+/** Opens the calendar from anywhere in the field, not only from its icon. */
+function openPicker({ currentTarget }: MouseEvent<HTMLInputElement>) {
+    try {
+        currentTarget.showPicker();
+    } catch {
+        // An older browser opens it only from the icon.
+    }
 }
 
 function TypedField(props: Props) {

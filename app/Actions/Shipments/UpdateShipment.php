@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\WarehouseStatus;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -45,6 +46,23 @@ class UpdateShipment
     public function handle(Shipment $shipment, int $version, array $attributes, ?string $reason, User $user): void
     {
         DB::transaction(function () use ($shipment, $version, $attributes, $reason, $user): void {
+            if ($this->save($shipment, $version, $attributes, $reason, $user)) {
+                broadcast(new ShipmentChanged($shipment))->toOthers();
+            }
+        });
+    }
+
+    /**
+     * The same, without telling the open screens. Use announce() for that.
+     * Returns whether something changed.
+     *
+     * @param  array<string, mixed>  $attributes
+     *
+     * @throws ValidationException
+     */
+    public function save(Shipment $shipment, int $version, array $attributes, ?string $reason, User $user): bool
+    {
+        return DB::transaction(function () use ($shipment, $version, $attributes, $reason, $user): bool {
             $shipment = $this->lockShipment->handle($shipment, $version);
             $shipment->fill(Arr::except($attributes, 'month'));
 
@@ -58,7 +76,7 @@ class UpdateShipment
 
             // Only the version is new, so there is nothing to save.
             if (array_keys($shipment->getDirty()) === ['version']) {
-                return;
+                return false;
             }
 
             $shipment->correctionReason = $reason;
@@ -69,8 +87,21 @@ class UpdateShipment
                 $this->recordEvent->handle($shipment, $user, $event);
             }
 
-            broadcast(new ShipmentChanged($shipment))->toOthers();
+            return true;
         });
+    }
+
+    /**
+     * Tell the open screens about several trips. This is one message for each
+     * branch, because a save waits for it.
+     *
+     * @param  Collection<int, Shipment>  $trips
+     */
+    public function announce(Collection $trips): void
+    {
+        foreach ($trips->groupBy('branch_id') as $ofBranch) {
+            broadcast(new ShipmentChanged(...$ofBranch->values()->all()))->toOthers();
+        }
     }
 
     /**

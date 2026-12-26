@@ -8,7 +8,7 @@ let lastSave: Promise<void> = Promise.resolve();
 let conflict = { count: 0, message: '' };
 
 /** Tells the server which page saves, so it does not announce it back here. */
-function liveHeaders(): Record<string, string> {
+export function liveHeaders(): Record<string, string> {
     const socketId = echoIsConfigured() ? echo().socketId() : undefined;
 
     return socketId ? { 'X-Socket-ID': socketId } : {};

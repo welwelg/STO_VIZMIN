@@ -9,9 +9,22 @@ import SettingsLayout from '@/layouts/settings/layout';
 
 const appName = import.meta.env.VITE_APP_NAME || 'STO VizMin';
 
+const reverbKey = import.meta.env.VITE_REVERB_APP_KEY;
+
 // Without a key, every page still works and only misses the live updates.
-if (import.meta.env.VITE_REVERB_APP_KEY) {
-    configureEcho({ broadcaster: 'reverb' });
+// The settings are given here, because the browser can keep an old copy of the
+// Echo package from before they were in .env.
+if (reverbKey) {
+    const port = Number(import.meta.env.VITE_REVERB_PORT);
+
+    configureEcho({
+        broadcaster: 'reverb',
+        key: reverbKey,
+        wsHost: import.meta.env.VITE_REVERB_HOST,
+        wsPort: port,
+        wssPort: port,
+        forceTLS: import.meta.env.VITE_REVERB_SCHEME !== 'http',
+    });
 }
 
 void createInertiaApp({

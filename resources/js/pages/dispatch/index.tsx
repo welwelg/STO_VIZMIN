@@ -1,49 +1,60 @@
-import { Head, router } from '@inertiajs/react';
-import { Printer } from 'lucide-react';
+import { Head, Link, router } from '@inertiajs/react';
+import { ArrowLeft, Printer } from 'lucide-react';
 import { DateFilter } from '@/components/dispatch/date-filter';
+import { DispatchList } from '@/components/dispatch/dispatch-list';
+import { DispatchedDays } from '@/components/dispatch/dispatched-days';
 import { DispatchPrint } from '@/components/dispatch/dispatch-print';
-import { DispatchRow } from '@/components/dispatch/dispatch-row';
+import { DispatchSummary } from '@/components/dispatch/dispatch-summary';
 import { FilterSelect } from '@/components/filter-select';
 import Heading from '@/components/heading';
 import { Pagination } from '@/components/pagination';
 import { CountTabs } from '@/components/shipments/count-tabs';
 import { LiveUpdates } from '@/components/shipments/live-updates';
 import { Button } from '@/components/ui/button';
+import { formatDay } from '@/lib/format-day';
 import { index } from '@/routes/dispatch';
-import type { Choice, DispatchFilters, DispatchTrip, Paginated } from '@/types';
+import type {
+    Choice,
+    DispatchedDay,
+    DispatchFilters,
+    DispatchSummary as Summary,
+    DispatchTrip,
+    Paginated,
+} from '@/types';
 
 type Props = {
-    trips: Paginated<DispatchTrip>;
+    /** Left out while the list of days is shown. */
+    trips: Paginated<DispatchTrip> | null;
+    /** The days of the dispatched tab, until one is opened. */
+    days: Paginated<DispatchedDay> | null;
     /** The number of trips in each tab. */
     counts: Record<string, number>;
+    summary: Summary;
     filters: DispatchFilters;
     today: string;
     plants: Choice[];
     destinations: Choice[];
     choices: Record<string, Choice[]>;
+    dispatchedStatus: string;
 };
 
-const reloaded = ['trips', 'counts', 'filters'];
-
-const formatDay = (date: string) =>
-    new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', {
-        weekday: 'short',
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-        timeZone: 'UTC',
-    });
+const reloaded = ['trips', 'days', 'counts', 'summary', 'filters'];
 
 export default function DispatchIndex({
     trips,
+    days,
     counts,
+    summary,
     filters,
     today,
     plants,
     destinations,
     choices,
+    dispatchedStatus,
 }: Props) {
-    const { date, tab, plant, destination, status } = filters;
+    const { date, tab, dispatched, plant, destination, status } = filters;
+    const isDispatched = tab === 'dispatched';
+    const list = trips ?? days;
     const statuses = choices.warehouse_status_id;
 
     const urlFor = (change: Partial<DispatchFilters>) =>
@@ -63,9 +74,11 @@ export default function DispatchIndex({
         );
 
     const tabs = [
+        { value: 'waiting', label: 'To dispatch' },
         { value: '', label: formatDay(date) },
         { value: 'late', label: 'Late' },
         { value: 'unscheduled', label: 'No schedule yet' },
+        { value: 'dispatched', label: 'Dispatched' },
     ];
 
     const selects = [
@@ -94,14 +107,20 @@ export default function DispatchIndex({
 
     const hasFilters = [plant, destination, status].some(Boolean);
     const emptyText: Record<string, string> = {
+        waiting: 'Every trip already left.',
         '': `No trips are planned for ${formatDay(date)}.`,
         late: 'No trips are late.',
         unscheduled: 'Every trip has a dispatch schedule.',
+        dispatched: dispatched
+            ? `No containers were dispatched on ${formatDay(dispatched)}.`
+            : 'No containers were dispatched yet.',
     };
     const planTitle: Record<string, string> = {
+        waiting: `Trips to dispatch, as of ${formatDay(today)}`,
         '': `Dispatch plan, ${formatDay(date)}`,
         late: `Late trips, as of ${formatDay(today)}`,
         unscheduled: `Trips without a dispatch schedule, as of ${formatDay(today)}`,
+        dispatched: `Dispatched containers, ${dispatched && formatDay(dispatched)}`,
     };
 
     return (
@@ -114,24 +133,41 @@ export default function DispatchIndex({
                 <div className="flex flex-wrap items-start justify-between gap-4 [&>header]:mb-0">
                     <Heading
                         title="Dispatch plan"
-                        description="Trips by dispatch date. A change here applies to every STO inside."
+                        description="Trips by dispatch date, with the containers of each replen upload. A change here applies to every STO inside. Nothing is saved until you press Save changes."
                     />
-                    <Button
-                        variant="outline"
-                        disabled={trips.data.length === 0}
-                        onClick={() => window.print()}
-                    >
-                        <Printer />
-                        Print
-                    </Button>
+                    {trips && (
+                        <Button
+                            variant="outline"
+                            disabled={trips.data.length === 0}
+                            onClick={() => window.print()}
+                        >
+                            <Printer />
+                            Print
+                        </Button>
+                    )}
                 </div>
 
+                <DispatchSummary summary={summary} />
+
                 <div className="grid items-end gap-3 @md:grid-cols-2 @5xl:grid-cols-[auto_repeat(3,minmax(0,14rem))]">
-                    <DateFilter
-                        date={date}
-                        today={today}
-                        onChange={(next) => visit({ date: next, tab: '' })}
-                    />
+                    {isDispatched ? (
+                        <DateFilter
+                            key="dispatched"
+                            label="Tracking date"
+                            past
+                            date={dispatched}
+                            today={today}
+                            onChange={(next) => visit({ dispatched: next })}
+                        />
+                    ) : (
+                        <DateFilter
+                            key="plan"
+                            label="Dispatch date"
+                            date={date}
+                            today={today}
+                            onChange={(next) => visit({ date: next, tab: '' })}
+                        />
+                    )}
                     {selects.map((select) => (
                         <FilterSelect
                             key={select.id}
@@ -146,44 +182,77 @@ export default function DispatchIndex({
                     tabs={tabs}
                     counts={counts}
                     current={tab}
-                    url={(next) => urlFor({ tab: next })}
+                    url={(next) => urlFor({ tab: next, dispatched: '' })}
                     only={reloaded}
                 />
 
-                {trips.data.length === 0 ? (
+                {isDispatched && trips && (
+                    <div className="flex flex-wrap items-center gap-3">
+                        <Button variant="outline" size="sm" asChild>
+                            <Link
+                                href={urlFor({ dispatched: '' })}
+                                only={reloaded}
+                                preserveState
+                            >
+                                <ArrowLeft />
+                                Back
+                                <span className="sr-only">to all days</span>
+                            </Link>
+                        </Button>
+                        <h3 className="font-semibold">
+                            {formatDay(dispatched)}, {trips.total}{' '}
+                            {trips.total === 1 ? 'container' : 'containers'}
+                        </h3>
+                    </div>
+                )}
+
+                {list?.data.length === 0 && (
                     <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
                         {hasFilters
                             ? 'No trips here match these filters.'
                             : emptyText[tab]}
                     </p>
-                ) : (
+                )}
+                {trips && trips.data.length > 0 && (
                     <>
-                        <div className="grid gap-3">
-                            {trips.data.map((trip) => (
-                                <DispatchRow
-                                    key={trip.id}
-                                    trip={trip}
-                                    choices={choices}
-                                />
-                            ))}
-                        </div>
+                        <DispatchList
+                            // Another list starts with nothing selected.
+                            key={`${urlFor({})} ${trips.current_page}`}
+                            trips={trips.data}
+                            choices={choices}
+                            dispatchedStatus={dispatchedStatus}
+                        />
                         <Pagination page={trips} only={reloaded} />
+                    </>
+                )}
+                {days && days.data.length > 0 && (
+                    <>
+                        <DispatchedDays
+                            days={days.data}
+                            url={(day) => urlFor({ dispatched: day })}
+                            only={reloaded}
+                        />
+                        {days.last_page > 1 && (
+                            <Pagination page={days} only={reloaded} />
+                        )}
                     </>
                 )}
             </div>
 
-            <DispatchPrint
-                title={planTitle[tab]}
-                details={[
-                    ...selects.map(
-                        ({ options, value, everything }) =>
-                            options.find((option) => option.value === value)
-                                ?.label ?? everything,
-                    ),
-                    `Trips ${trips.from ?? 0} to ${trips.to ?? 0} of ${trips.total}`,
-                ].join(', ')}
-                trips={trips.data}
-            />
+            {trips && (
+                <DispatchPrint
+                    title={planTitle[tab]}
+                    details={[
+                        ...selects.map(
+                            ({ options, value, everything }) =>
+                                options.find((option) => option.value === value)
+                                    ?.label ?? everything,
+                        ),
+                        `Trips ${trips.from ?? 0} to ${trips.to ?? 0} of ${trips.total}`,
+                    ].join(', ')}
+                    trips={trips.data}
+                />
+            )}
         </>
     );
 }

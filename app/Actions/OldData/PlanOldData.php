@@ -14,6 +14,7 @@ use App\Models\MasterRecord;
 use App\Models\PierStatus;
 use App\Models\Product;
 use App\Models\Shipment;
+use App\Models\ShipmentMode;
 use App\Models\ShippingLine;
 use App\Models\SourcePlant;
 use App\Models\Sto;
@@ -60,7 +61,7 @@ class PlanOldData
 
     private const array TEXTS = [
         TableColumn::Cv->value => 'cv_ref', TableColumn::Sd->value => 'sd_ref', TableColumn::BookingNo->value => 'booking_no',
-        TableColumn::Vessel->value => 'vessel', TableColumn::Mode->value => 'shipment_mode', TableColumn::Plate->value => 'plate_number',
+        TableColumn::Vessel->value => 'vessel', TableColumn::Plate->value => 'plate_number',
         ReadOldFile::REMARKS => 'remarks',
     ];
 
@@ -187,6 +188,7 @@ class PlanOldData
             TableColumn::Plant->value => SourcePlant::query(), TableColumn::Destination->value => Destination::query(),
             TableColumn::Line->value => ShippingLine::query(), TableColumn::Trucker->value => Trucker::query(),
             TableColumn::Warehouse->value => WarehouseStatus::query(), TableColumn::Pier->value => PierStatus::query(),
+            TableColumn::Mode->value => ShipmentMode::query(),
         ] as $column => $query) {
             foreach ($query->where('is_active', true)->get() as $record) {
                 foreach (array_filter([$record->getAttribute('name'), $record->getAttribute('code')]) as $name) {
@@ -373,19 +375,14 @@ class PlanOldData
             }
         }
 
-        foreach ([TableColumn::Line->value => 'shipping_line_id', TableColumn::Trucker->value => 'trucker_id', TableColumn::Warehouse->value => 'warehouse_status_id'] as $column => $attribute) {
+        foreach ([
+            TableColumn::Line->value => 'shipping_line_id', TableColumn::Trucker->value => 'trucker_id',
+            TableColumn::Mode->value => 'shipment_mode_id', TableColumn::Warehouse->value => 'warehouse_status_id',
+        ] as $column => $attribute) {
             if ($values[$column] !== '') {
                 $attributes[$attribute] = $this->find(TableColumn::from($column), $values[$column])?->id;
                 $this->noteIf($attributes[$attribute] === null, OldDataResult::Reject, $this->unknown(TableColumn::from($column), $values[$column]), $rows);
             }
-        }
-
-        if (isset($attributes['shipment_mode'])) {
-            $mode = array_find(Shipment::MODES, fn (string $mode): bool => Str::lower($mode) === Str::lower($attributes['shipment_mode']));
-            $this->noteIf($mode === null, OldDataResult::Reject, __('":value" is not a shipment mode. Use :modes.', [
-                'value' => $attributes['shipment_mode'], 'modes' => implode(' or ', Shipment::MODES),
-            ]), $rows);
-            $attributes['shipment_mode'] = $mode;
         }
 
         $attributes = $this->checkStatuses($values, $attributes, $rows);
