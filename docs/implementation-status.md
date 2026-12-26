@@ -93,6 +93,7 @@ All three were fixed in phase 9B.
 - [ ] Upcoming, active or closed on monitoring periods, as in section 8 of the workflow
 - [x] Warning on containers with the same CV Ref. in one month, until someone reviews and approves it
 - [x] A ship in the list that moves from the port of origin to the destination, by status
+- [x] The DR beside each STO in the list, "to follow" when it has none yet
 - [x] The vessel below the CV No. in the list, blank when there is none
 - [x] A tab for each stop of the ship: at port of origin, in transit, at destination port and delivered
 

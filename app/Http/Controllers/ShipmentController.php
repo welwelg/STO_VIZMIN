@@ -84,7 +84,11 @@ class ShipmentController extends Controller
                 'id' => $shipment->id,
                 'cvRef' => $shipment->cv_ref,
                 'vessel' => $shipment->vessel,
-                'stos' => $shipment->allocations->pluck('item.dr.sto.sto_number')->unique()->values(),
+                'stos' => $shipment->allocations->groupBy('item.dr.sto_id')
+                    ->map(fn (Collection $loaded): array => [
+                        'number' => $loaded->first()?->item->dr->sto->sto_number,
+                        'drs' => $loaded->pluck('item.dr')->unique('id')->pluck('dr_number'),
+                    ])->values(),
                 'status' => $shipment->overallStatus?->name,
                 'statusCode' => $shipment->overallStatus?->code,
                 'action' => $shipment->actionNeeded($user),

@@ -216,7 +216,7 @@ export default function ShipmentsIndex({
                                 className="hidden grid-cols-[13rem_minmax(0,1fr)_13rem_1rem] gap-5 px-5 pb-2 text-sm text-muted-foreground @3xl:grid @min-[60rem]:grid-cols-[11rem_minmax(0,1fr)_18rem_13rem_1rem]"
                             >
                                 <span>CV No. and vessel</span>
-                                <span>STOs inside</span>
+                                <span>STOs inside, with DR</span>
                                 <span className="hidden @min-[60rem]:block">
                                     Journey
                                 </span>
@@ -279,14 +279,19 @@ function ShipmentRow({ shipment }: { shipment: ShipmentSummary }) {
                     </span>
                 )}
             </span>
-            <span className="col-start-1 flex min-w-0 flex-wrap gap-1.5 @3xl:col-start-auto">
-                {shipment.stos.map((number) => (
+            <span className="col-start-1 grid min-w-0 gap-1.5 @3xl:col-start-auto">
+                {shipment.stos.map(({ number, drs }) => (
                     <span
                         key={number}
-                        className="rounded-md bg-vessel-soft px-2.5 py-0.5 text-sm wrap-anywhere"
+                        className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5"
                     >
-                        <span className="sr-only">STO </span>
-                        {number}
+                        <span className="rounded-md bg-vessel-soft px-2.5 py-0.5 text-sm wrap-anywhere tabular-nums">
+                            <span className="sr-only">STO </span>
+                            {number}
+                        </span>
+                        <span className="min-w-0 text-xs wrap-anywhere text-muted-foreground tabular-nums">
+                            DR {drs.map((dr) => dr ?? 'to follow').join(', ')}
+                        </span>
                     </span>
                 ))}
             </span>
