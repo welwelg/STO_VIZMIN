@@ -496,6 +496,22 @@ class ShipmentManagementTest extends TestCase
         $this->assertSame(['AT SEA', 'IN_TRANSIT'], [$row['status'], $row['statusCode']]);
     }
 
+    public function test_the_list_shows_the_drs_of_each_sto_that_are_on_the_container()
+    {
+        $first = $this->item(10, 'STO-A');
+        $first->dr->update(['dr_number' => '8001']);
+        $sameSto = StoItem::factory()->for(StoDr::factory()->for($first->dr->sto)->create(['dr_number' => '8002']), 'dr')->create(['quantity' => 10]);
+        StoItem::factory()->for(StoDr::factory()->for($first->dr->sto)->create(['dr_number' => '8003']), 'dr')->create(['quantity' => 10]);
+        $toFollow = $this->item(10, 'STO-B');
+        $toFollow->dr->update(['dr_number' => null]);
+        $this->createTrip([[$first, 10], [$sameSto, 10], [$toFollow, 10]]);
+
+        $this->assertSame([
+            ['number' => 'STO-A', 'drs' => ['8001', '8002']],
+            ['number' => 'STO-B', 'drs' => [null]],
+        ], $this->get(route('shipments.index'))->inertiaProps('shipments.data.0.stos'));
+    }
+
     public function test_the_list_shows_the_vessel_of_a_container_and_leaves_it_blank_without_one()
     {
         $this->change($this->createTrip([[$this->item(10), 10]]), ['vessel' => 'MCC Cebu']);

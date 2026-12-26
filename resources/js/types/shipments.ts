@@ -2,7 +2,8 @@ export type ShipmentSummary = {
     id: number;
     cvRef: string | null;
     vessel: string | null;
-    stos: string[];
+    /** The STOs inside, with the DRs on this container. Null is to follow. */
+    stos: { number: string; drs: (string | null)[] }[];
     status: string;
     /** The status, also after the admin renamed it. */
     statusCode: string | null;
