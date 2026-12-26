@@ -44,6 +44,8 @@ type Container = Group & {
     requestedLine: string | null;
     schedule: string | null;
     remarks: string | null;
+    /** The remarks of a loading plan. Only the dispatch plan shows them. */
+    dispatchRemarks: string | null;
     /** Only a loading plan has these. */
     bookingDate: string | null;
     trucker: string | null;
@@ -155,6 +157,7 @@ export default function ReplenShow({
                             title={`Container ${position + 1}, no CV yet`}
                             group={container}
                             remarks={container.remarks}
+                            dispatchRemarks={container.dispatchRemarks}
                             details={[
                                 container.bookingDate
                                     ? `Booking date: ${container.bookingDate}. Transmittal date: ${replen.bookingDate}`
@@ -304,11 +307,13 @@ function GroupDetails({
     group,
     details,
     remarks = null,
+    dispatchRemarks = null,
 }: {
     title: string;
     group: Group;
     details: string;
     remarks?: string | null;
+    dispatchRemarks?: string | null;
 }) {
     const itemsCount = group.stos.reduce(
         (sum, sto) => sum + sto.items.length,
@@ -335,6 +340,11 @@ function GroupDetails({
                     {remarks && (
                         <span className="text-sm wrap-anywhere whitespace-pre-line">
                             Remarks: {remarks}
+                        </span>
+                    )}
+                    {dispatchRemarks && (
+                        <span className="text-sm wrap-anywhere whitespace-pre-line">
+                            Dispatch remarks: {dispatchRemarks}
                         </span>
                     )}
                 </span>

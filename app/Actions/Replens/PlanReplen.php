@@ -334,6 +334,7 @@ class PlanReplen
             $lineId = count($requested) === 1 ? $lines->get(Str::lower($requested[0])) : null;
             $isUnderstood = $lineId !== null;
             $details = [];
+            $remarks = implode("\n", $this->notesOf($new)) ?: null;
 
             if ($new[0]['isLoadingPlan']) {
                 ['details' => $details, 'warnings' => $warnings] = $this->readDetails->handle($new);
@@ -343,6 +344,12 @@ class PlanReplen
                 foreach ($warnings as $warning) {
                     $this->warnings[$warning] = [...$this->warnings[$warning] ?? [], ...array_column($new, 'line')];
                 }
+
+                // What a toller asks, such as URGENT, is only for the dispatch plan.
+                if ($remarks !== null) {
+                    $details['dispatch_remarks'] = $remarks;
+                    $remarks = null;
+                }
             }
 
             $containers[] = [
@@ -351,7 +358,7 @@ class PlanReplen
                 // A line the system does not know, such as "Regular", is not lost.
                 'requestedLine' => $requested === [] || $isUnderstood ? null : implode(', ', $requested),
                 'schedule' => $this->onlySchedule($new),
-                'remarks' => implode("\n", $this->notesOf($new)) ?: null,
+                'remarks' => $remarks,
                 'details' => $details,
             ];
         }

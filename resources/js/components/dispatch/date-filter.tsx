@@ -48,7 +48,7 @@ export function DateFilter({
     return (
         <div className="grid min-w-0 gap-2">
             <Label htmlFor="date">{label}</Label>
-            <div className="flex min-w-0 flex-wrap gap-1">
+            <div className="flex min-w-0 flex-wrap gap-1 @5xl:flex-nowrap">
                 <Button
                     variant="outline"
                     size="icon"

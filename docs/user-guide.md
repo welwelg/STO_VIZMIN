@@ -20,7 +20,7 @@ Short steps for each role. Your account can have more than one role, and you onl
 **Find a container**
 
 1. Open **STO monitoring**.
-2. Type an STO #, DR #, CV Ref. or item code. Spaces and hyphens in a CV do not matter. Choose a **Destination** to see only its containers.
+2. Type an STO #, DR #, CV Ref. or item code. Spaces and hyphens in a CV do not matter. Choose a **Source plant** or **Destination** to see only its containers. Both stay when you open the **Full table**.
 3. If it is not there, press **Search all months**.
 4. Press the CV No. to open the container.
 
@@ -35,7 +35,7 @@ Short steps for each role. Your account can have more than one role, and you onl
 1. Open **Dashboard** and choose the month.
 2. Press a number to see the containers behind it.
 3. Press **Export to Excel** for the monthly report.
-4. For all 35 columns, open **STO monitoring**, then **Full table**. Its **Export to Excel** uses the filters on the screen. A large file takes about a minute.
+4. For all the columns of the Excel file, open **STO monitoring**, then **Full table**. Its **Export to Excel** uses the filters on the screen. A large file takes about a minute.
 
 Without **STO monitoring** in your menu, open **Full table** from the menu instead.
 
@@ -75,7 +75,7 @@ Planners do not add containers or upload the replen file. Monitoring does that.
 4. Choose the month and press **Import**. Uploading the same file again adds nothing twice.
 5. The containers are now in **STO monitoring** and in the **Dispatch plan**. The day of the upload is their booking date and the transmittal date of the STOs. Both can still be changed. The STO date and Weeks Cover come from the file, and PLANNED DISPATCH SCHEDULE fills both the dispatch schedule and Plan to dispatch transmittal. What is blank in the file stays blank.
 
-The loading plans of IPIC, TFAC, MAIN-INNO and PTC are uploaded the same way. Each 1 under **# of trips** is one container. The shipping line, trucker, plate #, booking date, shipment mode, call time and remarks also come from the file. These files have no STO date, so enter it later on the **Dispatch plan**. Items with 0 quantity and CV references written below the table are not added. Enter the **CV Ref.** on the **Dispatch plan**.
+The loading plans of IPIC, TFAC, MAIN-INNO and PTC are uploaded the same way. Each 1 under **# of trips** is one container. The shipping line, trucker, plate #, booking date, shipment mode and call time also come from the file. Its remarks, such as URGENT or EARLIEST SAILING, are the **Dispatch remarks** of the container. They are only on the **Dispatch plan**, not in **STO monitoring**. These files have no STO date, so enter it later on the **Dispatch plan**. Items with 0 quantity and CV references written below the table are not added. Enter the **CV Ref.** on the **Dispatch plan**.
 
 **Add a container by hand**
 
@@ -90,7 +90,7 @@ All STOs in one container must go to the same branch.
 
 1. Open **Dispatch plan**. The cards at the top show the containers and quantity at each status at warehouse: NEWLY BOOKED, ONSITE and DISPATCHED, with the quantity of each plant. Press **Tollers** to see Pet Plant, TFAC, Innopack and IPIC one by one. The cards follow the filters, but not the date.
 2. **To dispatch** lists every container of the **Month** that did not leave yet, also those carried over. The page says when more are waiting in another month. For the plan of one day, choose the date.
-3. Fill in the plate # and trucker on the line of the container. Each STO # is shown with its DR #. Press the arrow at the end of the line for the call time, remarks, vessel, booking and other details.
+3. Fill in the plate # and trucker on the line of the container. Each STO # is shown with its DR #. Press the arrow at the end of the line for the call time, dispatch remarks, remarks, vessel, booking and other details.
 4. Set the status to **ONSITE** when the truck is at the warehouse.
 5. When it leaves, click **Date dispatched** and choose the day in the calendar. The status at warehouse then changes to **DISPATCHED** by itself, and the container is **AT PORT OF ORIGIN** until it has an ATD. An ETD or ETA does not change the status.
 6. Press **Save changes** at the bottom. Nothing is saved before that, and the container stays in the list. **Cancel changes** brings back the saved values.
@@ -100,7 +100,7 @@ All STOs in one container must go to the same branch.
 
 **Track what was dispatched**
 
-1. In **Dispatch plan**, open **Dispatched**. It has one line for each day that containers left, the latest day first, with where they are now.
+1. In **Dispatch plan**, open **Dispatched**. It has one line for each day that containers left, the latest day first, with their source plants and where they are now.
 2. Press **Open** to see the containers of that day, or choose the **Tracking date**. **Back** shows the days again.
 3. Filter by plant or destination as usual. **Now** is the overall status of the container today.
 4. If the date is wrong, correct it here and press **Save changes**. A container without a date goes back to **To dispatch**.
@@ -113,6 +113,14 @@ All STOs in one container must go to the same branch.
 4. Press **Update**. If one container cannot be saved, none are, and the message names it. **Update** saves at once, without **Save changes**.
 
 The plate #, CV Ref., booking no. and remarks are changed one by one.
+
+**Remarks of a container**
+
+1. Open the container. **Remarks** is at the top of the box with its STOs.
+2. Type what happened, such as late loading at Marilao, vessel down, truck breakdown or co-load. Leave the field to save it.
+3. It is shown in the last column of the **Full table** and in its Excel file, on every row of the container.
+
+Only users with the permission **See remarks** see them. The Planner does not have it. The admin can change this in **Roles**.
 
 **Vessel dates**
 

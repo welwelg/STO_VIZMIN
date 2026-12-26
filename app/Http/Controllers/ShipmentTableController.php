@@ -12,6 +12,7 @@ use App\Models\MonitoringPeriod;
 use App\Models\PierStatus;
 use App\Models\ReportExport;
 use App\Models\ShippingLine;
+use App\Models\SourcePlant;
 use App\Models\StoItem;
 use App\Models\User;
 use Carbon\CarbonInterface;
@@ -20,8 +21,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * The 35 columns of the Excel file, one row for each item on a trip. Items that
- * are not on a trip yet come last. The table is read-only.
+ * The columns of the Excel file, one row for each item on a trip. Items that are
+ * not on a trip yet come last. The table is read-only.
  */
 class ShipmentTableController extends Controller
 {
@@ -34,6 +35,7 @@ class ShipmentTableController extends Controller
         $filters = $request->filters();
         $month = $request->month();
         $totals = $listRows->totals($filters, $user);
+        $columns = TableColumn::visibleTo($user);
 
         return Inertia::render('shipments/table', [
             'rows' => $listRows->handle($filters, $user)
@@ -43,18 +45,19 @@ class ShipmentTableController extends Controller
                     'key' => "{$item->id}-{$item->tableAllocation?->id}",
                     'shipmentId' => $item->tableAllocation?->shipment_id,
                     'stoId' => $item->dr?->sto_id,
-                    'values' => $this->texts($listRows->values($item)),
+                    'values' => $this->texts($listRows->values($item, $columns)),
                 ]),
             'totals' => $totals,
             'filters' => $filters,
             'labels' => array_combine(
-                array_column(TableColumn::cases(), 'value'),
-                array_map(fn (TableColumn $column): string => $column->label(), TableColumn::cases()),
+                array_column($columns, 'value'),
+                array_map(fn (TableColumn $column): string => $column->label(), $columns),
             ),
             'months' => [
                 ...MonitoringPeriod::options($month === null ? [] : [$month]),
                 ['value' => FilterShipmentsRequest::ALL_MONTHS, 'label' => __('All months')],
             ],
+            'plants' => SourcePlant::choices(SourcePlant::query()),
             'destinations' => Destination::choices(Destination::query()->visibleTo($user)),
             'shippingLines' => ShippingLine::choices(ShippingLine::query()),
             'pierStatuses' => PierStatus::choices(PierStatus::query()->orderBy('sort_order')),

@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
  * item that is not on a trip yet. The page and the Excel export use the same
  * rows, so they always agree.
  *
- * @phpstan-type TableFilters array{search: string, month: string, tab: string, destination: string, line: string, pier: string, show: string, sort: string, direction: string}
+ * @phpstan-type TableFilters array{search: string, month: string, tab: string, plant: string, destination: string, line: string, pier: string, show: string, sort: string, direction: string}
  */
 class ListTableRows
 {
@@ -72,9 +72,10 @@ class ListTableRows
     /**
      * The values of one row by TableColumn, with real dates and numbers.
      *
+     * @param  list<TableColumn>  $columns
      * @return array<string, CarbonInterface|int|string|null>
      */
-    public function values(StoItem $item): array
+    public function values(StoItem $item, array $columns): array
     {
         $sto = $item->dr?->sto;
         $trip = $item->tableAllocation?->shipment;
@@ -115,11 +116,12 @@ class ListTableRows
             TableColumn::WeeksCover => $item->weeks_cover ?? $sto?->weeks_cover,
             TableColumn::StrRef => $item->str_ref ?? $sto?->str_ref,
             TableColumn::BookingNo => $trip?->booking_no,
+            TableColumn::Remarks => $trip?->remarks,
         };
 
         $values = [];
 
-        foreach (TableColumn::cases() as $column) {
+        foreach ($columns as $column) {
             $values[$column->value] = $value($column);
         }
 
@@ -139,6 +141,7 @@ class ListTableRows
             ->leftJoin('shipment_allocations', 'shipment_allocations.sto_item_id', '=', 'sto_items.id')
             ->whereHas('dr.sto', fn (Builder $query) => $query
                 ->visibleTo($user)
+                ->when($filters['plant'] !== '', fn (Builder $query) => $query->where('source_plant_id', $filters['plant']))
                 ->when($filters['destination'] !== '', fn (Builder $query) => $query->where('destination_id', $filters['destination'])))
             ->where(fn (Builder $query) => $query
                 ->when($trips !== null, fn (Builder $query) => $query->whereIn('shipment_allocations.shipment_id', $trips?->select('id')))

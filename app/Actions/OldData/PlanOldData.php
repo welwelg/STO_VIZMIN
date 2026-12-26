@@ -62,7 +62,7 @@ class PlanOldData
     private const array TEXTS = [
         TableColumn::Cv->value => 'cv_ref', TableColumn::Sd->value => 'sd_ref', TableColumn::BookingNo->value => 'booking_no',
         TableColumn::Vessel->value => 'vessel', TableColumn::Plate->value => 'plate_number',
-        ReadOldFile::REMARKS => 'remarks',
+        TableColumn::Remarks->value => 'remarks',
     ];
 
     /** The columns of an STO that are the same on each of its rows. */

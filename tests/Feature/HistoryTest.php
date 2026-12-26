@@ -188,7 +188,7 @@ class HistoryTest extends TestCase
         $this->assertTrue($permissions->subject->is($role));
         $this->assertSame([[
             'field' => 'Permissions',
-            'old' => 'See all branches, Export reports, View reports, View shipments',
+            'old' => 'See all branches, See remarks, Export reports, View reports, View shipments',
             'new' => 'View change history, View shipments',
         ]], $permissions->fieldChanges());
 

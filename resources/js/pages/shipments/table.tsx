@@ -24,9 +24,10 @@ type Props = {
     /** Of all pages together. */
     totals: { rows: number; trips: number; quantity: number };
     filters: TableFilters;
-    /** The titles of the 35 columns by key, as in the Excel file. */
+    /** The titles of the columns by key, as in the Excel file. */
     labels: Record<string, string>;
     months: FilterOption[];
+    plants: Choice[];
     destinations: Choice[];
     shippingLines: Choice[];
     pierStatuses: Choice[];
@@ -49,6 +50,7 @@ export default function ShipmentsTable({
     filters,
     labels,
     months,
+    plants,
     destinations,
     shippingLines,
     pierStatuses,
@@ -93,12 +95,13 @@ export default function ShipmentsTable({
                 <div className="flex flex-wrap items-start justify-between gap-4 [&>header]:mb-0">
                     <Heading
                         title="STO monitoring"
-                        description="All 35 columns, one row for each item in a container"
+                        description="All columns, one row for each item in a container"
                     />
                     <ViewSwitch
                         current="table"
                         search={filters.search}
                         month={filters.month}
+                        plant={filters.plant}
                         destination={filters.destination}
                     />
                 </div>
@@ -113,7 +116,7 @@ export default function ShipmentsTable({
                     only={reloaded}
                 />
 
-                <div className="grid gap-3 @sm:grid-cols-2 @2xl:grid-cols-3 @5xl:grid-cols-6">
+                <div className="grid gap-3 @sm:grid-cols-2 @2xl:grid-cols-3 @5xl:grid-cols-4 @7xl:grid-cols-7">
                     <FilterSelect
                         id="month"
                         label="Month"
@@ -143,6 +146,14 @@ export default function ShipmentsTable({
                         onChange={(show) => apply({ show })}
                     />
                     <FilterSelect
+                        id="plant"
+                        label="Source plant"
+                        everything="All plants"
+                        options={plants}
+                        value={filters.plant}
+                        onChange={(plant) => apply({ plant })}
+                    />
+                    <FilterSelect
                         id="destination"
                         label="Destination"
                         everything="All destinations"
@@ -170,7 +181,7 @@ export default function ShipmentsTable({
                         <FilterSelect
                             id="view"
                             label="Columns"
-                            everything="All 35 columns"
+                            everything="All columns"
                             options={views}
                             value={view}
                             onChange={setView}

@@ -53,7 +53,7 @@ All three were fixed in phase 9B.
 
 ### Phase 1A: roles, permissions and branches (done)
 
-- [x] Fixed list of 16 permissions, and the Admin, Planner, Monitoring, Branch and Viewer roles
+- [x] Fixed list of 17 permissions, and the Admin, Planner, Monitoring, Branch and Viewer roles
 - [x] Roles page: add, edit and delete roles, and tick their permissions
 - [x] Users page with several roles, a branch and an active switch
 - [x] Admin role is locked, and one active admin always remains
@@ -189,6 +189,7 @@ It becomes done together with phase 7A.
 ### Phase 8B: full table and export (partial)
 
 - [x] All 35 columns, one row per loaded item, with items that have no trip yet
+- [x] The remarks as the last column, for users with the permission **See remarks**
 - [x] Search, filters, pages, and links to the trip or STO
 - [x] Sorting by any column, done on the server. The titles and the STO # stay in view while scrolling
 - [x] On a phone, a simple list that opens the container or STO
@@ -262,7 +263,7 @@ These are new questions from the audit. The older ones are in section 11 of the 
 
 | Check                              | Result     |
 | ---------------------------------- | ---------- |
-| Tests                              | 492 passed |
+| Tests                              | 500 passed |
 | PHPStan                            | No errors  |
 | TypeScript (`npm run types:check`) | No errors  |
 | `npm run check`                    | No errors  |
@@ -308,3 +309,7 @@ Not checked: the SAP results against the VLOOKUP; the real old Excel files; two 
 | Dec 26, 2026 | Months can be closed and reopened. NEW and AT PORT OF ORIGIN are set. SAP fills in the SD Ref. of the first leg only      |
 | Dec 26, 2026 | The dispatch plan has a month filter and goes to the next month together with STO monitoring when a month is closed       |
 | Dec 26, 2026 | An item moves to another DR of its STO. Branch arrivals shows only the destination, without the branch                    |
+| Dec 26, 2026 | The dispatch plan shows the source plant of each container, and the containers of each dispatched day by source plant     |
+| Dec 26, 2026 | STO monitoring shows the source plant of each container. The list, the full table and its export have a filter by plant   |
+| Dec 26, 2026 | The full table and its export have the remarks. A new permission hides the remarks from the Planner                       |
+| Dec 26, 2026 | The remarks of a toller’s loading plan, such as URGENT, are only on the dispatch plan as dispatch remarks                 |

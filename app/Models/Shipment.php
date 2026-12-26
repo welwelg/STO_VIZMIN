@@ -62,7 +62,7 @@ use Illuminate\Support\Str;
     'monitoring_period_id', 'shipping_line_id', 'cv_ref', 'first_leg_sd_ref', 'sd_ref', 'booking_no', 'vessel', 'shipment_mode_id',
     'booking_date', 'etd', 'eta_port', 'latest_etd', 'latest_eta_port', 'atd', 'notes',
     'trucker_id', 'plate_number', 'warehouse_status_id', 'dispatch_schedule', 'call_time_from', 'call_time_to',
-    'date_dispatched', 'remarks', 'ata_port', 'discharged_date', 'delivered_date',
+    'date_dispatched', 'remarks', 'dispatch_remarks', 'ata_port', 'discharged_date', 'delivered_date',
 ])]
 class Shipment extends Model
 {
@@ -82,12 +82,17 @@ class Shipment extends Model
     ];
 
     /**
-     * What Luzon enters with dispatch.manage.
+     * What Luzon enters with dispatch.manage. The remarks also need remarks.view.
      */
     public const array DISPATCH_FIELDS = [
         'trucker_id', 'plate_number', 'warehouse_status_id', 'dispatch_schedule', 'call_time_from', 'call_time_to',
-        'date_dispatched', 'remarks',
+        'date_dispatched', 'remarks', 'dispatch_remarks',
     ];
+
+    /**
+     * What only the dispatch plan shows, such as the URGENT of a toller.
+     */
+    public const array DISPATCH_PLAN_ONLY = ['dispatch_remarks'];
 
     /**
      * What the branch enters. Changing a saved one needs arrivals.correct and a
@@ -439,6 +444,16 @@ class Shipment extends Model
     }
 
     /**
+     * The fields this user may not see at all.
+     *
+     * @return list<string>
+     */
+    public static function hiddenFields(User $user): array
+    {
+        return $user->can(PermissionName::ViewRemarks) ? [] : ['remarks', 'dispatch_remarks'];
+    }
+
+    /**
      * The fields this user may change now, given the permissions and what is
      * already saved.
      *
@@ -453,7 +468,7 @@ class Shipment extends Model
             ...(! $isLocked && $user->can(PermissionName::ManageShipments)
                 ? array_diff(self::SHIPMENT_FIELDS, array_filter(self::ORIGINAL_FIELDS, fn (string $field): bool => ! $isOpen($field)), $this->isInClosedMonth() ? ['month'] : [])
                 : []),
-            ...(! $isLocked && $user->can(PermissionName::ManageDispatch) ? self::DISPATCH_FIELDS : []),
+            ...(! $isLocked && $user->can(PermissionName::ManageDispatch) ? array_diff(self::DISPATCH_FIELDS, self::hiddenFields($user)) : []),
             ...array_filter(self::ARRIVAL_FIELDS, fn (string $field): bool => $user->can(
                 $isOpen($field) ? PermissionName::UpdateArrivals : PermissionName::CorrectArrivals,
             )),

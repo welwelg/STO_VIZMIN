@@ -142,6 +142,7 @@ class UpdateShipmentRequest extends FormRequest
             'call_time_to' => $time,
             'date_dispatched' => $actual,
             'remarks' => $text(2000),
+            'dispatch_remarks' => $text(2000),
             'ata_port' => $actual,
             'discharged_date' => $actual,
             'delivered_date' => $actual,

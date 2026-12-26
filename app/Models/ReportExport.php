@@ -18,7 +18,7 @@ use Illuminate\Support\Carbon;
  * @property int $user_id
  * @property string $file_name
  * @property string $path In the private storage.
- * @property array{search: string, month: string, tab: string, destination: string, line: string, pier: string, show: string, sort: string, direction: string} $filters
+ * @property array{search: string, month: string, tab: string, plant: string, destination: string, line: string, pier: string, show: string, sort: string, direction: string} $filters
  * @property int $total_rows When it was asked for.
  * @property ExportStatus $status
  * @property Carbon|null $created_at

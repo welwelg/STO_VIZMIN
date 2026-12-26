@@ -142,7 +142,11 @@ export default function ShipmentShow({
                 <ShipmentProgress shipment={shipment} choices={choices} />
 
                 <div className="grid items-start gap-4 @min-[60rem]:grid-cols-2">
-                    <LoadedStos shipment={shipment} canManage={canManage} />
+                    <LoadedStos
+                        shipment={shipment}
+                        choices={choices}
+                        canManage={canManage}
+                    />
                     <div className="@container min-w-0 divide-y rounded-xl border bg-card px-4">
                         <DetailSection title="Truck and warehouse" open>
                             <DetailFields
@@ -155,9 +159,7 @@ export default function ShipmentShow({
                                     'call_time_from',
                                     'call_time_to',
                                     'shipment_mode_id',
-                                    'remarks',
                                 ]}
-                                fieldClasses={{ remarks: '@lg:col-span-2' }}
                                 choices={choices}
                                 className={columns}
                             />

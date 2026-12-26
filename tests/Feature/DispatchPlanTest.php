@@ -331,7 +331,7 @@ class DispatchPlanTest extends TestCase
         $this->assertSame([
             'month', 'shipping_line_id', 'cv_ref', 'first_leg_sd_ref', 'sd_ref', 'booking_no', 'vessel', 'shipment_mode_id', 'booking_date', 'eta_port',
             'latest_etd', 'latest_eta_port', 'notes', 'trucker_id', 'plate_number', 'warehouse_status_id', 'dispatch_schedule',
-            'call_time_from', 'call_time_to', 'date_dispatched', 'remarks',
+            'call_time_from', 'call_time_to', 'date_dispatched', 'remarks', 'dispatch_remarks',
         ], $page->inertiaProps('trips.data.0.editable'));
         $this->assertSame(['month', 'shipping_line_id', 'trucker_id', 'warehouse_status_id', 'shipment_mode_id'], array_keys($page->inertiaProps('choices')));
 
@@ -420,6 +420,20 @@ class DispatchPlanTest extends TestCase
         $this->actingAs(User::factory()->create(['branch_id' => $iloilo->branch_id])->assignRole('Branch'));
         $this->assertSame([self::TODAY => 1], $days());
         $this->assertSame([], $page(['dispatched' => '2026-12-23'])->inertiaProps('trips.data'));
+    }
+
+    public function test_each_dispatched_day_counts_its_containers_by_source_plant()
+    {
+        $this->trip([], plant: 'TFAC');
+        $this->trip(['date_dispatched' => '2026-12-22'], stos: 2);
+        $mixed = $this->trip(['date_dispatched' => '2026-12-23']);
+        $this->trip([], plant: 'Marilao')->allocations->sole()->update(['shipment_id' => $mixed->id]);
+
+        // A container with STOs of two plants counts for both.
+        $this->assertSame([
+            '2026-12-23' => [['name' => 'Kalawaan (DM01)', 'total' => 1], ['name' => 'Marilao (NL01)', 'total' => 1]],
+            '2026-12-22' => [['name' => 'Kalawaan (DM01)', 'total' => 1]],
+        ], array_column($this->get(route('dispatch.index', ['tab' => 'dispatched']))->assertOk()->inertiaProps('days.data'), 'plants', 'date'));
     }
 
     public function test_the_dispatched_tab_is_empty_until_a_trip_leaves()

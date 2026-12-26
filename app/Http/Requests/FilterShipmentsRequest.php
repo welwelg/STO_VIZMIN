@@ -34,6 +34,7 @@ class FilterShipmentsRequest extends FormRequest
             'search' => ['nullable', 'string', 'max:255'],
             'month' => ['nullable', Rule::when($this->input('month') !== self::ALL_MONTHS, ['date_format:Y-m'])],
             'tab' => ['nullable', Rule::in(['action', ...array_column(self::STOPS, 'value')])],
+            'plant' => ['nullable', 'integer'],
             'destination' => ['nullable', 'integer'],
             'line' => ['nullable', 'integer'],
             'pier' => ['nullable', 'integer'],
@@ -49,7 +50,7 @@ class FilterShipmentsRequest extends FormRequest
      * Every filter as text, blank when it is not used. The month is the
      * one to work in by default.
      *
-     * @return array{search: string, month: string, tab: string, destination: string, line: string, pier: string}
+     * @return array{search: string, month: string, tab: string, plant: string, destination: string, line: string, pier: string}
      */
     public function filters(): array
     {
@@ -57,6 +58,7 @@ class FilterShipmentsRequest extends FormRequest
             'search' => trim((string) $this->validated('search')),
             'month' => $this->validated('month') ?? MonitoringPeriod::working(),
             'tab' => (string) $this->validated('tab'),
+            'plant' => (string) $this->validated('plant'),
             'destination' => (string) $this->validated('destination'),
             'line' => (string) $this->validated('line'),
             'pier' => (string) $this->validated('pier'),

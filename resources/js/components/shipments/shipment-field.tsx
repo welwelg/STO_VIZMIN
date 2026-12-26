@@ -24,6 +24,7 @@ const configs = {
     call_time_from: { label: 'Call time from', type: 'time' },
     call_time_to: { label: 'Call time to', type: 'time' },
     remarks: { label: 'Remarks', type: 'textarea' },
+    dispatch_remarks: { label: 'Dispatch remarks', type: 'textarea' },
     shipping_line_id: { label: 'Shipping line' },
     vessel: { label: 'Vessel' },
     cv_ref: { label: 'CV Ref.' },

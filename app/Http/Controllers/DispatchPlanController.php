@@ -25,6 +25,7 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -137,11 +138,32 @@ class DispatchPlanController extends Controller
     }
 
     /**
-     * The days that trips left, the latest first, with where those trips are
-     * now.
+     * The trips of each source plant, by the day they left. A trip with STOs of
+     * two plants counts for both.
+     *
+     * @param  Builder<Shipment>  $trips
+     * @return Collection<int, stdClass>
+     */
+    private function plantTotals(Builder $trips): Collection
+    {
+        return ShipmentAllocation::query()
+            ->join('shipments', 'shipments.id', '=', 'shipment_allocations.shipment_id')
+            ->join('sto_items', 'sto_items.id', '=', 'shipment_allocations.sto_item_id')
+            ->join('sto_drs', 'sto_drs.id', '=', 'sto_items.sto_dr_id')
+            ->join('stos', 'stos.id', '=', 'sto_drs.sto_id')
+            ->whereIn('shipments.id', $trips->clone()->select('shipments.id'))
+            ->toBase()
+            ->selectRaw('date(shipments.date_dispatched) as day, stos.source_plant_id, count(distinct shipments.id) as total')
+            ->groupByRaw('date(shipments.date_dispatched), stos.source_plant_id')
+            ->get();
+    }
+
+    /**
+     * The days that trips left, the latest first, with their source plants and
+     * where those trips are now.
      *
      * @param  Builder<Shipment>  $dispatched
-     * @return LengthAwarePaginator<array-key, array{date: string, trips: int, statuses: list<array{name: string, total: int}>}>
+     * @return LengthAwarePaginator<array-key, array{date: string, trips: int, plants: list<array{name: string, total: int}>, statuses: list<array{name: string, total: int}>}>
      */
     private function dispatchedDays(Builder $dispatched): LengthAwarePaginator
     {
@@ -161,10 +183,19 @@ class DispatchPlanController extends Controller
             ->get()
             ->groupBy('day');
         $statuses = OverallStatus::query()->orderBy('sort_order')->pluck('name', 'id');
+        $plantTotals = $this->plantTotals($dispatched)->groupBy('day');
+        $plants = SourcePlant::query()->orderBy('id')->get();
 
         return $days->through(fn (stdClass $day): array => [
             'date' => (string) $day->day,
             'trips' => (int) $day->trips,
+            'plants' => array_values($plants
+                ->map(fn (SourcePlant $plant): array => [
+                    'name' => $plant->label(),
+                    'total' => (int) $plantTotals->get($day->day)?->firstWhere('source_plant_id', $plant->id)?->total,
+                ])
+                ->where('total', '>', 0)
+                ->all()),
             'statuses' => array_values($statuses
                 ->map(fn (string $name, int $id): array => [
                     'name' => $name,
@@ -191,7 +222,7 @@ class DispatchPlanController extends Controller
             'plants' => $stos->map(fn (Sto $sto): ?string => $sto->sourcePlant?->label())->unique()->values(),
             'destinations' => $stos->pluck('destination.name')->unique()->values(),
             'quantity' => (int) $shipment->allocations->sum('quantity'),
-            'fields' => Arr::except($this->listFields->handle($shipment), self::LATER_FIELDS),
+            'fields' => Arr::except($this->listFields->handle($shipment, $user), self::LATER_FIELDS),
             'editable' => array_values(array_diff($shipment->editableFields($user), self::LATER_FIELDS)),
             'editableSto' => ChangeStoDetailRequest::editableFields($user),
             'stos' => $stos->map(fn (Sto $sto): array => [

@@ -363,17 +363,35 @@ class ReplenImportTest extends TestCase
 
         foreach ($containers as $container) {
             $this->assertSame(
-                ['2GO', 'RNE', 'Pier to Pier', 'NEWLY_BOOKED', 'KAT 5916', '2026-08-31', '2026-09-20', '07:00', '10:00', 'URGENT', null, null],
+                ['2GO', 'RNE', 'Pier to Pier', 'NEWLY_BOOKED', 'KAT 5916', '2026-08-31', '2026-09-20', '07:00', '10:00', null, 'URGENT', null, null],
                 [
                     $container->shippingLine->name, $container->trucker->name, $container->shipmentMode->name, $container->warehouseStatus->code,
                     $container->plate_number, $container->booking_date->toDateString(), $container->dispatch_schedule->toDateString(),
-                    substr($container->call_time_from, 0, 5), substr($container->call_time_to, 0, 5), $container->remarks, $container->cv_ref, $container->notes,
+                    substr($container->call_time_from, 0, 5), substr($container->call_time_to, 0, 5), $container->remarks, $container->dispatch_remarks, $container->cv_ref, $container->notes,
                 ],
             );
             $sto = $container->allocations[0]->item->dr->sto;
             $this->assertSame(['IPIC', null, '2026-09-15'], [$sto->sourcePlant->name, $sto->sto_date, $sto->transmittal_date->toDateString()]);
             $this->assertNull($container->allocations[0]->item->dr->dr_number);
         }
+    }
+
+    public function test_the_remarks_of_a_loading_plan_are_only_on_the_dispatch_plan()
+    {
+        $replen = $this->upload([$this->loadingPlanRow(['item' => 'A', 'sto' => 'S', 'trips' => 1])], titles: self::LOADING_PLAN_TITLES);
+        $page = $this->get(route('replens.show', $replen))->assertOk();
+        $this->assertSame([null, 'URGENT'], [$page->inertiaProps('containers.0.remarks'), $page->inertiaProps('containers.0.dispatchRemarks')]);
+
+        $this->post(route('replens.import', $replen), ['month' => '2026-09'])->assertSessionHasNoErrors();
+        $container = Shipment::sole();
+        $this->assertSame('URGENT', $this->get(route('dispatch.index', ['month' => '2026-09']))->assertOk()->inertiaProps('trips.data.0.fields.dispatch_remarks.text'));
+
+        $this->patch(route('shipments.update', $container), ['version' => $container->version, 'dispatch_remarks' => 'EARLIEST SAILING'])->assertSessionHasNoErrors();
+
+        $page = $this->get(route('shipments.show', $container))->assertOk()->assertDontSee('URGENT')->assertDontSee('EARLIEST SAILING')->assertDontSee('dispatch_remarks');
+        $this->assertSame(['value' => '', 'text' => null], $page->inertiaProps('shipment.fields.remarks'));
+        $table = $this->get(route('shipments.table', ['month' => '2026-09']))->assertOk()->assertDontSee('EARLIEST SAILING');
+        $this->assertSame([null], array_column(array_column($table->inertiaProps('rows.data'), 'values'), 'remarks'));
     }
 
     #[TestWith(['PTC', 'Pet Plant'])]

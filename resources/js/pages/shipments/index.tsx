@@ -42,6 +42,7 @@ type Props = {
     months: FilterOption[];
     /** The chosen month, or null for all months. */
     period: MonthPeriod | null;
+    plants: Choice[];
     destinations: Choice[];
     canCreate: boolean;
     /** Whether this user may upload the Planner's file. */
@@ -66,20 +67,22 @@ export default function ShipmentsIndex({
     report,
     months,
     period,
+    plants,
     destinations,
     canCreate,
     canUpload,
 }: Props) {
-    const { search, month, tab, destination } = filters;
+    const { search, month, tab, plant, destination } = filters;
 
     const urlFor = (change: Partial<ShipmentFilters>) => {
-        const next = { search, month, tab, destination, ...change };
+        const next = { search, month, tab, plant, destination, ...change };
 
         return index.url({
             query: {
                 month: next.month,
                 ...(next.tab && { tab: next.tab }),
                 ...(next.search && { search: next.search }),
+                ...(next.plant && { plant: next.plant }),
                 ...(next.destination && { destination: next.destination }),
                 ...(filters.figure && {
                     figure: filters.figure,
@@ -89,6 +92,23 @@ export default function ShipmentsIndex({
             },
         });
     };
+
+    const selects = [
+        {
+            id: 'plant',
+            label: 'Source plant',
+            everything: 'All plants',
+            options: plants,
+            value: plant,
+        },
+        {
+            id: 'destination',
+            label: 'Destination',
+            everything: 'All destinations',
+            options: destinations,
+            value: destination,
+        },
+    ];
 
     return (
         <>
@@ -107,6 +127,7 @@ export default function ShipmentsIndex({
                             current="list"
                             search={search}
                             month={month}
+                            plant={plant}
                             destination={destination}
                         />
                         {canUpload && (
@@ -129,16 +150,18 @@ export default function ShipmentsIndex({
                 </div>
 
                 <div className="flex flex-wrap items-end gap-3">
-                    <SearchInput
-                        label="Search containers"
-                        placeholder="Search STO, DR, CV or item"
-                        initialValue={search}
-                        url={(options) =>
-                            urlFor({ search: options?.query.search ?? '' })
-                        }
-                        only={reloaded}
-                    />
-                    <div className="w-full @md:w-56">
+                    <div className="w-full max-w-sm @5xl:w-auto @5xl:min-w-48 @5xl:flex-1">
+                        <SearchInput
+                            label="Search containers"
+                            placeholder="Search STO, DR, CV or item"
+                            initialValue={search}
+                            url={(options) =>
+                                urlFor({ search: options?.query.search ?? '' })
+                            }
+                            only={reloaded}
+                        />
+                    </div>
+                    <div className="w-full @md:w-56 @5xl:w-44">
                         <FilterSelect
                             id="month"
                             label="Month"
@@ -156,28 +179,29 @@ export default function ShipmentsIndex({
                             }
                         />
                     </div>
-                    {destinations.length > 1 && (
-                        <div className="w-full @md:w-56">
-                            <FilterSelect
-                                id="destination"
-                                label="Destination"
-                                everything="All destinations"
-                                options={destinations}
-                                value={destination}
-                                onChange={(next) =>
-                                    router.get(
-                                        urlFor({ destination: next }),
-                                        {},
-                                        {
-                                            only: reloaded,
-                                            preserveState: true,
-                                            preserveScroll: true,
-                                        },
-                                    )
-                                }
-                            />
-                        </div>
-                    )}
+                    {selects
+                        .filter(({ options }) => options.length > 1)
+                        .map((select) => (
+                            <div
+                                key={select.id}
+                                className="w-full @md:w-56 @5xl:w-44"
+                            >
+                                <FilterSelect
+                                    {...select}
+                                    onChange={(next) =>
+                                        router.get(
+                                            urlFor({ [select.id]: next }),
+                                            {},
+                                            {
+                                                only: reloaded,
+                                                preserveState: true,
+                                                preserveScroll: true,
+                                            },
+                                        )
+                                    }
+                                />
+                            </div>
+                        ))}
                     {period && <MonthStatus period={period} />}
                 </div>
 
@@ -230,7 +254,7 @@ export default function ShipmentsIndex({
                 {shipments.data.length === 0 ? (
                     <div className="grid justify-items-center gap-3 rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
                         <p>
-                            {search || destination
+                            {search || plant || destination
                                 ? 'No containers here match your search and filter.'
                                 : 'No containers here yet.'}
                         </p>
@@ -250,7 +274,7 @@ export default function ShipmentsIndex({
                                 className="hidden grid-cols-[13rem_minmax(0,1fr)_13rem_1rem] gap-5 px-5 pb-2 text-sm text-muted-foreground @3xl:grid @min-[60rem]:grid-cols-[11rem_minmax(0,1fr)_18rem_13rem_1rem]"
                             >
                                 <span>CV No. and vessel</span>
-                                <span>Destination and STOs</span>
+                                <span>Source plant, destination and STOs</span>
                                 <span className="hidden @min-[60rem]:block">
                                     Journey
                                 </span>
@@ -282,8 +306,11 @@ ShipmentsIndex.layout = {
 };
 
 function ShipmentRow({ shipment }: { shipment: ShipmentSummary }) {
-    const destinations = [
-        ...new Set(shipment.stos.map((sto) => sto.destination)),
+    const routeOf = ({ plant, destination }: ShipmentSummary['stos'][number]) =>
+        `${plant} to ${destination}`;
+    // The STOs of one route are together, under its plant and destination.
+    const routes = [
+        ...new Map(shipment.stos.map((sto) => [routeOf(sto), sto])),
     ];
 
     return (
@@ -307,13 +334,14 @@ function ShipmentRow({ shipment }: { shipment: ShipmentSummary }) {
                 )}
             </span>
             <span className="col-start-1 grid min-w-0 gap-1.5 @3xl:col-start-auto">
-                {destinations.map((destination) => (
-                    <span key={destination} className="grid min-w-0 gap-1">
+                {routes.map(([route, { plant, destination }]) => (
+                    <span key={route} className="grid min-w-0 gap-1">
                         <span className="text-sm wrap-anywhere">
+                            <span className="font-semibold">{plant}</span> to{' '}
                             {destination}
                         </span>
                         {shipment.stos
-                            .filter((sto) => sto.destination === destination)
+                            .filter((sto) => routeOf(sto) === route)
                             .map(({ number, drs }) => (
                                 <span
                                     key={number}

@@ -550,19 +550,19 @@ class ShipmentManagementTest extends TestCase
         $this->assertSame(['AT SEA', 'IN_TRANSIT'], [$row['status'], $row['statusCode']]);
     }
 
-    public function test_the_list_shows_the_destination_of_each_sto_and_its_drs_on_the_container()
+    public function test_the_list_shows_the_plant_and_destination_of_each_sto_and_its_drs_on_the_container()
     {
         $first = $this->item(10, 'STO-A');
         $first->dr->update(['dr_number' => '8001']);
         $sameSto = StoItem::factory()->for(StoDr::factory()->for($first->dr->sto)->create(['dr_number' => '8002']), 'dr')->create(['quantity' => 10]);
         StoItem::factory()->for(StoDr::factory()->for($first->dr->sto)->create(['dr_number' => '8003']), 'dr')->create(['quantity' => 10]);
-        $toFollow = $this->item(10, 'STO-B', destination: 'PFC CEBU');
+        $toFollow = $this->item(10, 'STO-B', destination: 'PFC CEBU', plant: 'TFAC');
         $toFollow->dr->update(['dr_number' => null]);
         $this->createTrip([[$first, 10], [$sameSto, 10], [$toFollow, 10]]);
 
         $this->assertSame([
-            ['number' => 'STO-A', 'destination' => 'ADSIA CEBU', 'drs' => ['8001', '8002']],
-            ['number' => 'STO-B', 'destination' => 'PFC CEBU', 'drs' => [null]],
+            ['number' => 'STO-A', 'plant' => 'Kalawaan (DM01)', 'destination' => 'ADSIA CEBU', 'drs' => ['8001', '8002']],
+            ['number' => 'STO-B', 'plant' => 'TFAC', 'destination' => 'PFC CEBU', 'drs' => [null]],
         ], $this->get(route('shipments.index'))->inertiaProps('shipments.data.0.stos'));
     }
 
@@ -585,6 +585,24 @@ class ShipmentManagementTest extends TestCase
         $page = $this->get(route('shipments.index', ['destination' => $id('ILOILO')]))->assertOk();
         $this->assertSame([], $page->inertiaProps('shipments.data'));
         $this->assertSame(['ADSIA CEBU', 'PFC CEBU'], array_column($page->inertiaProps('destinations'), 'label'));
+    }
+
+    public function test_the_list_and_its_tabs_are_filtered_by_source_plant()
+    {
+        $kalawaan = $this->createTrip([[$this->item(10), 10]]);
+        $both = $this->createTrip([[$this->item(10), 10], [$this->item(10, destination: 'PFC CEBU', plant: 'Marilao'), 10]]);
+        $id = fn (string $name): string => (string) SourcePlant::where('name', $name)->sole()->id;
+        $cebu = (string) Destination::where('name', 'ADSIA CEBU')->sole()->id;
+
+        $page = $this->get(route('shipments.index', ['plant' => $id('Marilao')]))->assertOk();
+        $this->assertSame([$both->id], array_column($page->inertiaProps('shipments.data'), 'id'));
+        $this->assertSame(1, $page->inertiaProps('counts')['']);
+        $this->assertSame($id('Marilao'), $page->inertiaProps('filters.plant'));
+        $this->assertContains('Marilao (NL01)', array_column($page->inertiaProps('plants'), 'label'));
+        $this->assertSame([$both->id, $kalawaan->id], $this->listed(['plant' => $id('Kalawaan')]));
+        $this->assertSame([], $this->listed(['plant' => $id('TFAC')]));
+        // One STO has to match both filters.
+        $this->assertSame([], $this->listed(['plant' => $id('Marilao'), 'destination' => $cebu]));
     }
 
     public function test_the_list_shows_the_vessel_of_a_container_and_leaves_it_blank_without_one()
@@ -626,7 +644,53 @@ class ShipmentManagementTest extends TestCase
             $rows,
         ));
         $this->assertSame('Dec 2, 2026', $rows[1]['values']['booking']);
-        $this->assertCount(35, $rows[0]['values']);
+        $this->assertCount(36, $rows[0]['values']);
+    }
+
+    public function test_the_remarks_of_a_container_are_shown_on_each_of_its_rows_in_the_full_table()
+    {
+        $trip = $this->createTrip([[$this->item(10, 'STO-A'), 10], [$this->item(20, 'STO-B'), 20]]);
+        $this->item(7, 'STO-WAITING');
+
+        $this->change($trip, ['remarks' => 'Late loading at Marilao']);
+
+        $page = $this->get(route('shipments.table'))->assertOk();
+        $this->assertSame('Remarks', $page->inertiaProps('labels.remarks'));
+        $this->assertSame(
+            ['STO-A' => 'Late loading at Marilao', 'STO-B' => 'Late loading at Marilao', 'STO-WAITING' => null],
+            array_column(array_column($page->inertiaProps('rows.data'), 'values'), 'remarks', 'sto'),
+        );
+    }
+
+    public function test_the_remarks_are_hidden_from_users_without_the_permission()
+    {
+        $trip = $this->createTrip([[$this->item(10), 10]]);
+        $this->change($trip, ['remarks' => 'Vessel down', 'dispatch_remarks' => 'Earliest sailing', 'dispatch_schedule' => '2026-12-24']);
+        $this->change($trip, ['remarks' => 'Truck breakdown']);
+        $pages = fn (User $user): array => [
+            'container' => $this->actingAs($user)->get(route('shipments.show', $trip))->assertOk(),
+            'plan' => $this->get(route('dispatch.index'))->assertOk(),
+            'table' => $this->get(route('shipments.table'))->assertOk(),
+        ];
+        // May change the dispatch plan, but not see the remarks.
+        $planner = User::factory()->create()->assignRole('Planner')->givePermissionTo('dispatch.manage');
+
+        foreach ($pages($this->monitoring) as $name => $page) {
+            $page->assertSee('Truck breakdown');
+            $this->assertSame('Truck breakdown', $page->inertiaProps(['container' => 'shipment.fields.remarks.text', 'plan' => 'trips.data.0.fields.remarks.text', 'table' => 'rows.data.0.values.remarks'][$name]), $name);
+        }
+        foreach ($pages($planner) as $page) {
+            $page->assertDontSee('Truck breakdown')->assertDontSee('Vessel down')->assertDontSee('Earliest sailing');
+        }
+
+        $page = $this->get(route('shipments.show', $trip));
+        $this->assertContains('plate_number', $page->inertiaProps('shipment.editable'));
+        $this->assertNotContains('remarks', $page->inertiaProps('shipment.editable'));
+        $this->assertSame([['Dispatch Schedule']], array_map(fn (array $entry): array => array_column($entry['changes'], 'field'), $page->inertiaProps('history')));
+
+        $this->get(route('shipments.table', ['sort' => 'remarks']))->assertSessionHasErrors('sort');
+        $this->patch(route('shipments.update', $trip), ['version' => $trip->fresh()->version, 'remarks' => 'Mine'])->assertForbidden();
+        $this->assertSame('Truck breakdown', $trip->fresh()->remarks);
     }
 
     public function test_only_items_with_quantity_left_are_offered_for_loading()

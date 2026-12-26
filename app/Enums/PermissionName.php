@@ -13,6 +13,7 @@ enum PermissionName: string
     case ManageDispatch = 'dispatch.manage';
     case ManageDelivered = 'delivered.manage';
     case ViewAllBranches = 'branches.view_all';
+    case ViewRemarks = 'remarks.view';
     case ManageStos = 'stos.manage';
     case EditCriticalRdd = 'critical_rdd.edit';
     case ImportSap = 'sap.import';
@@ -33,6 +34,7 @@ enum PermissionName: string
             self::ManageDispatch => 'Manage the dispatch plan',
             self::ManageDelivered => 'Change delivered trips',
             self::ViewAllBranches => 'See all branches',
+            self::ViewRemarks => 'See remarks',
             self::ManageStos => 'Manage STOs, DRs and items',
             self::EditCriticalRdd => 'Edit CRITICAL-RDD',
             self::ImportSap => 'Upload SAP files',
@@ -50,7 +52,7 @@ enum PermissionName: string
     public function group(): string
     {
         return match ($this) {
-            self::ViewShipments, self::ManageShipments, self::ManageDispatch, self::ManageDelivered, self::ViewAllBranches => 'Shipments',
+            self::ViewShipments, self::ManageShipments, self::ManageDispatch, self::ManageDelivered, self::ViewAllBranches, self::ViewRemarks => 'Shipments',
             self::ManageStos, self::EditCriticalRdd, self::ImportSap => 'STOs and SAP',
             self::UpdateArrivals, self::CorrectArrivals => 'Branch arrivals',
             self::ViewReports, self::ExportReports => 'Reports',

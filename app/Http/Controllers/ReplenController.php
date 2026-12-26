@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Replens\ImportReplen;
 use App\Actions\Replens\PlanReplen;
 use App\Actions\Replens\ReadReplenFile;
+use App\Enums\PermissionName;
 use App\Http\Requests\ImportReplenRequest;
 use App\Http\Requests\UploadReplenRequest;
 use App\Models\MonitoringPeriod;
@@ -15,6 +16,7 @@ use App\Models\Trucker;
 use App\Models\WarehouseStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -69,7 +71,7 @@ class ReplenController extends Controller
     /**
      * What the file adds, checked against the system as it is now.
      */
-    public function show(ReplenImport $replen, PlanReplen $planReplen): Response|RedirectResponse
+    public function show(Request $request, ReplenImport $replen, PlanReplen $planReplen): Response|RedirectResponse
     {
         Gate::authorize('view', $replen);
 
@@ -96,7 +98,7 @@ class ReplenController extends Controller
                 'newProducts' => count($plan['newProducts']),
                 'existingStos' => count($plan['existingStos']),
             ],
-            'containers' => $this->containers($plan),
+            'containers' => $this->containers($plan, $request->user()->can(PermissionName::ViewRemarks)),
             'waiting' => $plan['waiting'] === [] ? null : $this->group($plan['waiting'], $plan),
             // A new file goes to the next month when its own is closed.
             'month' => in_array($month, array_column($months, 'value'), true) ? $month : MonitoringPeriod::working(),
@@ -130,7 +132,7 @@ class ReplenController extends Controller
      * @param  Plan  $plan
      * @return list<array<string, mixed>>
      */
-    private function containers(array $plan): array
+    private function containers(array $plan, bool $showsRemarks): array
     {
         $lines = ShippingLine::query()->pluck('name', 'id');
         $truckers = Trucker::query()->pluck('name', 'id');
@@ -143,7 +145,8 @@ class ReplenController extends Controller
             'shippingLine' => $lines->get($container['shippingLineId']),
             'requestedLine' => $container['requestedLine'],
             'schedule' => $container['schedule'] === null ? null : CarbonImmutable::parse($container['schedule'])->format('M j, Y'),
-            'remarks' => $container['remarks'],
+            'remarks' => $showsRemarks ? $container['remarks'] : null,
+            'dispatchRemarks' => $showsRemarks ? $container['details']['dispatch_remarks'] ?? null : null,
             'bookingDate' => isset($container['details']['booking_date'])
                 ? CarbonImmutable::parse($container['details']['booking_date'])->format('M j, Y')
                 : null,

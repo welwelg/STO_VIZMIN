@@ -73,9 +73,9 @@ class RolesAndPermissionsTest extends TestCase
     {
         return [
             'planner' => ['Planner', ['shipments.view', 'stos.manage', 'critical_rdd.edit', 'reports.view', 'reports.export', 'branches.view_all']],
-            'monitoring' => ['Monitoring', ['shipments.view', 'stos.manage', 'critical_rdd.edit', 'shipments.manage', 'dispatch.manage', 'sap.import', 'reports.view', 'reports.export', 'branches.view_all']],
-            'branch' => ['Branch', ['shipments.view', 'arrivals.update', 'arrivals.correct', 'reports.view', 'reports.export']],
-            'viewer' => ['Viewer', ['shipments.view', 'reports.view', 'reports.export', 'branches.view_all']],
+            'monitoring' => ['Monitoring', ['shipments.view', 'stos.manage', 'critical_rdd.edit', 'shipments.manage', 'dispatch.manage', 'sap.import', 'reports.view', 'reports.export', 'branches.view_all', 'remarks.view']],
+            'branch' => ['Branch', ['shipments.view', 'arrivals.update', 'arrivals.correct', 'reports.view', 'reports.export', 'remarks.view']],
+            'viewer' => ['Viewer', ['shipments.view', 'reports.view', 'reports.export', 'branches.view_all', 'remarks.view']],
         ];
     }
 
@@ -92,6 +92,20 @@ class RolesAndPermissionsTest extends TestCase
         $this->assertEqualsCanonicalizing(['admin', 'Planning', 'Monitoring', 'Branch'], Role::pluck('name')->all());
         $this->assertSame(['shipments.view'], Role::findByName('Monitoring')->permissions->pluck('name')->all());
         $this->assertEqualsCanonicalizing(['Cebu', 'Iloilo', 'Cagayan de Oro'], Branch::pluck('name')->all());
+    }
+
+    public function test_everyone_but_the_planner_keeps_seeing_the_remarks_of_a_system_in_use()
+    {
+        Permission::findByName('remarks.view')->delete();
+        Role::create(['name' => 'Coordinator'])->givePermissionTo('shipments.view');
+        Role::create(['name' => 'Encoder'])->givePermissionTo('stos.manage');
+
+        (require database_path('migrations/2026_12_26_200208_add_a_permission_for_remarks.php'))->up();
+
+        $this->assertEqualsCanonicalizing(
+            ['admin', 'Monitoring', 'Branch', 'Viewer', 'Coordinator'],
+            Permission::findByName('remarks.view')->roles->pluck('name')->all(),
+        );
     }
 
     public function test_a_new_database_can_be_seeded_and_seeded_again()

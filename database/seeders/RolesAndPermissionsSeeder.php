@@ -36,6 +36,7 @@ class RolesAndPermissionsSeeder extends Seeder
             PermissionName::ViewReports,
             PermissionName::ExportReports,
             PermissionName::ViewAllBranches,
+            PermissionName::ViewRemarks,
         ],
         'Branch' => [
             PermissionName::ViewShipments,
@@ -43,12 +44,14 @@ class RolesAndPermissionsSeeder extends Seeder
             PermissionName::CorrectArrivals,
             PermissionName::ViewReports,
             PermissionName::ExportReports,
+            PermissionName::ViewRemarks,
         ],
         'Viewer' => [
             PermissionName::ViewShipments,
             PermissionName::ViewReports,
             PermissionName::ExportReports,
             PermissionName::ViewAllBranches,
+            PermissionName::ViewRemarks,
         ],
     ];
 

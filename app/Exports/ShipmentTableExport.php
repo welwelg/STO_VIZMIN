@@ -21,13 +21,16 @@ use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
- * The full table with the filters of the page, as the 35 columns of the
- * monitoring Excel file.
+ * The full table with the filters of the page, as the columns of the monitoring
+ * Excel file that the user may see.
  *
  * @phpstan-import-type TableFilters from ListTableRows
  */
 class ShipmentTableExport extends TypedValueBinder implements FromGenerator, WithColumnFormatting, WithColumnWidths, WithCustomValueBinder, WithFreezePane, WithHeadings, WithStrictNullComparison, WithStyles, WithTitle
 {
+    /** @var list<TableColumn> */
+    private array $columns;
+
     /**
      * @param  TableFilters  $filters
      */
@@ -35,7 +38,9 @@ class ShipmentTableExport extends TypedValueBinder implements FromGenerator, Wit
         private ListTableRows $listRows,
         private array $filters,
         private User $user,
-    ) {}
+    ) {
+        $this->columns = TableColumn::visibleTo($user);
+    }
 
     /**
      * What to call the file, such as "STO monitoring 2026-12.xlsx".
@@ -54,7 +59,7 @@ class ShipmentTableExport extends TypedValueBinder implements FromGenerator, Wit
     {
         /** @var StoItem $item */
         foreach ($this->listRows->handle($this->filters, $this->user)->lazy(1000) as $item) {
-            $values = $this->listRows->values($item);
+            $values = $this->listRows->values($item, $this->columns);
             $weeks = $values[TableColumn::WeeksCover->value];
 
             yield array_values([
@@ -70,7 +75,7 @@ class ShipmentTableExport extends TypedValueBinder implements FromGenerator, Wit
      */
     public function headings(): array
     {
-        return array_map(fn (TableColumn $column): string => $column->label(), TableColumn::cases());
+        return array_map(fn (TableColumn $column): string => $column->label(), $this->columns);
     }
 
     public function title(): string
@@ -122,7 +127,7 @@ class ShipmentTableExport extends TypedValueBinder implements FromGenerator, Wit
     {
         $columns = [];
 
-        foreach (TableColumn::cases() as $position => $column) {
+        foreach ($this->columns as $position => $column) {
             $columns[Coordinate::stringFromColumnIndex($position + 1)] = $column;
         }
 

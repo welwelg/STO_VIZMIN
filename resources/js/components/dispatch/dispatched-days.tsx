@@ -1,7 +1,13 @@
 import { Link } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { formatDay } from '@/lib/format-day';
-import type { DispatchedDay } from '@/types';
+import type { DispatchedDay, NamedTotal } from '@/types';
+
+/** Such as "3 Kalawaan (DM01), 5 Marilao (NL01)". */
+const listTotals = (totals: NamedTotal[]) =>
+    totals
+        .map(({ name, total }) => `${total.toLocaleString('en-US')} ${name}`)
+        .join(', ');
 
 /** One line for each day that containers left. Open shows those of the day. */
 export function DispatchedDays({
@@ -16,7 +22,7 @@ export function DispatchedDays({
 }) {
     return (
         <ul className="divide-y rounded-xl border bg-card text-sm">
-            {days.map(({ date, trips, statuses }) => (
+            {days.map(({ date, trips, plants, statuses }) => (
                 <li
                     key={date}
                     className="flex items-center justify-between gap-3 p-4"
@@ -27,13 +33,12 @@ export function DispatchedDays({
                             {trips.toLocaleString('en-US')}{' '}
                             {trips === 1 ? 'container' : 'containers'}
                         </p>
+                        <p className="font-bold wrap-anywhere tabular-nums">
+                            {listTotals(plants)}
+                        </p>
                         <p className="wrap-anywhere tabular-nums">
-                            {statuses
-                                .map(
-                                    ({ name, total }) =>
-                                        `${total.toLocaleString('en-US')} ${name}`,
-                                )
-                                .join(', ')}
+                            <span className="text-muted-foreground">Now:</span>{' '}
+                            {listTotals(statuses)}
                         </p>
                     </div>
                     <Button variant="outline" size="sm" asChild>

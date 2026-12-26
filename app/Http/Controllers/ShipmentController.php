@@ -27,6 +27,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -57,8 +58,10 @@ class ShipmentController extends Controller
         // Searched once, because each tab below counts the same trips again.
         $found = $filters['search'] === '' ? null : $listed()->search($filters['search'])->pluck('id');
         $matching = fn (): Builder => $listed()
-            ->when($filters['destination'] !== '', fn (Builder $query) => $query
-                ->whereHas('allocations.item.dr.sto', fn (Builder $query) => $query->where('destination_id', $filters['destination'])))
+            ->when($filters['plant'] !== '' || $filters['destination'] !== '', fn (Builder $query) => $query
+                ->whereHas('allocations.item.dr.sto', fn (Builder $query) => $query
+                    ->when($filters['plant'] !== '', fn (Builder $query) => $query->where('source_plant_id', $filters['plant']))
+                    ->when($filters['destination'] !== '', fn (Builder $query) => $query->where('destination_id', $filters['destination']))))
             ->when($found !== null, fn (Builder $query) => $query->whereIntegerInRaw('shipments.id', $found ?? []));
 
         $tabs = [
@@ -73,7 +76,7 @@ class ShipmentController extends Controller
         $monthStatus = MonitoringPeriod::statusOf($month ?? now()->format('Y-m'));
 
         $shipments = $tabs[$filters['tab']]
-            ->with(['period', 'overallStatus', 'allocations.item.dr.sto:id,sto_number,destination_id', 'allocations.item.dr.sto.destination:id,name'])
+            ->with(['period', 'overallStatus', 'allocations.item.dr.sto:id,sto_number,source_plant_id,destination_id', 'allocations.item.dr.sto.sourcePlant:id,code,name', 'allocations.item.dr.sto.destination:id,name'])
             ->orderByDesc('id')
             ->paginate(25)
             ->withQueryString();
@@ -92,6 +95,7 @@ class ShipmentController extends Controller
                 'stos' => $shipment->allocations->groupBy('item.dr.sto_id')
                     ->map(fn (Collection $loaded): array => [
                         'number' => $loaded->first()?->item->dr->sto->sto_number,
+                        'plant' => $loaded->first()?->item->dr->sto->sourcePlant->label(),
                         'destination' => $loaded->first()?->item->dr->sto->destination->name,
                         'drs' => $loaded->pluck('item.dr')->unique('id')->pluck('dr_number'),
                     ])->values(),
@@ -112,6 +116,7 @@ class ShipmentController extends Controller
                 'isClosed' => $monthStatus === MonthStatus::Closed,
                 'canClose' => $monthStatus !== MonthStatus::Upcoming && $user->can('close', MonitoringPeriod::class),
             ],
+            'plants' => SourcePlant::choices(SourcePlant::query()),
             'destinations' => Destination::choices(Destination::query()->visibleTo($user)),
             'canCreate' => $user->can('create', Shipment::class),
             'canUpload' => $user->can('create', ReplenImport::class),
@@ -140,8 +145,8 @@ class ShipmentController extends Controller
                 'status' => $shipment->overallStatus?->name,
                 'pierStatus' => $shipment->pierStatus?->name,
                 'action' => $shipment->actionNeeded($user),
-                'fields' => $this->listFields->handle($shipment),
-                'editable' => $shipment->editableFields($user),
+                'fields' => Arr::except($this->listFields->handle($shipment, $user), Shipment::DISPATCH_PLAN_ONLY),
+                'editable' => array_values(array_diff($shipment->editableFields($user), Shipment::DISPATCH_PLAN_ONLY)),
                 'editableSto' => ChangeStoDetailRequest::editableFields($user),
                 'stos' => $this->loadedStos($shipment->allocations),
                 'events' => $shipment->events->map(fn (ShipmentEvent $event): array => [
@@ -152,7 +157,7 @@ class ShipmentController extends Controller
                 ]),
             ],
             'sameCv' => $this->sameCv($shipment, $user),
-            'history' => $this->history($shipment),
+            'history' => $this->history($shipment, $user),
             'choices' => $this->listChoices->handle(),
             'canManage' => $user->can('manage', $shipment),
             'canReviewCv' => $user->can('reviewCv', $shipment),
@@ -329,7 +334,7 @@ class ShipmentController extends Controller
      *
      * @return list<array<string, mixed>>
      */
-    private function history(Shipment $shipment): array
+    private function history(Shipment $shipment, User $user): array
     {
         $drs = $shipment->allocations->pluck('item.dr')->unique('id');
 
@@ -356,8 +361,9 @@ class ShipmentController extends Controller
                     (new StoDr)->getMorphClass() => $entry->subject_label,
                     default => null,
                 },
-                'changes' => $entry->fieldChanges(),
+                'changes' => $entry->fieldChanges([...Shipment::hiddenFields($user), ...Shipment::DISPATCH_PLAN_ONLY]),
             ])
+            ->where('changes', '!=', [])
             ->all());
     }
 }

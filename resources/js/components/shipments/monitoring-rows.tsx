@@ -61,6 +61,11 @@ function Summary({ row: { shipmentId, values } }: { row: MonitoringRow }) {
                     ? `${values.cv ?? 'No CV yet'}, ${values.pier ?? values.warehouse}`
                     : 'Not in a container yet'}
             </span>
+            {values.remarks && (
+                <span className="whitespace-pre-line">
+                    Remarks: {values.remarks}
+                </span>
+            )}
         </span>
     );
 }

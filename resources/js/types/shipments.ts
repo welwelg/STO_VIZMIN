@@ -3,7 +3,12 @@ export type ShipmentSummary = {
     cvRef: string | null;
     vessel: string | null;
     /** The STOs inside, with the DRs on this container. Null is to follow. */
-    stos: { number: string; destination: string; drs: (string | null)[] }[];
+    stos: {
+        number: string;
+        plant: string;
+        destination: string;
+        drs: (string | null)[];
+    }[];
     status: string;
     /** The status, also after the admin renamed it. */
     statusCode: string | null;
@@ -39,6 +44,7 @@ export type ShipmentFilters = {
     /** Such as 2026-12, or "all". */
     month: string;
     tab: string;
+    plant: string;
     destination: string;
     line: string;
     pier: string;

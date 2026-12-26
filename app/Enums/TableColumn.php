@@ -2,9 +2,11 @@
 
 namespace App\Enums;
 
+use App\Models\User;
+
 /**
- * The 35 columns of the monitoring Excel file, in the same order. The full
- * table and its Excel export both use this list.
+ * The 35 columns of the monitoring Excel file, in the same order, then the
+ * remarks. The full table and its Excel export both use this list.
  */
 enum TableColumn: string
 {
@@ -43,6 +45,20 @@ enum TableColumn: string
     case WeeksCover = 'weeks';
     case StrRef = 'str';
     case BookingNo = 'bookingNo';
+    case Remarks = 'remarks';
+
+    /**
+     * The columns this user may see.
+     *
+     * @return list<self>
+     */
+    public static function visibleTo(User $user): array
+    {
+        return array_filter(
+            self::cases(),
+            fn (self $column): bool => $column !== self::Remarks || $user->can(PermissionName::ViewRemarks),
+        );
+    }
 
     /**
      * The title, written as in the Excel file.
@@ -85,6 +101,7 @@ enum TableColumn: string
             self::WeeksCover => 'Weeks Cover',
             self::StrRef => 'STR Ref.',
             self::BookingNo => 'Booking No.',
+            self::Remarks => 'Remarks',
         };
     }
 
@@ -132,6 +149,7 @@ enum TableColumn: string
             self::WeeksCover => 'coalesce(sto_items.weeks_cover, stos.weeks_cover)',
             self::StrRef => 'coalesce(sto_items.str_ref, stos.str_ref)',
             self::BookingNo => 'shipments.booking_no',
+            self::Remarks => 'shipments.remarks',
         };
     }
 
@@ -184,6 +202,7 @@ enum TableColumn: string
             self::WeeksCover => 12,
             self::StrRef => 14,
             self::BookingNo => 16,
+            self::Remarks => 40,
         };
     }
 }

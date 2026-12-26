@@ -104,15 +104,16 @@ class Activity extends BaseActivity
      * The changed fields with their old and new value, ready to show. A secret
      * field, such as a password, has no old value at all.
      *
+     * @param  list<string>  $hidden  Fields to leave out.
      * @return list<array{field: string, old?: string|null, new: string|null}>
      */
-    public function fieldChanges(): array
+    public function fieldChanges(array $hidden = []): array
     {
         $old = $this->attribute_changes['old'] ?? [];
         $new = $this->attribute_changes['attributes'] ?? [];
         $changes = [];
 
-        foreach (array_keys([...$old, ...$new]) as $field) {
+        foreach (array_diff(array_keys([...$old, ...$new]), $hidden) as $field) {
             $change = [
                 'field' => self::FIELD_LABELS[$field] ?? Str::headline($field),
                 'old' => $this->displayValue($field, $old[$field] ?? null),

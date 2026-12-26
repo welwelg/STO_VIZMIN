@@ -2,7 +2,11 @@ import { Link } from '@inertiajs/react';
 import { ChevronDown, Plus } from 'lucide-react';
 import InputError from '@/components/input-error';
 import { EditableField } from '@/components/shipments/editable-field';
-import { Detail, DetailSection } from '@/components/shipments/detail-fields';
+import {
+    Detail,
+    DetailFields,
+    DetailSection,
+} from '@/components/shipments/detail-fields';
 import type { StoFieldName } from '@/components/shipments/shipment-field';
 import {
     DrField,
@@ -20,7 +24,7 @@ import {
 } from '@/routes/shipments/load';
 import { show as showSto } from '@/routes/stos';
 import { cn } from '@/lib/utils';
-import type { LoadedSto, ShipmentDetails } from '@/types';
+import type { Choice, LoadedSto, ShipmentDetails } from '@/types';
 
 /** With their widths, these fill rows of two and of three. */
 const stoFields: { name: StoFieldName; className?: string }[] = [
@@ -37,9 +41,11 @@ const formatNumber = (value: number) => value.toLocaleString('en-US');
 
 export function LoadedStos({
     shipment,
+    choices,
     canManage,
 }: {
     shipment: ShipmentDetails;
+    choices: Record<string, Choice[]>;
     canManage: boolean;
 }) {
     const { stos } = shipment;
@@ -68,6 +74,12 @@ export function LoadedStos({
                     </Button>
                 )}
             </div>
+            <DetailFields
+                trip={shipment}
+                fields={['remarks']}
+                choices={choices}
+                className="empty:hidden"
+            />
             {stos.map((sto) => (
                 <LoadedStoDetails
                     key={sto.id}

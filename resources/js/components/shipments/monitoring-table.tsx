@@ -27,7 +27,7 @@ type ColumnLayout = {
     views?: string[];
 };
 
-/** The 35 columns of the Excel file, in the order of TableColumn on the server. */
+/** The columns of the Excel file, in the order of TableColumn on the server. */
 const layouts: Record<string, ColumnLayout> = {
     item: { width: 100, owner: 'luzon' },
     description: { width: 230, owner: 'luzon' },
@@ -64,6 +64,7 @@ const layouts: Record<string, ColumnLayout> = {
     weeks: { width: 135, owner: 'luzon', views: ['warehouse'] },
     str: { width: 130, owner: 'luzon', views: ['warehouse'] },
     bookingNo: { width: 145, owner: 'luzon', views: ['warehouse', 'vessel'] },
+    remarks: { width: 280, owner: 'luzon' },
 };
 
 export const columnOwners: Record<Owner, { label: string; className: string }> =
@@ -107,6 +108,7 @@ const freeze = (key: string) => {
 
 type Props = {
     rows: MonitoringRow[];
+    /** Only of the columns the user may see. */
     labels: Record<string, string>;
     /** Blank for all columns. */
     view: string;
@@ -136,7 +138,7 @@ export function MonitoringTable({
     const columnVisibility: ColumnVisibilityState = Object.fromEntries(
         Object.entries(layouts).map(([key, { views }]) => [
             key,
-            !view || !views || views.includes(view),
+            key in labels && (!view || !views || views.includes(view)),
         ]),
     );
 

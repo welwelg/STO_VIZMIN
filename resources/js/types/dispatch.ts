@@ -30,11 +30,16 @@ export type DispatchSummary = DispatchTotals & {
     statuses: (DispatchTotals & { name: string })[];
 };
 
+/** The number of containers, such as those of one source plant. */
+export type NamedTotal = { name: string; total: number };
+
 export type DispatchedDay = {
     date: string;
     trips: number;
+    /** A container with STOs of two plants is in both. */
+    plants: NamedTotal[];
     /** Where those containers are now. */
-    statuses: { name: string; total: number }[];
+    statuses: NamedTotal[];
 };
 
 export type DispatchTrip = Omit<EditableTrip, 'stos'> & {

@@ -65,7 +65,7 @@ class ArrivalController extends Controller
         }
 
         return Inertia::render('arrivals/index', [
-            'trips' => $trips->through(fn (Shipment $shipment): array => $this->trip($shipment)),
+            'trips' => $trips->through(fn (Shipment $shipment): array => $this->trip($shipment, $user)),
             'counts' => $counts,
             'filters' => $filters,
             'destinations' => Destination::choices(Destination::query()->visibleTo($user)),
@@ -76,7 +76,7 @@ class ArrivalController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function trip(Shipment $shipment): array
+    private function trip(Shipment $shipment, User $user): array
     {
         $stos = $shipment->allocations->pluck('item.dr.sto')->unique('id');
 
@@ -88,7 +88,7 @@ class ArrivalController extends Controller
             'statusCode' => $shipment->overallStatus?->code,
             'destinations' => $stos->pluck('destination.name')->unique()->values(),
             'stos' => $stos->pluck('sto_number')->values(),
-            'fields' => Arr::only($this->listFields->handle($shipment), self::SHOWN_FIELDS),
+            'fields' => Arr::only($this->listFields->handle($shipment, $user), self::SHOWN_FIELDS),
             'next' => $shipment->nextArrivalField(),
         ];
     }

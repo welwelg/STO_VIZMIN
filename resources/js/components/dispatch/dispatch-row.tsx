@@ -99,9 +99,12 @@ export function DispatchRow({
                             >
                                 {trip.cvRef ?? 'No CV yet'}
                             </Link>
+                            <p className="text-xs font-medium">
+                                <span className="sr-only">Source plant: </span>
+                                {trip.plants.join(', ')}
+                            </p>
                             <p className="text-xs text-muted-foreground">
-                                Trip {trip.id}, {trip.plants.join(', ')} to{' '}
-                                {trip.destinations.join(', ')}
+                                Trip {trip.id} to {trip.destinations.join(', ')}
                             </p>
                             {trip.fields.date_dispatched.value && (
                                 <p className="text-xs">Now: {trip.status}</p>
@@ -207,6 +210,7 @@ function TripDetails({ trip, choices }: Props) {
                         'call_time_to',
                         'booking_date',
                         'shipment_mode_id',
+                        'dispatch_remarks',
                         'remarks',
                     ]}
                     stoFields={['sto_date', 'critical_rdd']}

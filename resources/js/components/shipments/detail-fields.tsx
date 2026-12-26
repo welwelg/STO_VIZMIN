@@ -26,7 +26,10 @@ export const vesselFields: ShipmentFieldName[] = [
     'shipping_line_id',
 ];
 
-/** Details of a trip, then those of each STO inside. */
+/**
+ * Details of a trip, then those of each STO inside. The server leaves out what
+ * the user may not see.
+ */
 export function DetailFields({
     trip,
     fields,
@@ -45,19 +48,21 @@ export function DetailFields({
 }) {
     return (
         <dl className={cn('grid gap-x-4 gap-y-3', className)}>
-            {fields.map((name) => (
-                <Detail
-                    key={name}
-                    label={fieldLabel(name)}
-                    className={fieldClasses[name]}
-                >
-                    <ShipmentField
-                        shipment={trip}
-                        name={name}
-                        choices={choices}
-                    />
-                </Detail>
-            ))}
+            {fields
+                .filter((name) => name in trip.fields)
+                .map((name) => (
+                    <Detail
+                        key={name}
+                        label={fieldLabel(name)}
+                        className={fieldClasses[name]}
+                    >
+                        <ShipmentField
+                            shipment={trip}
+                            name={name}
+                            choices={choices}
+                        />
+                    </Detail>
+                ))}
             {trip.stos.flatMap((sto) =>
                 stoFields.map((name) => (
                     <Detail

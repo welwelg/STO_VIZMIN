@@ -4,16 +4,19 @@ namespace App\Actions\Shipments;
 
 use App\Models\MonitoringPeriod;
 use App\Models\Shipment;
+use App\Models\User;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 
 class ListShipmentFields
 {
     /**
-     * Every field with its value for the form and the text to show.
+     * Every field this user may see, with its value for the form and the text to
+     * show.
      *
      * @return array<string, array{value: string, text: string|null}>
      */
-    public function handle(Shipment $shipment): array
+    public function handle(Shipment $shipment, User $user): array
     {
         $month = (string) $shipment->period?->month;
         $fields = [
@@ -24,7 +27,7 @@ class ListShipmentFields
             'warehouse_status_id' => ['value' => (string) $shipment->warehouse_status_id, 'text' => $shipment->warehouseStatus?->name],
         ];
 
-        foreach (['cv_ref', 'first_leg_sd_ref', 'sd_ref', 'booking_no', 'vessel', 'plate_number', 'remarks', 'notes'] as $field) {
+        foreach (['cv_ref', 'first_leg_sd_ref', 'sd_ref', 'booking_no', 'vessel', 'plate_number', 'remarks', 'dispatch_remarks', 'notes'] as $field) {
             $value = $shipment->getAttribute($field);
             $fields[$field] = ['value' => (string) $value, 'text' => $value];
         }
@@ -43,6 +46,6 @@ class ListShipmentFields
             $fields[$field] = ['value' => (string) $date?->format('Y-m-d'), 'text' => $date?->format('M j, Y')];
         }
 
-        return $fields;
+        return Arr::except($fields, Shipment::hiddenFields($user));
     }
 }

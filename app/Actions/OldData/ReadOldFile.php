@@ -33,8 +33,6 @@ class ReadOldFile
     /** Columns outside the 35, for what an old file cannot say otherwise. */
     public const string DELIVERED = 'delivered';
 
-    public const string REMARKS = 'remarks';
-
     /** Rows with the same text here are one trip, whatever the CV Ref. says. */
     public const string GROUP = 'group';
 
@@ -54,7 +52,7 @@ class ReadOldFile
         'sdref' => TableColumn::Sd, 'dispatcheddate' => TableColumn::Dispatched, 'bookingnumber' => TableColumn::BookingNo,
         'wkscover' => TableColumn::WeeksCover, 'str' => TableColumn::StrRef, 'strno' => TableColumn::StrRef,
         'delivereddate' => self::DELIVERED, 'datedelivered' => self::DELIVERED, 'delivered' => self::DELIVERED,
-        'remarks' => self::REMARKS, 'containergroup' => self::GROUP,
+        'containergroup' => self::GROUP,
     ];
 
     private const array REQUIRED = [
@@ -167,7 +165,6 @@ class ReadOldFile
     {
         return match ($column) {
             self::DELIVERED => 'Delivered Date',
-            self::REMARKS => 'Remarks',
             self::GROUP => 'Container Group',
             default => TableColumn::from($column)->label(),
         };
@@ -289,7 +286,7 @@ class ReadOldFile
             $hidden += isset($layout['hiddenRows'][$line]) ? 1 : 0;
             $values = [];
 
-            foreach ([...array_column(TableColumn::cases(), 'value'), self::DELIVERED, self::REMARKS, self::GROUP] as $name) {
+            foreach ([...array_column(TableColumn::cases(), 'value'), self::DELIVERED, self::GROUP] as $name) {
                 $value = isset($columns[$name]) ? $this->text($sheet, $columns[$name], $starts[$name][$line] ?? $line) : '';
                 [$values[$name], $problems] = $this->clean($name, $value);
 

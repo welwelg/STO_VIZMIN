@@ -19,7 +19,8 @@ use Illuminate\Support\Str;
  *
  * @phpstan-type ContainerDetails array{
  *     shipping_line_id?: int, trucker_id?: int, shipment_mode_id?: int, warehouse_status_id?: int,
- *     plate_number?: string, booking_date?: string, call_time_from?: string, call_time_to?: string
+ *     plate_number?: string, booking_date?: string, call_time_from?: string, call_time_to?: string,
+ *     dispatch_remarks?: string
  * }
  */
 class ReadContainerDetails

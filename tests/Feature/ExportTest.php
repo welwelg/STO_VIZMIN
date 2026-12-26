@@ -53,13 +53,14 @@ class ExportTest extends TestCase
 
     // The full table
 
-    public function test_the_file_has_the_35_columns_with_real_dates_and_numbers_as_text()
+    public function test_the_file_has_the_columns_of_the_excel_file_with_real_dates_and_numbers_as_text()
     {
         $item = $this->item(1000, ['sto_number' => '0047000001', 'critical_rdd' => '=1+1', 'transmittal_date' => '2026-12-02'], '0080000001');
         $item->update(['weeks_cover' => 2.5]);
         $this->trip([[$item, 600]], [
             'cv_ref' => '123456789012', 'etd' => '2026-12-26', 'shipping_line_id' => ShippingLine::firstWhere('name', 'MCC')->id,
             'shipment_mode_id' => ShipmentMode::firstWhere('name', 'Door to Pier')->id,
+            'remarks' => "Vessel down\n=1+1",
         ]);
 
         $sheet = $this->sheet($this->get(route('shipments.table.export')));
@@ -69,11 +70,11 @@ class ExportTest extends TestCase
             'CV Ref.', '# of Trips', 'Vessel', 'ETD', 'ETA Port', 'Latest ETD', 'Latest ETA Port', 'ATD', 'ATA Port',
             'Discharged Date', 'Status at Pier', 'Trucker', 'Plate #', 'Status at Warehouse', 'CRITICAL-RDD',
             'SD Ref. (2nd Leg)', 'Dispatch Schedule', 'Transmittal Date', 'STO Date', 'Booking Date', 'Date Dispatched',
-            'Shipment Mode', 'Source Area', 'Plan to Dispatch Transmittal', 'Weeks Cover', 'STR Ref.', 'Booking No.',
-        ], $sheet->rangeToArray('A1:AI1')[0]);
-        $this->assertSame('AI2', $sheet->getHighestDataColumn().$sheet->getHighestDataRow());
+            'Shipment Mode', 'Source Area', 'Plan to Dispatch Transmittal', 'Weeks Cover', 'STR Ref.', 'Booking No.', 'Remarks',
+        ], $sheet->rangeToArray('A1:AJ1')[0]);
+        $this->assertSame('AJ2', $sheet->getHighestDataColumn().$sheet->getHighestDataRow());
 
-        foreach (['C2' => '0047000001', 'D2' => '0080000001', 'I2' => '123456789012', 'W2' => '=1+1', 'H2' => 'MCC', 'AD2' => 'Door to Pier'] as $cell => $text) {
+        foreach (['C2' => '0047000001', 'D2' => '0080000001', 'I2' => '123456789012', 'W2' => '=1+1', 'H2' => 'MCC', 'AD2' => 'Door to Pier', 'AJ2' => "Vessel down\n=1+1"] as $cell => $text) {
             $this->assertSame([$text, DataType::TYPE_STRING], [$sheet->getCell($cell)->getValue(), $sheet->getCell($cell)->getDataType()], $cell);
         }
         foreach (['E2' => 600, 'J2' => 1, 'AG2' => 2.5] as $cell => $number) {
@@ -115,6 +116,30 @@ class ExportTest extends TestCase
             $page->inertiaProps('totals'),
         );
         $this->assertSame($trips, (int) array_sum(array_column($file, 9)));
+    }
+
+    public function test_the_table_and_its_file_are_filtered_by_source_plant()
+    {
+        $this->trip([[$this->item(10, ['sto_number' => 'STO-KALAWAAN']), 10], [$this->item(20, ['sto_number' => 'STO-TFAC'], plant: 'TFAC'), 20]]);
+        $filters = ['plant' => SourcePlant::firstWhere('name', 'TFAC')->id];
+
+        $page = $this->get(route('shipments.table', $filters))->assertOk();
+        $this->assertSame(['STO-TFAC'], array_column(array_column($page->inertiaProps('rows.data'), 'values'), 'sto'));
+        $this->assertSame(['rows' => 1, 'trips' => 1, 'quantity' => 20], $page->inertiaProps('totals'));
+
+        $sheet = $this->sheet($this->get(route('shipments.table.export', $filters)));
+        $this->assertSame([2, 'STO-TFAC'], [$sheet->getHighestDataRow(), $sheet->getCell('C2')->getValue()]);
+    }
+
+    public function test_the_file_leaves_out_the_remarks_without_the_permission()
+    {
+        $this->trip([[$this->item(10), 10]], ['booking_no' => 'BOOKING-1', 'remarks' => 'Vessel down']);
+        $this->actingAs(User::factory()->create()->assignRole('Planner'));
+
+        $sheet = $this->sheet($this->get(route('shipments.table.export')));
+
+        $this->assertSame('AI2', $sheet->getHighestDataColumn().$sheet->getHighestDataRow());
+        $this->assertSame(['Booking No.', 'BOOKING-1'], [$sheet->getCell('AI1')->getValue(), $sheet->getCell('AI2')->getValue()]);
     }
 
     public function test_every_column_can_be_sorted_with_blanks_last()

@@ -183,7 +183,8 @@ Saving needs `shipments.manage` and `stos.manage` too.
 
 The dispatch plan shows one line per trip, and opening it shows its details and items. It combines the trip summary sheet and the item detail sheet, so each value is entered once.
 
-- **Per trip:** plate number, dispatch schedule, call time, booking date, shipment mode, warehouse status, trucker, vessel, remarks.
+- **Per trip:** plate number, dispatch schedule, call time, booking date, shipment mode, warehouse status, trucker, vessel, dispatch remarks, remarks.
+- **Dispatch remarks**, such as URGENT or EARLIEST SAILING of a toller, are only on the dispatch plan. **Remarks** are also in STO monitoring.
 - **Per item:** item code, STO #, DR #, quantity.
 - Changing the warehouse status on a trip changes it for every STO inside.
 - A truck can have more than one trip on the same day.
@@ -194,6 +195,7 @@ The dispatch plan shows one line per trip, and opening it shows its details and 
 - Selected trips can get the same truck, status, dates and vessel in one save. All of them are saved, or none.
 - Late trips and trips without a schedule have their own lists, so they are not forgotten.
 - Dispatched trips have their own list of the days they left. Each day opens to show its trips.
+- Every trip shows its source plant, and every dispatched day its number of trips by source plant. A trip with STOs of two plants counts for both.
 - The plan of a day can be printed.
 
 ### Branch updates
@@ -236,9 +238,11 @@ The admin creates roles and sets their permissions on screen. A user can have se
 | `arrivals.correct`                  | No      | No         | Yes    | No     |
 | `reports.view` and `reports.export` | Yes     | Yes        | Yes    | Yes    |
 | `branches.view_all`                 | Yes     | Yes        | No     | Yes    |
+| `remarks.view`                      | No      | Yes        | Yes    | Yes    |
 
 The Planner column is a proposal. The Admin has every permission, including `delivered.manage`, `users.manage`, `roles.manage`, `master_data.manage` and `activity.view`.
 
+- **Remarks need `remarks.view`.** Without it, the remarks and dispatch remarks are left out of the container, its changes, the dispatch plan, the full table and the Excel file. Changing them also needs `dispatch.manage`.
 - **Permissions are fixed in the code**, because each one protects a feature. Roles are data.
 - **The branch is set on the user, not the role.** One Branch role serves all three branches. A policy checks that the shipment belongs to the user’s branch.
 - **A destination with STOs cannot move to another branch**, because the other branch would then see them.
@@ -254,18 +258,18 @@ Every change records the user, their branch, the time, the field, the old value 
 
 Screen design is on hold, so build plain working screens first. The rules, data and permissions stay the same whichever design is chosen.
 
-| Screen          | Must do                                                                                                                                                                                                                                                                                                                  |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Dashboard       | Show the monthly report below                                                                                                                                                                                                                                                                                            |
-| Containers      | List trips, search by STO, DR, CV or item, and open one trip with its STOs. Each trip shows its destination, STOs and DRs, with a filter by destination. Named STO monitoring in the menu, with a tab for trips that need action and one for each stop: at port of origin, in transit, at destination port and delivered |
-| STOs            | List, search, add and edit STOs with their DRs and items                                                                                                                                                                                                                                                                 |
-| Replen upload   | Upload the Planner’s file, check it and import it. See section 12                                                                                                                                                                                                                                                        |
-| Full table      | Show all 35 columns for users who want the Excel layout                                                                                                                                                                                                                                                                  |
-| Dispatch plan   | Show trips by dispatch date, with their items                                                                                                                                                                                                                                                                            |
-| SAP upload      | Upload, preview, decide and confirm                                                                                                                                                                                                                                                                                      |
-| Branch arrivals | List what needs a date, and save it                                                                                                                                                                                                                                                                                      |
-| Admin           | Manage users, roles, branches, plants, destinations, products, shipping lines, truckers, shipment modes and statuses                                                                                                                                                                                                     |
-| History         | Read-only list of changes, with filters for user, date and type                                                                                                                                                                                                                                                          |
+| Screen          | Must do                                                                                                                                                                                                                                                                                                                                             |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard       | Show the monthly report below                                                                                                                                                                                                                                                                                                                       |
+| Containers      | List trips, search by STO, DR, CV or item, and open one trip with its STOs. Each trip shows its source plant, destination, STOs and DRs, with a filter by plant and by destination. Named STO monitoring in the menu, with a tab for trips that need action and one for each stop: at port of origin, in transit, at destination port and delivered |
+| STOs            | List, search, add and edit STOs with their DRs and items                                                                                                                                                                                                                                                                                            |
+| Replen upload   | Upload the Planner’s file, check it and import it. See section 12                                                                                                                                                                                                                                                                                   |
+| Full table      | Show the 35 columns and the remarks, for users who want the Excel layout                                                                                                                                                                                                                                                                            |
+| Dispatch plan   | Show trips by dispatch date, with their items                                                                                                                                                                                                                                                                                                       |
+| SAP upload      | Upload, preview, decide and confirm                                                                                                                                                                                                                                                                                                                 |
+| Branch arrivals | List what needs a date, and save it                                                                                                                                                                                                                                                                                                                 |
+| Admin           | Manage users, roles, branches, plants, destinations, products, shipping lines, truckers, shipment modes and statuses                                                                                                                                                                                                                                |
+| History         | Read-only list of changes, with filters for user, date and type                                                                                                                                                                                                                                                                                     |
 
 ### Dashboard report
 
@@ -286,7 +290,8 @@ The full table is read-only. It has one row for each item loaded on a trip, plus
 - **Access:** `reports.view` opens the table, and `reports.export` allows the export. A branch user sees and exports only their own branch.
 - **Rows filter:** all rows, trips of the chosen month, trips carried over, or items without a trip. Trips of the month has the same trips as the dashboard.
 - **# of Trips:** shows 1 on only one row of each trip, so the sum of the column is the number of trips.
-- **Export:** writes the filtered and sorted rows with all 35 columns, even when the screen shows fewer. Dates are real Excel dates. STO #, DR # and CV Ref. are text.
+- **Remarks:** the last column, after the 35. It has the remarks of the container on each of its rows, such as late loading, vessel down, truck breakdown and co-load. Only users with `remarks.view` have it.
+- **Export:** writes the filtered and sorted rows with all the columns the user may see, even when the screen shows fewer. Dates are real Excel dates. STO #, DR # and CV Ref. are text.
 - **Large files:** up to 1,000 rows download at once. More rows are prepared in the background, up to 20,000 in one file. Each user has one prepared file, which only they can download, for one day.
 - **Monthly report:** the dashboard has its own export with the same tables and totals.
 
@@ -356,7 +361,7 @@ Supporting tables are `products`, `source_plants`, `destinations`, `shipping_lin
 | 34  | STR Ref.                     | `sto_items`, or `stos`   | To confirm             |
 | 35  | Booking No.                  | `shipments`              | Luzon, for MCC         |
 
-New fields outside the 35 columns are the SD Ref. of the first leg, call time from and to, remarks, delivered date, and notes on shipments.
+New fields outside the 35 columns are the SD Ref. of the first leg, call time from and to, remarks, dispatch remarks, delivered date, and notes on shipments.
 
 ### Database rules
 
@@ -505,7 +510,8 @@ The Planner’s replenishment Excel file adds new STOs, so nobody types them aga
 The files of IPIC, TFAC, Innopack (MAIN-INNO) and Pet Plant (PTC), such as “STO LOADING PLAN DECEMBER 27, 2026 - IPIC”, are uploaded on the same page. The system knows them by the “# of trips” column, not by the file name.
 
 - **“# of trips”** is used like “# of CV”: each cell with a 1 is one container without a CV Ref.
-- **The container also gets** its shipping line, trucker, plate #, dispatch schedule, booking date, shipment mode, call time, status at warehouse and remarks from the file. “2GO/RNE” is the shipping line 2GO and the trucker RNE.
+- **The container also gets** its shipping line, trucker, plate #, dispatch schedule, booking date, shipment mode, call time, status at warehouse and dispatch remarks from the file. “2GO/RNE” is the shipping line 2GO and the trucker RNE.
+- **The remarks** in the file, such as URGENT or EARLIEST SAILING, become the dispatch remarks. They are only on the dispatch plan, not in STO monitoring. The notes of a replen file are in both.
 - **The booking date** comes from the file. The Transmittal Date is still the day of the upload.
 - **There is no STO date** in the file, so it stays blank. The month comes from the booking date, and can be changed before the import.
 - **Items with 0 quantity** are not added. The preview shows their rows.

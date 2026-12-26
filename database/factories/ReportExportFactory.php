@@ -24,7 +24,7 @@ class ReportExportFactory extends Factory
             'file_name' => 'monitoring.xlsx',
             'path' => 'exports/'.fake()->uuid().'.xlsx',
             'filters' => [
-                'search' => '', 'month' => now()->format('Y-m'), 'tab' => '', 'destination' => '', 'line' => '',
+                'search' => '', 'month' => now()->format('Y-m'), 'tab' => '', 'plant' => '', 'destination' => '', 'line' => '',
                 'pier' => '', 'show' => '', 'sort' => '', 'direction' => 'asc',
             ],
             'total_rows' => 1,

@@ -21,13 +21,13 @@ class FilterTableRequest extends FilterShipmentsRequest
         return [
             ...parent::rules(),
             'show' => ['nullable', 'in:month,carried,waiting'],
-            'sort' => ['nullable', Rule::enum(TableColumn::class)],
+            'sort' => ['nullable', Rule::enum(TableColumn::class)->only(TableColumn::visibleTo($this->user()))],
             'direction' => ['nullable', 'in:asc,desc'],
         ];
     }
 
     /**
-     * @return array{search: string, month: string, tab: string, destination: string, line: string, pier: string, show: string, sort: string, direction: string}
+     * @return array{search: string, month: string, tab: string, plant: string, destination: string, line: string, pier: string, show: string, sort: string, direction: string}
      */
     public function filters(): array
     {

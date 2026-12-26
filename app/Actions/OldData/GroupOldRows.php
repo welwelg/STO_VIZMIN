@@ -30,7 +30,7 @@ class GroupOldRows
         TableColumn::Discharged->value, ReadOldFile::DELIVERED, TableColumn::Pier->value, TableColumn::Trucker->value,
         TableColumn::Plate->value, TableColumn::Warehouse->value, TableColumn::Sd->value, TableColumn::Schedule->value,
         TableColumn::Booking->value, TableColumn::Dispatched->value, TableColumn::Mode->value, TableColumn::BookingNo->value,
-        ReadOldFile::REMARKS,
+        TableColumn::Remarks->value,
     ];
 
     /** What moves on from month to month, so the latest file is right. */
@@ -164,7 +164,7 @@ class GroupOldRows
      */
     private function tripDetails(int $id): array
     {
-        $details = array_filter(self::TRIP_COLUMNS, fn (string $column): bool => $column !== ReadOldFile::REMARKS && $this->value($id, $column) !== '');
+        $details = array_filter(self::TRIP_COLUMNS, fn (string $column): bool => $column !== TableColumn::Remarks->value && $this->value($id, $column) !== '');
 
         if (! in_array($this->value($id, TableColumn::Trips->value), ['', '0'], true)) {
             $details[] = TableColumn::Trips->value;
@@ -419,7 +419,7 @@ class GroupOldRows
             $old = $trip['values'][$column];
             $new = $later['values'][$column];
 
-            if ($column === ReadOldFile::REMARKS) {
+            if ($column === TableColumn::Remarks->value) {
                 $trip['values'][$column] = implode("\n", array_unique(array_filter([$old, $new])));
             } elseif ($old === '' || ($new !== '' && in_array($column, self::MOVING_COLUMNS, true))) {
                 $trip['values'][$column] = $new === '' ? $old : $new;
@@ -459,9 +459,9 @@ class GroupOldRows
                 }
             }
 
-            $values[$column] = $column === ReadOldFile::REMARKS ? implode("\n", $written) : (string) reset($written);
+            $values[$column] = $column === TableColumn::Remarks->value ? implode("\n", $written) : (string) reset($written);
 
-            if (count($written) > 1 && $column !== ReadOldFile::REMARKS) {
+            if (count($written) > 1 && $column !== TableColumn::Remarks->value) {
                 $this->note(OldDataResult::Unclear, __('Container :container has more than one :column in :month: :values.', [
                     'container' => $this->value($ids[0], TableColumn::Cv->value) ?: $this->value($ids[0], ReadOldFile::GROUP),
                     'column' => ReadOldFile::label($column),

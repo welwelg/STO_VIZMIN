@@ -17,6 +17,8 @@ const columns = [
     'Qty',
 ];
 
+const showsRemarks = (trip: DispatchTrip) => 'remarks' in trip.fields;
+
 /** The plan on paper: one row per trip, with its items below. */
 export function DispatchPrint({
     title,
@@ -28,6 +30,11 @@ export function DispatchPrint({
     details: string;
     trips: DispatchTrip[];
 }) {
+    // The server leaves out the remarks when the user may not see them.
+    const titles = columns.filter(
+        (column) => column !== 'Remarks' || trips.some(showsRemarks),
+    );
+
     return (
         <section className="hidden bg-white text-black print:block">
             <style>{'@page { size: A4 landscape; margin: 10mm; }'}</style>
@@ -37,7 +44,7 @@ export function DispatchPrint({
             <table className="mt-3 w-full border-collapse text-left text-[9px] leading-tight [&_td]:border [&_td]:border-black/50 [&_td]:p-1 [&_td]:align-top [&_th]:border [&_th]:border-black/50 [&_th]:p-1">
                 <thead>
                     <tr>
-                        {columns.map((column) => (
+                        {titles.map((column) => (
                             <th key={column} scope="col">
                                 {column}
                             </th>
@@ -73,7 +80,13 @@ function PrintedTrip({ trip }: { trip: DispatchTrip }) {
                 <td>{text('shipment_mode_id')}</td>
                 <td>{text('booking_date')}</td>
                 <td>{text('warehouse_status_id')}</td>
-                <td className="whitespace-pre-line">{text('remarks')}</td>
+                {showsRemarks(trip) && (
+                    <td className="whitespace-pre-line">
+                        {[text('dispatch_remarks'), text('remarks')]
+                            .filter(Boolean)
+                            .join('\n')}
+                    </td>
+                )}
                 <td className="text-right">{formatNumber(trip.quantity)}</td>
             </tr>
             {trip.items.map((item) => (
@@ -85,7 +98,9 @@ function PrintedTrip({ trip }: { trip: DispatchTrip }) {
                         DR {item.dr ?? 'to follow'}
                     </td>
                     <td colSpan={2}>{item.code}</td>
-                    <td colSpan={5}>{item.description}</td>
+                    <td colSpan={showsRemarks(trip) ? 5 : 4}>
+                        {item.description}
+                    </td>
                     <td className="text-right">
                         {formatNumber(item.quantity)}
                     </td>

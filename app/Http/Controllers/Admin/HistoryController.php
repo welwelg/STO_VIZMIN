@@ -6,6 +6,7 @@ use App\Actions\History\LogActivity;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\FilterHistoryRequest;
 use App\Models\Activity;
+use App\Models\Shipment;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Carbon;
@@ -26,6 +27,7 @@ class HistoryController extends Controller
         $to = $request->validated('to');
 
         $subjectTypes = $this->subjectTypes();
+        $hidden = Shipment::hiddenFields($request->user());
 
         $entries = Activity::query()
             ->when($user, fn (Builder $query) => $query->where('causer_id', $user))
@@ -50,7 +52,7 @@ class HistoryController extends Controller
                 'type' => $entry->subject_type ? Activity::typeLabel($entry->subject_type) : null,
                 'record' => $entry->subject_label,
                 'isOldData' => $entry->log_name === LogActivity::OLD_DATA,
-                'changes' => $entry->fieldChanges(),
+                'changes' => $entry->fieldChanges($hidden),
             ]),
             'filters' => [
                 'user' => $user === null ? '' : (string) $user,
