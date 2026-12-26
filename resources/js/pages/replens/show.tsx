@@ -26,12 +26,14 @@ type Group = {
         number: string;
         route: string | null;
         date: string | null;
+        plannedDispatch: string | null;
         drs: (string | null)[];
         items: {
             line: string;
             code: string;
             description: string;
             quantity: number | null;
+            weeksCover: string | null;
             isNew: boolean;
         }[];
     }[];
@@ -147,7 +149,7 @@ export default function ReplenShow({
                             group={container}
                             remarks={container.remarks}
                             details={[
-                                `Booking date: ${replen.bookingDate}`,
+                                `Booking and transmittal date: ${replen.bookingDate}`,
                                 (container.shippingLine ||
                                     container.requestedLine) &&
                                     `Shipping line: ${container.shippingLine ?? `${container.requestedLine} (kept as a note)`}`,
@@ -162,7 +164,7 @@ export default function ReplenShow({
                         <GroupDetails
                             title="Added without a container"
                             group={waiting}
-                            details=""
+                            details={`Transmittal date: ${replen.bookingDate}`}
                         />
                     )}
                 </section>
@@ -344,6 +346,10 @@ function GroupDetails({
                         <p className="text-muted-foreground">
                             STO date: {sto.date ?? 'blank in the file'}
                         </p>
+                        <p className="text-muted-foreground">
+                            Plan to dispatch transmittal:{' '}
+                            {sto.plannedDispatch ?? 'blank in the file'}
+                        </p>
                         <ul className="mt-2 divide-y border-y">
                             {sto.items.map((item) => (
                                 <li
@@ -354,6 +360,8 @@ function GroupDetails({
                                         {item.description}
                                         <span className="block text-muted-foreground">
                                             {item.code}
+                                            {item.weeksCover &&
+                                                `, weeks cover ${item.weeksCover}`}
                                             {item.isNew && ', new product'}
                                         </span>
                                     </span>

@@ -19,6 +19,14 @@ class SourcePlant extends MasterRecord
     /** @use HasFactory<SourcePlantFactory> */
     use HasFactory;
 
+    /**
+     * With its plant code, such as "Marilao (NL01)".
+     */
+    public function label(): string
+    {
+        return $this->code === null ? $this->name : "{$this->name} ({$this->code})";
+    }
+
     protected function casts(): array
     {
         return [...parent::casts(), 'plant_group' => PlantGroup::class];

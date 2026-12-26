@@ -105,7 +105,7 @@ class ShipmentLoadController extends Controller
                 ->notFullyLoaded()
                 ->when($search !== '', fn (Builder $query) => $query->search($search)))
             ->with([
-                'sourcePlant:id,name', 'destination:id,name',
+                'sourcePlant:id,name,code', 'destination:id,name',
                 'drs.items' => fn ($query) => $query->with('product')->withSum('allocations', 'quantity'),
             ])
             ->orderByDesc('id')
@@ -117,7 +117,7 @@ class ShipmentLoadController extends Controller
             'stos' => $stos->take(self::MOST_STOS)->map(fn (Sto $sto): array => [
                 'id' => $sto->id,
                 'number' => $sto->sto_number,
-                'sourcePlant' => $sto->sourcePlant?->name,
+                'sourcePlant' => $sto->sourcePlant?->label(),
                 'destination' => $sto->destination?->name,
                 'items' => $sto->drs->flatMap(fn (StoDr $dr) => $dr->items->map(fn (StoItem $item): array => [
                     'id' => $item->id,

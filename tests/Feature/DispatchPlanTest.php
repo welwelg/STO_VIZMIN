@@ -470,9 +470,10 @@ class DispatchPlanTest extends TestCase
         $plants = fn (array $totals): array => array_column($totals['plants'], 'quantity', 'name');
 
         // IPIC is not used any more. TFAC is not either, but still has a trip.
-        $this->assertSame(['Kalawaan' => 10, 'Marilao' => 10, 'Pet Plant' => 0, 'TFAC' => 10, 'Innopack' => 0], $plants($summary));
-        $this->assertSame(['Kalawaan' => 10, 'Marilao' => 10, 'Pet Plant' => 0, 'TFAC' => 0, 'Innopack' => 0], $plants($summary['statuses'][0]));
-        $this->assertSame(['Kalawaan' => 0, 'Marilao' => 0, 'Pet Plant' => 0, 'TFAC' => 10, 'Innopack' => 0], $plants($summary['statuses'][1]));
+        // A plant is shown with its code, when it has one.
+        $this->assertSame(['Kalawaan (DM01)' => 10, 'Marilao (NL01)' => 10, 'Pet Plant' => 0, 'TFAC' => 10, 'Innopack' => 0], $plants($summary));
+        $this->assertSame(['Kalawaan (DM01)' => 10, 'Marilao (NL01)' => 10, 'Pet Plant' => 0, 'TFAC' => 0, 'Innopack' => 0], $plants($summary['statuses'][0]));
+        $this->assertSame(['Kalawaan (DM01)' => 0, 'Marilao (NL01)' => 0, 'Pet Plant' => 0, 'TFAC' => 10, 'Innopack' => 0], $plants($summary['statuses'][1]));
         $this->assertSame(['kalawaan_marilao', 'kalawaan_marilao', 'toller', 'toller', 'toller'], array_column($summary['plants'], 'group'));
     }
 

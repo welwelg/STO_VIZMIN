@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * One line of a DR. The same product may repeat, so the line number tells the
@@ -94,6 +95,22 @@ class StoItem extends Model
         $query->where('sto_items.quantity', '>', ShipmentAllocation::query()
             ->selectRaw('coalesce(sum(shipment_allocations.quantity), 0)')
             ->whereColumn('sto_item_id', 'sto_items.id'));
+    }
+
+    /**
+     * The Weeks Cover of several items: one number, or the lowest and highest.
+     *
+     * @param  Collection<int, covariant self>  $items
+     */
+    public static function weeksCoverOf(Collection $items): ?string
+    {
+        $weeks = $items->pluck('weeks_cover')->whereNotNull()->map(fn (string $weeks): float => (float) $weeks);
+
+        return match ($weeks->unique()->count()) {
+            0 => null,
+            1 => (string) $weeks->first(),
+            default => "{$weeks->min()} to {$weeks->max()}",
+        };
     }
 
     public function historyLabel(): string

@@ -92,6 +92,9 @@ All three were fixed in phase 9B.
 - [x] If two people edit the same trip, the second save is stopped
 - [ ] Upcoming, active or closed on monitoring periods, as in section 8 of the workflow
 - [x] Warning on containers with the same CV Ref. in one month, until someone reviews and approves it
+- [x] A ship in the list that moves from the port of origin to the destination, by status
+- [x] The vessel below the CV No. in the list, blank when there is none
+- [x] A tab for each stop of the ship: at port of origin, in transit, at destination port and delivered
 
 ### Phase 5: dispatch plan (done)
 
@@ -206,7 +209,8 @@ This reads the Planner's replenishment Excel file. It is not the SAP upload of p
 
 - [x] Upload an .xlsx file, check the preview, then import
 - [x] Adds products, STOs, DRs, items, and one container for each "# of CV"
-- [x] The booking date is the day of the upload, and the containers are on the dispatch plan at once
+- [x] The booking date and transmittal date are the day of the upload, and the containers are on the dispatch plan at once
+- [x] PLANNED DISPATCH SCHEDULE also fills Plan to dispatch transmittal, and Weeks Cover shows on the items and the STO
 - [x] The same file twice adds nothing
 - [x] One wrong row stops the whole file, with its Excel row number
 - [x] Described in the workflow, including who may use it

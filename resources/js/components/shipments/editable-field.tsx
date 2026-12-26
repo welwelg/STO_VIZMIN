@@ -63,10 +63,14 @@ export function EditableField(props: Props) {
     if (drafts && props.draftKey) {
         const { draftKey, label, type, choices, required } = props;
         const value = drafts.values[draftKey] ?? props.value;
+        // What a blank field shows, such as the Weeks Cover of the items.
+        const placeholder =
+            props.value === '' ? (props.text ?? undefined) : undefined;
 
         return (
             <DraftField
                 {...{ label, type, choices, required, value, draftKey }}
+                placeholder={placeholder}
                 changed={value !== props.value}
                 error={drafts.errors[draftKey]}
                 change={drafts.change}
@@ -170,11 +174,13 @@ function DraftField({
     type = 'text',
     choices,
     required,
+    placeholder,
     changed,
     error,
     draftKey,
     change,
 }: Pick<Props, 'label' | 'value' | 'type' | 'choices' | 'required'> & {
+    placeholder?: string;
     changed: boolean;
     error?: string;
     draftKey: string;
@@ -186,6 +192,7 @@ function DraftField({
     const isDate = type === 'date' || type === 'time';
     const field = {
         value,
+        placeholder,
         'aria-label': label,
         'aria-invalid': !!error,
         'aria-describedby': errorId,

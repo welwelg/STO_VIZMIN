@@ -85,6 +85,37 @@
     --color-logo-sea: var(--logo-sea);
     --color-logo-cargo: var(--logo-cargo);
     --color-logo-tagline: var(--logo-tagline);
+
+    /* The ship of a container: from port to port, and up and down. */
+    --animate-sail: sail 16s linear infinite;
+    --animate-float: float 3s ease-in-out infinite alternate;
+
+    @keyframes sail {
+        from {
+            translate: 0;
+            opacity: 0;
+        }
+
+        10%,
+        90% {
+            opacity: 1;
+        }
+
+        to {
+            translate: 100%;
+            opacity: 0;
+        }
+    }
+
+    @keyframes float {
+        from {
+            transform: rotate(-1.5deg);
+        }
+
+        to {
+            transform: translateY(-1.5px) rotate(1.5deg);
+        }
+    }
 }
 
 :root {

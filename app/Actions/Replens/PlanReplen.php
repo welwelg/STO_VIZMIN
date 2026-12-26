@@ -8,6 +8,7 @@ use App\Models\ShippingLine;
 use App\Models\SourcePlant;
 use App\Models\Sto;
 use App\Models\StoDr;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -21,7 +22,7 @@ use Illuminate\Support\Str;
  * @phpstan-type Note array{message: string, lines: list<string>}
  * @phpstan-type PlannedSto array{
  *     number: string, sourcePlantId: int, sourcePlant: string, destinationId: int, destination: string, branchId: int,
- *     date: string|null, criticalRdd: string|null, drs: list<array{number: string|null, rows: list<ReplenRow>}>
+ *     date: string|null, plannedDispatch: string|null, criticalRdd: string|null, drs: list<array{number: string|null, rows: list<ReplenRow>}>
  * }
  * @phpstan-type PlannedContainer array{rows: list<ReplenRow>, shippingLineId: int|null, requestedLine: string|null, schedule: string|null, remarks: string|null}
  * @phpstan-type Plan array{
@@ -112,6 +113,10 @@ class PlanReplen
                 $this->warnings[__('The date ":date" could not be read, so it stays blank.', ['date' => $date])][] = $row['line'];
             }
 
+            if ($row['unreadWeeks'] !== '') {
+                $this->warnings[__('The Wks Cover ":weeks" is not a number, so it stays blank.', ['weeks' => $row['unreadWeeks']])][] = $row['line'];
+            }
+
             if ($row['dr'] !== '' && $row['dr'] !== $row['writtenDr']) {
                 $this->warnings[__('":written" is read as DR :dr.', ['written' => $row['writtenDr'], 'dr' => $row['dr']])][] = $row['line'];
             }
@@ -177,11 +182,14 @@ class PlanReplen
             $stos[(string) $key] = [
                 'number' => $number,
                 'sourcePlantId' => $plant->id,
-                'sourcePlant' => (string) $plant->getAttribute('name'),
+                'sourcePlant' => $plant->label(),
                 'destinationId' => $destination->id,
                 'destination' => (string) $destination->getAttribute('name'),
                 'branchId' => (int) $destination->getAttribute('branch_id'),
                 'date' => $dates->first(),
+                'plannedDispatch' => $stoRows->pluck('schedule')->filter()->unique()
+                    ->map(fn (string $date): string => CarbonImmutable::parse($date)->format('M j, Y'))
+                    ->implode(', ') ?: null,
                 'criticalRdd' => $stoRows->pluck('remarks')->filter()->unique()->implode("\n") ?: null,
                 'drs' => array_values($stoRows
                     ->groupBy(fn (array $row): string => Str::lower($row['dr']))

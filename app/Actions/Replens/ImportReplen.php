@@ -15,8 +15,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Saves what the preview showed: products, STOs with their DRs and items, and
- * one container without a CV Ref. for each "# of CV". The containers are booked
- * on the day of the upload.
+ * one container without a CV Ref. for each "# of CV". The day of the upload is
+ * the transmittal date of the STOs and the booking date of the containers.
  *
  * @phpstan-import-type Plan from PlanReplen
  * @phpstan-import-type PlannedSto from PlanReplen
@@ -54,7 +54,7 @@ class ImportReplen
             }
 
             $this->addProducts($plan['newProducts']);
-            $itemIds = $this->addStos($plan['stos'], $user);
+            $itemIds = $this->addStos($plan['stos'], $replen, $user);
 
             foreach ($plan['containers'] as $container) {
                 $this->addContainer($container, $itemIds, $month, $replen, $user);
@@ -89,7 +89,7 @@ class ImportReplen
      * @param  list<PlannedSto>  $stos
      * @return array<int|string, int> The id of each new item by its line in the file.
      */
-    private function addStos(array $stos, User $user): array
+    private function addStos(array $stos, ReplenImport $replen, User $user): array
     {
         $codes = [];
 
@@ -111,6 +111,8 @@ class ImportReplen
                 'source_plant_id' => $planned['sourcePlantId'],
                 'destination_id' => $planned['destinationId'],
                 'sto_date' => $planned['date'],
+                'transmittal_date' => $replen->created_at?->toDateString(),
+                'plan_to_dispatch_transmittal' => $planned['plannedDispatch'],
                 ...($user->can(PermissionName::EditCriticalRdd) ? ['critical_rdd' => $planned['criticalRdd']] : []),
             ], array_map(fn (array $dr): array => [
                 'dr_number' => $dr['number'],

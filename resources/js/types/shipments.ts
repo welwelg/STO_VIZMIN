@@ -1,8 +1,11 @@
 export type ShipmentSummary = {
     id: number;
     cvRef: string | null;
+    vessel: string | null;
     stos: string[];
     status: string;
+    /** The status, also after the admin renamed it. */
+    statusCode: string | null;
     /** What someone still has to do, or null. */
     action: string | null;
     /** Another container of its month has the same CV. */

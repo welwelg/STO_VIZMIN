@@ -66,7 +66,7 @@ Planners do not add containers or upload the replen file. Monitoring does that.
 2. Choose the .xlsx file and press **Upload and check**.
 3. Read the preview. If something is wrong, correct the Excel file and upload it again.
 4. Choose the month and press **Import**. Uploading the same file again adds nothing twice.
-5. The containers are now in **STO monitoring** and in the **Dispatch plan**. Their booking date is the day of the upload, and the STO date comes from the file.
+5. The containers are now in **STO monitoring** and in the **Dispatch plan**. The day of the upload is their booking date and the transmittal date of the STOs. Both can still be changed. The STO date and Weeks Cover come from the file, and PLANNED DISPATCH SCHEDULE fills both the dispatch schedule and Plan to dispatch transmittal. What is blank in the file stays blank.
 
 **Add a container by hand**
 

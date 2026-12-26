@@ -74,7 +74,7 @@ class SummarizeDispatch
             'plants' => array_values($plants
                 ->map(fn (SourcePlant $plant): array => [
                     'id' => $plant->id,
-                    'name' => $plant->name,
+                    'name' => $plant->label(),
                     'group' => $plant->plant_group,
                     'quantity' => (int) $loads->where('source_plant_id', $plant->id)->sum('quantity'),
                 ])

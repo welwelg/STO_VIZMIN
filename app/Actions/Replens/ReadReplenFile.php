@@ -16,7 +16,7 @@ use Throwable;
  * system has a place for, wherever they are on the sheet.
  *
  * @phpstan-type ReplenRow array{
- *     line: string, sheet: string, item: string, description: string, quantity: int|null, weeks: string|null, str: string,
+ *     line: string, sheet: string, item: string, description: string, quantity: int|null, weeks: string|null, unreadWeeks: string, str: string,
  *     sto: string, dr: string, writtenDr: string, sources: list<string>, destinations: list<string>, date: string|null,
  *     schedule: string|null, unreadDates: list<string>, remarks: string, notes: list<string>, shippingLine: string, cv: string|null, cvCount: string
  * }
@@ -199,13 +199,17 @@ class ReadReplenFile
             $count = $this->text($sheet, $columns['cv'][0], $start);
             $dates = array_map($this->date(...), ['date' => $first('date'), 'schedule' => $first('schedule')]);
 
+            $weeks = $first('weeks');
+            $hasWeeks = is_numeric($weeks) && (float) $weeks >= 0 && (float) $weeks < 100_000;
+
             $rows[] = [
                 'line' => $namesSheet ? "{$title} {$line}" : (string) $line,
                 'sheet' => $title,
                 'item' => $first('item'),
                 'description' => Str::squish($first('description')),
                 'quantity' => $this->wholeNumber($first('quantity')),
-                'weeks' => is_numeric($first('weeks')) ? (string) round((float) $first('weeks'), 2) : null,
+                'weeks' => $hasWeeks ? (string) round((float) $weeks, 2) : null,
+                'unreadWeeks' => $hasWeeks || $this->isToFollow($weeks) ? '' : $weeks,
                 'str' => $first('str'),
                 'sto' => $first('sto'),
                 'dr' => $this->drNumber($first('dr')),
