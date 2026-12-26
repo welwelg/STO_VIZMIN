@@ -428,6 +428,54 @@ class DispatchPlanTest extends TestCase
         $this->assertSame([], $this->get(route('dispatch.index', ['tab' => 'dispatched']))->assertOk()->inertiaProps('days.data'));
     }
 
+    public function test_the_summary_counts_trips_and_quantity_by_warehouse_status()
+    {
+        $expected = fn (array $booked, array $onsite, array $dispatched): array => [
+            'All' => [$booked[0] + $onsite[0] + $dispatched[0], $booked[1] + $onsite[1] + $dispatched[1]],
+            'NEWLY BOOKED' => $booked, 'ONSITE' => $onsite, 'DISPATCHED' => $dispatched,
+        ];
+        $this->assertSame($expected([0, 0], [0, 0], [0, 0]), $this->summary());
+
+        $this->trip([], stos: 2);
+        $onsite = $this->trip([], destination: 'ILOILO');
+        $moving = $this->trip([]);
+        $delivered = $this->trip([]);
+        $this->patch(route('shipments.update', $onsite), ['version' => 1, 'warehouse_status_id' => WarehouseStatus::where('code', 'ONSITE')->sole()->id])->assertSessionHasNoErrors();
+        $this->patch(route('shipments.update', $moving), ['version' => 1, 'date_dispatched' => self::TODAY])->assertSessionHasNoErrors();
+        $this->patch(route('shipments.update', $delivered), ['version' => 1, 'date_dispatched' => '2026-12-20'])->assertSessionHasNoErrors();
+        $delivered->fresh()->forceFill(['delivered_date' => '2026-12-23'])->save();
+
+        // A trip that is already delivered is still one that was dispatched.
+        $all = $expected([1, 20], [1, 10], [2, 20]);
+        $this->assertSame($all, $this->summary());
+        // The chosen day and tab do not change it.
+        $this->assertSame($all, $this->summary(['tab' => 'dispatched', 'dispatched' => '2026-12-20']));
+
+        $iloilo = $expected([0, 0], [1, 10], [0, 0]);
+        $this->assertSame($iloilo, $this->summary(['destination' => Destination::where('name', 'ILOILO')->sole()->id]));
+        $this->actingAs(User::factory()->create(['branch_id' => $onsite->branch_id])->assignRole('Branch'));
+        $this->assertSame($iloilo, $this->summary());
+    }
+
+    public function test_the_summary_splits_the_quantity_by_source_plant()
+    {
+        $mixed = $this->trip([]);
+        $marilao = $this->trip([], plant: 'Marilao');
+        $marilao->allocations->sole()->update(['shipment_id' => $mixed->id]);
+        $onsite = $this->trip([], plant: 'TFAC');
+        $this->patch(route('shipments.update', $onsite), ['version' => 1, 'warehouse_status_id' => WarehouseStatus::where('code', 'ONSITE')->sole()->id])->assertSessionHasNoErrors();
+        SourcePlant::whereIn('name', ['TFAC', 'IPIC'])->update(['is_active' => false]);
+
+        $summary = $this->get(route('dispatch.index'))->assertOk()->inertiaProps('summary');
+        $plants = fn (array $totals): array => array_column($totals['plants'], 'quantity', 'name');
+
+        // IPIC is not used any more. TFAC is not either, but still has a trip.
+        $this->assertSame(['Kalawaan' => 10, 'Marilao' => 10, 'Pet Plant' => 0, 'TFAC' => 10, 'Innopack' => 0], $plants($summary));
+        $this->assertSame(['Kalawaan' => 10, 'Marilao' => 10, 'Pet Plant' => 0, 'TFAC' => 0, 'Innopack' => 0], $plants($summary['statuses'][0]));
+        $this->assertSame(['Kalawaan' => 0, 'Marilao' => 0, 'Pet Plant' => 0, 'TFAC' => 10, 'Innopack' => 0], $plants($summary['statuses'][1]));
+        $this->assertSame(['kalawaan_marilao', 'kalawaan_marilao', 'toller', 'toller', 'toller'], array_column($summary['plants'], 'group'));
+    }
+
     public function test_a_branch_sees_only_its_own_trips()
     {
         $own = $this->trip(['dispatch_schedule' => self::TODAY]);
@@ -477,6 +525,21 @@ class DispatchPlanTest extends TestCase
         }
 
         return $trip->load('allocations.item.dr.sto');
+    }
+
+    /**
+     * The number of trips and the quantity on each card.
+     *
+     * @param  array<string, string|int>  $filters
+     * @return array<string, array{int, int}>
+     */
+    private function summary(array $filters = []): array
+    {
+        $summary = $this->get(route('dispatch.index', $filters))->assertOk()->inertiaProps('summary');
+
+        return collect([['name' => 'All', ...$summary], ...$summary['statuses']])
+            ->mapWithKeys(fn (array $card): array => [$card['name'] => [$card['total'], $card['quantity']]])
+            ->all();
     }
 
     /**

@@ -79,14 +79,15 @@ All STOs in one container must go to the same branch.
 
 **Dispatch plan of the day**
 
-1. Open **Dispatch plan**. **To dispatch** lists every container that did not leave yet. For the plan of one day, choose the date.
-2. Fill in the plate # and trucker on the line of the container. Each STO # is shown with its DR #. Press the arrow at the end of the line for the call time, remarks, vessel, booking and other details.
-3. Set the status to **ONSITE** when the truck is at the warehouse.
-4. When it leaves, click **Date dispatched** and choose the day in the calendar. The status then changes to **DISPATCHED** by itself.
-5. Press **Save changes** at the bottom. Nothing is saved before that, and the container stays in the list. **Cancel changes** brings back the saved values.
-6. After the save, a dispatched container moves from **To dispatch** to **Dispatched**.
-7. Check **Late** and **No schedule yet** every day.
-8. Press **Print** for a paper copy.
+1. Open **Dispatch plan**. The cards at the top show the containers and quantity at each status at warehouse: NEWLY BOOKED, ONSITE and DISPATCHED, with the quantity of each plant. Press **Tollers** to see Pet Plant, TFAC, Innopack and IPIC one by one. The cards follow the filters, but not the date.
+2. **To dispatch** lists every container that did not leave yet. For the plan of one day, choose the date.
+3. Fill in the plate # and trucker on the line of the container. Each STO # is shown with its DR #. Press the arrow at the end of the line for the call time, remarks, vessel, booking and other details.
+4. Set the status to **ONSITE** when the truck is at the warehouse.
+5. When it leaves, click **Date dispatched** and choose the day in the calendar. The status then changes to **DISPATCHED** by itself.
+6. Press **Save changes** at the bottom. Nothing is saved before that, and the container stays in the list. **Cancel changes** brings back the saved values.
+7. After the save, a dispatched container moves from **To dispatch** to **Dispatched**.
+8. Check **Late** and **No schedule yet** every day.
+9. Press **Print** for a paper copy.
 
 **Track what was dispatched**
 

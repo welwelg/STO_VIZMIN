@@ -103,6 +103,7 @@ All three were fixed in phase 9B.
 - [x] Select several trips, or all on the page, and update them in one save
 - [x] Lists of trips to dispatch, late trips and trips without a schedule
 - [x] Dispatched trips by the day they left, with a tracking date
+- [x] Cards with the trips and quantity at each status at warehouse, by source plant
 - [x] Filters for date, plant, destination and status, and a print layout
 
 ### Phase 6A: vessel dates and statuses (done)

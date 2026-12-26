@@ -11,6 +11,23 @@ export type DispatchFilters = {
     status: string;
 };
 
+type DispatchTotals = {
+    /** The number of containers. */
+    total: number;
+    quantity: number;
+    plants: {
+        id: number;
+        name: string;
+        group: 'kalawaan_marilao' | 'toller';
+        quantity: number;
+    }[];
+};
+
+/** All containers, and those at each status at warehouse. */
+export type DispatchSummary = DispatchTotals & {
+    statuses: (DispatchTotals & { name: string })[];
+};
+
 export type DispatchedDay = {
     date: string;
     trips: number;

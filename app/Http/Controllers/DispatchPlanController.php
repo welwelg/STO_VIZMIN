@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Shipments\ListShipmentChoices;
 use App\Actions\Shipments\ListShipmentFields;
+use App\Actions\Shipments\SummarizeDispatch;
 use App\Actions\Stos\ListStoFields;
 use App\Enums\WarehouseStatusCode;
 use App\Http\Requests\ChangeStoDetailRequest;
@@ -46,6 +47,7 @@ class DispatchPlanController extends Controller
         private ListShipmentFields $listFields,
         private ListShipmentChoices $listChoices,
         private ListStoFields $listStoFields,
+        private SummarizeDispatch $summarize,
     ) {}
 
     public function __invoke(FilterDispatchRequest $request): Response|RedirectResponse
@@ -87,6 +89,7 @@ class DispatchPlanController extends Controller
             'trips' => $isDayList ? null : $list,
             'days' => $isDayList ? $list : null,
             'counts' => $counts,
+            'summary' => $this->summarize->handle($matching()),
             'filters' => $filters,
             'today' => today()->toDateString(),
             'plants' => SourcePlant::choices(SourcePlant::query()),

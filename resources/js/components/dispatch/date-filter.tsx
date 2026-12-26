@@ -48,7 +48,7 @@ export function DateFilter({
     return (
         <div className="grid min-w-0 gap-2">
             <Label htmlFor="date">{label}</Label>
-            <div className="flex gap-1">
+            <div className="flex min-w-0 flex-wrap gap-1">
                 <Button
                     variant="outline"
                     size="icon"
@@ -63,7 +63,7 @@ export function DateFilter({
                     max={past ? today : undefined}
                     value={draft}
                     onChange={(event) => type(event.target.value)}
-                    className="min-w-0"
+                    className="w-auto min-w-0 flex-1 basis-36"
                 />
                 <Button
                     variant="outline"

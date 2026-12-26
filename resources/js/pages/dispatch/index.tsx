@@ -4,6 +4,7 @@ import { DateFilter } from '@/components/dispatch/date-filter';
 import { DispatchList } from '@/components/dispatch/dispatch-list';
 import { DispatchedDays } from '@/components/dispatch/dispatched-days';
 import { DispatchPrint } from '@/components/dispatch/dispatch-print';
+import { DispatchSummary } from '@/components/dispatch/dispatch-summary';
 import { FilterSelect } from '@/components/filter-select';
 import Heading from '@/components/heading';
 import { Pagination } from '@/components/pagination';
@@ -16,6 +17,7 @@ import type {
     Choice,
     DispatchedDay,
     DispatchFilters,
+    DispatchSummary as Summary,
     DispatchTrip,
     Paginated,
 } from '@/types';
@@ -27,6 +29,7 @@ type Props = {
     days: Paginated<DispatchedDay> | null;
     /** The number of trips in each tab. */
     counts: Record<string, number>;
+    summary: Summary;
     filters: DispatchFilters;
     today: string;
     plants: Choice[];
@@ -35,12 +38,13 @@ type Props = {
     dispatchedStatus: string;
 };
 
-const reloaded = ['trips', 'days', 'counts', 'filters'];
+const reloaded = ['trips', 'days', 'counts', 'summary', 'filters'];
 
 export default function DispatchIndex({
     trips,
     days,
     counts,
+    summary,
     filters,
     today,
     plants,
@@ -142,6 +146,8 @@ export default function DispatchIndex({
                         </Button>
                     )}
                 </div>
+
+                <DispatchSummary summary={summary} />
 
                 <div className="grid items-end gap-3 @md:grid-cols-2 @5xl:grid-cols-[auto_repeat(3,minmax(0,14rem))]">
                     {isDispatched ? (
