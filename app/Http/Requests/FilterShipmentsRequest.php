@@ -14,6 +14,14 @@ class FilterShipmentsRequest extends FormRequest
     /** The number of the dashboard that is not one of the report's own trips. */
     public const string CARRIED_OVER = 'carried_over';
 
+    /** The tabs of the list that follow a trip, in the order it travels. */
+    public const array STOPS = [
+        TripFigure::AtOriginPort,
+        TripFigure::InTransit,
+        TripFigure::AtDestinationPort,
+        TripFigure::Delivered,
+    ];
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -24,7 +32,7 @@ class FilterShipmentsRequest extends FormRequest
         return [
             'search' => ['nullable', 'string', 'max:255'],
             'month' => ['nullable', Rule::when($this->input('month') !== self::ALL_MONTHS, ['date_format:Y-m'])],
-            'tab' => ['nullable', 'in:action,way,port,delivered'],
+            'tab' => ['nullable', Rule::in(['action', ...array_column(self::STOPS, 'value')])],
             'destination' => ['nullable', 'integer'],
             'line' => ['nullable', 'integer'],
             'pier' => ['nullable', 'integer'],

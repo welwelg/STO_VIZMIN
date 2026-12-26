@@ -255,6 +255,8 @@ function TripDetails({ trip, choices }: Props) {
                                 {item.description}
                                 <span className="block text-muted-foreground">
                                     {item.code}
+                                    {item.weeksCover &&
+                                        `, weeks cover ${Number(item.weeksCover)}`}
                                 </span>
                             </span>
                             <span className="col-start-1 flex flex-wrap items-center gap-2 @2xl:col-start-2 @2xl:row-start-1">

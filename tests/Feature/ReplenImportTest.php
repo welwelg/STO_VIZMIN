@@ -109,7 +109,44 @@ class ReplenImportTest extends TestCase
 
         foreach ($trips as $trip) {
             $this->assertSame(['Sep 15, 2026', 'Sep 14, 2026'], [$trip['fields']['booking_date']['text'], $trip['stos'][0]['fields']['sto_date']['text']]);
+            $this->assertSame('Sep 15, 2026', $trip['stos'][0]['fields']['transmittal_date']['text']);
+            $this->assertContains('transmittal_date', $trip['editableSto']);
         }
+
+        $sto = Sto::firstWhere('sto_number', 'STO-1');
+        $this->patch(route('stos.details', $sto), ['version' => $sto->version, 'transmittal_date' => '2026-09-16'])->assertSessionHasNoErrors();
+        $this->assertSame('2026-09-16', $sto->fresh()->transmittal_date->format('Y-m-d'));
+    }
+
+    public function test_the_planned_dispatch_and_weeks_cover_of_the_file_are_saved_and_blanks_stay_blank()
+    {
+        $replen = $this->upload([
+            $this->row(['sto' => 'STO-1', 'cv' => 1, 'weeks' => 0.5085]),
+            $this->row(['sto' => 'STO-1', 'weeks' => 5.2371]),
+            $this->row(['sto' => 'STO-1', 'weeks' => null]),
+            $this->row(['sto' => 'STO-2', 'cv' => 1, 'weeks' => 'No stock', 'schedule' => '']),
+            $this->row(['sto' => 'STO-3', 'cv' => 2, 'weeks' => 3, 'schedule' => 46281]),
+            $this->row(['sto' => 'STO-3', 'cv' => 2, 'weeks' => 3, 'schedule' => 46283]),
+        ], merges: ['J2:J4']);
+
+        $preview = $this->get(route('replens.show', $replen))->assertOk();
+        $this->assertContains(['message' => 'The Wks Cover "No stock" is not a number, so it stays blank.', 'lines' => ['5']], $preview->inertiaProps('warningNotes'));
+        $this->assertSame(['Sep 16, 2026', null], array_map(fn (array $group): ?string => $group['stos'][0]['plannedDispatch'], $preview->inertiaProps('containers')));
+        $this->assertSame(['0.51', '5.24', null], array_column($preview->inertiaProps('containers.0.stos.0.items'), 'weeksCover'));
+
+        $this->post(route('replens.import', $replen), ['month' => '2026-09'])->assertSessionHasNoErrors();
+
+        // An STO without a container has them too.
+        $this->assertSame(['Sep 16, 2026', null, 'Sep 16, 2026, Sep 18, 2026'], Sto::orderBy('id')->pluck('plan_to_dispatch_transmittal')->all());
+        $this->assertSame(['0.51', '5.24', null, null, '3.00', '3.00'], StoItem::orderBy('id')->pluck('weeks_cover')->all());
+
+        // The STO shows the lowest and highest of its items, but does not save it.
+        $trips = array_column($this->get(route('dispatch.index'))->assertOk()->inertiaProps('trips.data'), null, 'id');
+        [$first, $second] = Shipment::orderBy('id')->pluck('id')->all();
+        $this->assertSame(['value' => '', 'text' => '0.51 to 5.24'], $trips[$first]['stos'][0]['fields']['weeks_cover']);
+        $this->assertSame(['value' => '', 'text' => null], $trips[$second]['stos'][0]['fields']['weeks_cover']);
+        $this->assertSame(['0.51', '5.24', null], array_column($trips[$first]['items'], 'weeksCover'));
+        $this->assertSame('3', $this->get(route('stos.show', Sto::firstWhere('sto_number', 'STO-3')))->assertOk()->inertiaProps('sto.weeksCover'));
     }
 
     public function test_the_same_file_twice_adds_nothing_and_a_longer_file_adds_only_the_new_stos()

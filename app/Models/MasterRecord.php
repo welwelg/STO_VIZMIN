@@ -46,6 +46,14 @@ abstract class MasterRecord extends Model
     }
 
     /**
+     * What to call this record on the screen.
+     */
+    public function label(): string
+    {
+        return (string) $this->getAttribute('name');
+    }
+
+    /**
      * The records as the options of a select field.
      *
      * @param  Builder<covariant MasterRecord>  $query
@@ -56,7 +64,7 @@ abstract class MasterRecord extends Model
         return array_values($query->orderBy('name')->get()
             ->map(fn (MasterRecord $record): array => [
                 'value' => (string) $record->id,
-                'label' => (string) $record->getAttribute('name'),
+                'label' => $record->label(),
                 'active' => $record->is_active,
             ])->all());
     }

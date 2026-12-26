@@ -233,18 +233,18 @@ Every change records the user, their branch, the time, the field, the old value 
 
 Screen design is on hold, so build plain working screens first. The rules, data and permissions stay the same whichever design is chosen.
 
-| Screen          | Must do                                                                                                                                             |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dashboard       | Show the monthly report below                                                                                                                       |
-| Containers      | List trips, search by STO, DR, CV or item, and open one trip with its STOs. Named STO monitoring in the menu, with a tab for trips that need action |
-| STOs            | List, search, add and edit STOs with their DRs and items                                                                                            |
-| Replen upload   | Upload the Planner’s file, check it and import it. See section 12                                                                                   |
-| Full table      | Show all 35 columns for users who want the Excel layout                                                                                             |
-| Dispatch plan   | Show trips by dispatch date, with their items                                                                                                       |
-| SAP upload      | Upload, preview, decide and confirm                                                                                                                 |
-| Branch arrivals | List what needs a date, and save it                                                                                                                 |
-| Admin           | Manage users, roles, branches, plants, destinations, products, shipping lines, truckers, shipment modes and statuses                                |
-| History         | Read-only list of changes, with filters for user, date and type                                                                                     |
+| Screen          | Must do                                                                                                                                                                                                                                     |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard       | Show the monthly report below                                                                                                                                                                                                               |
+| Containers      | List trips, search by STO, DR, CV or item, and open one trip with its STOs. Named STO monitoring in the menu, with a tab for trips that need action and one for each stop: at port of origin, in transit, at destination port and delivered |
+| STOs            | List, search, add and edit STOs with their DRs and items                                                                                                                                                                                    |
+| Replen upload   | Upload the Planner’s file, check it and import it. See section 12                                                                                                                                                                           |
+| Full table      | Show all 35 columns for users who want the Excel layout                                                                                                                                                                                     |
+| Dispatch plan   | Show trips by dispatch date, with their items                                                                                                                                                                                               |
+| SAP upload      | Upload, preview, decide and confirm                                                                                                                                                                                                         |
+| Branch arrivals | List what needs a date, and save it                                                                                                                                                                                                         |
+| Admin           | Manage users, roles, branches, plants, destinations, products, shipping lines, truckers, shipment modes and statuses                                                                                                                        |
+| History         | Read-only list of changes, with filters for user, date and type                                                                                                                                                                             |
 
 ### Dashboard report
 
@@ -473,7 +473,9 @@ The Planner’s replenishment Excel file adds new STOs, so nobody types them aga
 
 - New products, STOs, DRs and items, with Weeks Cover and STR Ref. per item.
 - One container without a CV Ref. for each “# of CV” cell with a 1. Items beside one merged cell go in the same container.
-- The booking date of each container is the day of the upload. The STO date comes from the file.
+- The day of the upload is the booking date of each container and the Transmittal Date of each STO. Both can still be changed. The STO date comes from the file.
+- PLANNED DISPATCH SCHEDULE becomes the dispatch schedule of the container and the Plan to Dispatch Transmittal of the STO.
+- Weeks Cover is saved per item. An STO without its own shows the lowest and highest of its items. A blank stays blank, and text that is not a number is not saved.
 - The Planner’s remarks become the CRITICAL-RDD. Notes beside the table become the remarks of the container.
 
 ### Rules

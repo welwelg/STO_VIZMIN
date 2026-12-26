@@ -61,10 +61,10 @@ class ShipmentController extends Controller
         $tabs = [
             '' => $matching(),
             'action' => $matching()->needingAction($user),
-            'way' => $matching()->whereNotNull('date_dispatched')->whereNull('ata_port'),
-            'port' => $matching()->whereNotNull('ata_port')->whereNull('delivered_date'),
-            'delivered' => $matching()->whereNotNull('delivered_date'),
         ];
+        foreach (FilterShipmentsRequest::STOPS as $stop) {
+            $tabs[$stop->value] = $matching()->inFigure($stop);
+        }
         $counts = array_map(fn (Builder $query): int => $query->count(), $tabs);
 
         $shipments = $tabs[$filters['tab']]
@@ -83,8 +83,10 @@ class ShipmentController extends Controller
             'shipments' => $shipments->through(fn (Shipment $shipment): array => [
                 'id' => $shipment->id,
                 'cvRef' => $shipment->cv_ref,
+                'vessel' => $shipment->vessel,
                 'stos' => $shipment->allocations->pluck('item.dr.sto.sto_number')->unique()->values(),
                 'status' => $shipment->overallStatus?->name,
+                'statusCode' => $shipment->overallStatus?->code,
                 'action' => $shipment->actionNeeded($user),
                 'cvToReview' => $toReview->contains($shipment->id),
                 'carriedFrom' => $this->carriedFrom($shipment, $month),
@@ -228,7 +230,7 @@ class ShipmentController extends Controller
             'figure' => $report['figure'] === FilterShipmentsRequest::CARRIED_OVER
                 ? __('Carried over into :month', ['month' => MonitoringPeriod::label($month ?? now()->format('Y-m'))])
                 : TripFigure::from($report['figure'])->label(),
-            'plants' => SourcePlant::query()->whereKey($report['plants'])->orderBy('id')->pluck('name')->implode(', '),
+            'plants' => SourcePlant::query()->whereKey($report['plants'])->orderBy('id')->get()->map(fn (SourcePlant $plant): string => $plant->label())->implode(', '),
             'destinations' => Destination::query()->visibleTo($user)->whereKey($report['destinations'])->orderBy('name')->pluck('name')->implode(', '),
             'trips' => $trips->count(),
             'quantity' => (int) ShipmentAllocation::query()->whereIn('shipment_id', $trips->select('id'))->sum('quantity'),
@@ -274,9 +276,9 @@ class ShipmentController extends Controller
                     'number' => $sto->sto_number,
                     'version' => $sto->version,
                     'loadType' => $loaded->first()->load_type,
-                    'sourcePlant' => $sto->sourcePlant?->name,
+                    'sourcePlant' => $sto->sourcePlant?->label(),
                     'destination' => $sto->destination?->name,
-                    'fields' => $this->listStoFields->handle($sto),
+                    'fields' => $this->listStoFields->handle($sto, $loaded->pluck('item')),
                     'drs' => $loaded->pluck('item.dr')->unique('id')
                         ->map(fn (StoDr $dr): array => ['id' => $dr->id, 'number' => $dr->dr_number])
                         ->values(),

@@ -21,6 +21,7 @@ export type StoItem = {
     line: number;
     product: StoProduct;
     quantity: number;
+    weeksCover: string | null;
 };
 
 export type StoDr = {

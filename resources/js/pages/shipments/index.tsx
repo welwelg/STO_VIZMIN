@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ChevronRight, FileUp, Plus } from 'lucide-react';
+import { ChevronRight, FileUp, Plus, Ship } from 'lucide-react';
 import type { FilterOption } from '@/components/filter-select';
 import { FilterSelect } from '@/components/filter-select';
 import Heading from '@/components/heading';
@@ -7,6 +7,7 @@ import { Pagination } from '@/components/pagination';
 import { SearchInput } from '@/components/search-input';
 import { CountTabs } from '@/components/shipments/count-tabs';
 import { LiveUpdates } from '@/components/shipments/live-updates';
+import { ShipmentRoute } from '@/components/shipments/shipment-route';
 import { ViewSwitch } from '@/components/shipments/view-switch';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -43,8 +44,9 @@ type Props = {
 const tabs = [
     { value: '', label: 'All' },
     { value: 'action', label: 'Needs action' },
-    { value: 'way', label: 'On the way' },
-    { value: 'port', label: 'At port' },
+    { value: 'at_origin_port', label: 'At port of origin' },
+    { value: 'in_transit', label: 'In transit to destination port' },
+    { value: 'at_destination_port', label: 'At destination port' },
     { value: 'delivered', label: 'Delivered' },
 ];
 
@@ -211,10 +213,13 @@ export default function ShipmentsIndex({
                         <div>
                             <div
                                 aria-hidden="true"
-                                className="hidden grid-cols-[13rem_minmax(0,1fr)_13rem_1rem] gap-5 px-5 pb-2 text-sm text-muted-foreground @3xl:grid"
+                                className="hidden grid-cols-[13rem_minmax(0,1fr)_13rem_1rem] gap-5 px-5 pb-2 text-sm text-muted-foreground @3xl:grid @min-[60rem]:grid-cols-[11rem_minmax(0,1fr)_18rem_13rem_1rem]"
                             >
-                                <span>CV No.</span>
+                                <span>CV No. and vessel</span>
                                 <span>STOs inside</span>
+                                <span className="hidden @min-[60rem]:block">
+                                    Journey
+                                </span>
                                 <span>Status</span>
                             </div>
                             <ul className="grid gap-2">
@@ -246,12 +251,28 @@ function ShipmentRow({ shipment }: { shipment: ShipmentSummary }) {
     return (
         <Link
             href={show(shipment.id)}
-            className="grid min-h-16 grid-cols-[minmax(0,1fr)_1rem] items-center gap-x-5 gap-y-2 rounded-xl border bg-card px-5 py-3 hover:border-vessel hover:bg-vessel-soft/30 @3xl:grid-cols-[13rem_minmax(0,1fr)_13rem_1rem]"
+            className="grid min-h-16 grid-cols-[minmax(0,1fr)_1rem] items-center gap-x-5 gap-y-2 rounded-xl border bg-card px-5 py-3 hover:border-vessel hover:bg-vessel-soft/30 @3xl:grid-cols-[13rem_minmax(0,1fr)_13rem_1rem] @min-[60rem]:grid-cols-[11rem_minmax(0,1fr)_18rem_13rem_1rem]"
         >
             <span className="grid min-w-0">
-                <span className="text-lg font-semibold wrap-anywhere">
-                    {shipment.cvRef ?? 'No CV yet'}
+                <span className="text-sm wrap-anywhere">
+                    {shipment.cvRef ? (
+                        <span className="font-semibold">{shipment.cvRef}</span>
+                    ) : (
+                        <span className="text-muted-foreground">No CV yet</span>
+                    )}
                 </span>
+                {shipment.vessel && (
+                    <span className="flex min-w-0 items-start gap-1 text-xs text-muted-foreground">
+                        <Ship
+                            aria-hidden="true"
+                            className="mt-0.5 size-3 shrink-0"
+                        />
+                        <span className="min-w-0 wrap-anywhere">
+                            <span className="sr-only">Vessel </span>
+                            {shipment.vessel}
+                        </span>
+                    </span>
+                )}
                 {shipment.carriedFrom && (
                     <span className="text-xs text-muted-foreground">
                         Carried over from {shipment.carriedFrom}
@@ -269,7 +290,11 @@ function ShipmentRow({ shipment }: { shipment: ShipmentSummary }) {
                     </span>
                 ))}
             </span>
-            <span className="col-start-1 grid justify-items-start gap-1 @3xl:col-start-auto">
+            <ShipmentRoute
+                shipment={shipment}
+                className="col-start-1 max-w-80 @3xl:col-span-2 @3xl:col-start-2 @3xl:row-start-2 @min-[60rem]:col-span-1 @min-[60rem]:col-start-3 @min-[60rem]:row-start-1"
+            />
+            <span className="col-start-1 grid justify-items-start gap-1 @3xl:col-start-3 @3xl:row-start-1 @min-[60rem]:col-start-4">
                 <Badge variant="outline">{shipment.status}</Badge>
                 {shipment.action && (
                     <span className="text-xs font-medium text-red-700 dark:text-red-400">
@@ -284,7 +309,7 @@ function ShipmentRow({ shipment }: { shipment: ShipmentSummary }) {
             </span>
             <ChevronRight
                 aria-hidden="true"
-                className="col-start-2 row-span-3 row-start-1 size-4 text-muted-foreground @3xl:col-start-auto @3xl:row-span-1"
+                className="col-start-2 row-start-1 row-end-5 size-4 text-muted-foreground @3xl:col-start-4 @3xl:row-end-auto @min-[60rem]:col-start-5"
             />
         </Link>
     );

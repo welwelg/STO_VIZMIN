@@ -50,6 +50,7 @@ export type DispatchTrip = Omit<EditableTrip, 'stos'> & {
         description: string;
         sto: string;
         dr: string | null;
+        weeksCover: string | null;
         quantity: number;
     }[];
 };

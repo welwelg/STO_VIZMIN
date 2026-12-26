@@ -176,7 +176,7 @@ class DispatchPlanController extends Controller
             'version' => $shipment->version,
             'cvRef' => $shipment->cv_ref,
             'status' => $shipment->overallStatus?->name,
-            'plants' => $stos->pluck('sourcePlant.name')->unique()->values(),
+            'plants' => $stos->map(fn (Sto $sto): ?string => $sto->sourcePlant?->label())->unique()->values(),
             'destinations' => $stos->pluck('destination.name')->unique()->values(),
             'quantity' => (int) $shipment->allocations->sum('quantity'),
             'fields' => Arr::except($this->listFields->handle($shipment), self::LATER_FIELDS),
@@ -186,7 +186,7 @@ class DispatchPlanController extends Controller
                 'id' => $sto->id,
                 'number' => $sto->sto_number,
                 'version' => $sto->version,
-                'fields' => $this->listStoFields->handle($sto),
+                'fields' => $this->listStoFields->handle($sto, $shipment->allocations->pluck('item')->where('dr.sto_id', $sto->id)),
                 'drs' => $drs->where('sto_id', $sto->id)
                     ->map(fn (StoDr $dr): array => ['id' => $dr->id, 'number' => $dr->dr_number])
                     ->values(),
@@ -197,6 +197,7 @@ class DispatchPlanController extends Controller
                 'description' => $allocation->item?->product?->description,
                 'sto' => $allocation->item?->dr?->sto?->sto_number,
                 'dr' => $allocation->item?->dr?->dr_number,
+                'weeksCover' => $allocation->item?->weeks_cover,
                 'quantity' => $allocation->quantity,
             ]),
         ];

@@ -6,6 +6,7 @@ use App\Enums\LoadType;
 use App\Models\Activity;
 use App\Models\Branch;
 use App\Models\Destination;
+use App\Models\OverallStatus;
 use App\Models\Product;
 use App\Models\Shipment;
 use App\Models\ShipmentAllocation;
@@ -471,17 +472,36 @@ class ShipmentManagementTest extends TestCase
         $late->update($dates);
 
         $this->assertSame([$late->id, $ids[4], $ids[3], $ids[0]], $this->listed(['tab' => 'action']));
-        $this->assertSame([$ids[2], $ids[1]], $this->listed(['tab' => 'way']));
-        $this->assertSame([$ids[4], $ids[3]], $this->listed(['tab' => 'port']));
+        $this->assertSame([$ids[1]], $this->listed(['tab' => 'at_origin_port']));
+        $this->assertSame([$ids[2]], $this->listed(['tab' => 'in_transit']));
+        $this->assertSame([$ids[4], $ids[3]], $this->listed(['tab' => 'at_destination_port']));
         $this->assertSame([$late->id, $ids[5]], $this->listed(['tab' => 'delivered']));
 
         $props = $this->get(route('shipments.index'))->inertiaProps();
-        $this->assertSame(['' => 7, 'action' => 4, 'way' => 2, 'port' => 2, 'delivered' => 2], $props['counts']);
+        $this->assertSame(['' => 7, 'action' => 4, 'at_origin_port' => 1, 'in_transit' => 1, 'at_destination_port' => 2, 'delivered' => 2], $props['counts']);
         $this->assertCount(4, array_filter(array_column($props['shipments']['data'], 'action')));
 
         $this->actingAs($this->cebuUser);
         $this->assertSame([$ids[4], $ids[3]], $this->listed(['tab' => 'action']));
         $this->assertCount(2, array_filter(array_column($this->get(route('shipments.index'))->inertiaProps('shipments.data'), 'action')));
+    }
+
+    public function test_the_list_gives_the_status_code_after_the_admin_renamed_the_status()
+    {
+        $shipment = $this->createTrip([[$this->item(10), 10]]);
+        $this->patch(route('shipments.update', $shipment), ['version' => 1, 'date_dispatched' => today()->toDateString(), 'atd' => today()->toDateString()])->assertSessionHasNoErrors();
+        OverallStatus::where('code', 'IN_TRANSIT')->update(['name' => 'AT SEA']);
+
+        $row = $this->get(route('shipments.index', ['month' => 'all']))->assertOk()->inertiaProps('shipments.data.0');
+        $this->assertSame(['AT SEA', 'IN_TRANSIT'], [$row['status'], $row['statusCode']]);
+    }
+
+    public function test_the_list_shows_the_vessel_of_a_container_and_leaves_it_blank_without_one()
+    {
+        $this->change($this->createTrip([[$this->item(10), 10]]), ['vessel' => 'MCC Cebu']);
+        $this->createTrip([[$this->item(10), 10]]);
+
+        $this->assertSame([null, 'MCC Cebu'], array_column($this->get(route('shipments.index'))->inertiaProps('shipments.data'), 'vessel'));
     }
 
     public function test_an_unfinished_trip_is_carried_over_until_it_is_delivered()
@@ -670,7 +690,7 @@ class ShipmentManagementTest extends TestCase
         }
 
         $this->assertSame([
-            'figure' => 'Dispatched', 'plants' => 'Marilao', 'destinations' => 'ADSIA CEBU', 'trips' => 1, 'quantity' => 150,
+            'figure' => 'Dispatched', 'plants' => 'Marilao (NL01)', 'destinations' => 'ADSIA CEBU', 'trips' => 1, 'quantity' => 150,
         ], $open(['figure' => 'dispatched', 'plants' => [$marilao], 'destinations' => [$lines[0]['destinationId']]]));
         $this->assertSame([$carried->id], $this->listed(['month' => '2026-12', 'figure' => 'carried_over']));
         $this->assertCount(1, $this->listed(['month' => '2026-12', 'figure' => 'dispatched', 'tab' => 'delivered']));

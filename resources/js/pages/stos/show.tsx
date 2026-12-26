@@ -150,6 +150,12 @@ function DrItems({ dr }: { dr: StoDr }) {
                                     <p className="text-muted-foreground">
                                         {item.product.description}
                                     </p>
+                                    {item.weeksCover && (
+                                        <p className="text-muted-foreground">
+                                            Weeks cover{' '}
+                                            {Number(item.weeksCover)}
+                                        </p>
+                                    )}
                                 </TableCell>
                                 <TableCell className="pr-4 text-right tabular-nums">
                                     {item.quantity.toLocaleString('en-US')}

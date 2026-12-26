@@ -37,7 +37,7 @@ class StoController extends Controller
 
         $stos = Sto::query()
             ->visibleTo($request->user())
-            ->with(['sourcePlant:id,name', 'destination:id,name', 'drs:id,sto_id,dr_number'])
+            ->with(['sourcePlant:id,name,code', 'destination:id,name', 'drs:id,sto_id,dr_number'])
             ->withCount('items')
             ->withSum('items', 'quantity')
             ->when($filters['month'] !== '', fn (Builder $query) => $query->inMonth($filters['month']))
@@ -61,7 +61,7 @@ class StoController extends Controller
             'stos' => $stos->through(fn (Sto $sto): array => [
                 'id' => $sto->id,
                 'number' => $sto->sto_number,
-                'sourcePlant' => $sto->sourcePlant?->name,
+                'sourcePlant' => $sto->sourcePlant?->label(),
                 'destination' => $sto->destination?->name,
                 'date' => $sto->sto_date?->format('M j, Y'),
                 'drs' => $sto->drs->map(fn (StoDr $dr): ?string => $dr->dr_number),
@@ -80,14 +80,15 @@ class StoController extends Controller
     {
         Gate::authorize('view', $sto);
 
-        $sto->load(['sourcePlant:id,name', 'destination:id,name,branch_id', 'destination.branch:id,name']);
+        $sto->load(['sourcePlant:id,name,code', 'destination:id,name,branch_id', 'destination.branch:id,name']);
 
         return Inertia::render('stos/show', [
             'sto' => [
                 ...$this->details($sto),
-                'sourcePlant' => $sto->sourcePlant?->name,
+                'sourcePlant' => $sto->sourcePlant?->label(),
                 'destination' => $sto->destination?->name,
                 'branch' => $sto->destination?->branch?->name,
+                'weeksCover' => $sto->weeks_cover ?? StoItem::weeksCoverOf($sto->drs->flatMap->items),
                 'stoDate' => $sto->sto_date?->format('M j, Y'),
                 'transmittalDate' => $sto->transmittal_date?->format('M j, Y'),
             ],
@@ -203,6 +204,7 @@ class StoController extends Controller
                     'line' => $item->line_number,
                     'product' => $item->product ? $this->productOption($item->product) : null,
                     'quantity' => $item->quantity,
+                    'weeksCover' => $item->weeks_cover,
                 ]),
             ]),
         ];

@@ -84,7 +84,7 @@ class ListTableRows
             TableColumn::Sto => $sto?->sto_number,
             TableColumn::Dr => $item->dr?->dr_number,
             TableColumn::Quantity => $item->tableAllocation->quantity ?? $item->quantity,
-            TableColumn::Plant => $sto?->sourcePlant?->name,
+            TableColumn::Plant => $sto?->sourcePlant?->label(),
             TableColumn::Destination => $sto?->destination?->name,
             TableColumn::Line => $trip?->shippingLine?->name,
             TableColumn::Cv => $trip?->cv_ref,
