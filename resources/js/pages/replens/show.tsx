@@ -44,6 +44,13 @@ type Container = Group & {
     requestedLine: string | null;
     schedule: string | null;
     remarks: string | null;
+    /** Only a loading plan has these. */
+    bookingDate: string | null;
+    trucker: string | null;
+    plate: string | null;
+    mode: string | null;
+    status: string | null;
+    callTime: string | null;
 };
 
 type Props = {
@@ -86,12 +93,12 @@ export default function ReplenShow({
 
     return (
         <>
-            <Head title="Check replen" />
+            <Head title="Check the file" />
 
             <div className="@container flex min-w-0 flex-1 flex-col gap-4 p-4">
                 <div className="wrap-anywhere [&>header]:mb-0">
                     <Heading
-                        title="Check replen"
+                        title="Check the file"
                         description={`${replen.fileName}${replen.sheets.length > 0 ? `, sheet ${replen.sheets.join(' and ')}` : ''}. Nothing is saved yet.`}
                     />
                 </div>
@@ -149,12 +156,25 @@ export default function ReplenShow({
                             group={container}
                             remarks={container.remarks}
                             details={[
-                                `Booking and transmittal date: ${replen.bookingDate}`,
-                                (container.shippingLine ||
-                                    container.requestedLine) &&
-                                    `Shipping line: ${container.shippingLine ?? `${container.requestedLine} (kept as a note)`}`,
+                                container.bookingDate
+                                    ? `Booking date: ${container.bookingDate}. Transmittal date: ${replen.bookingDate}`
+                                    : `Booking and transmittal date: ${replen.bookingDate}`,
+                                container.shippingLine &&
+                                    `Shipping line: ${container.shippingLine}`,
+                                container.requestedLine &&
+                                    `Shipping line in the file: ${container.requestedLine} (kept as a note)`,
+                                container.trucker &&
+                                    `Trucker: ${container.trucker}`,
+                                container.plate &&
+                                    `Plate #: ${container.plate}`,
                                 container.schedule &&
                                     `Dispatch schedule: ${container.schedule}`,
+                                container.callTime &&
+                                    `Call time: ${container.callTime}`,
+                                container.mode &&
+                                    `Shipment mode: ${container.mode}`,
+                                container.status &&
+                                    `Status at warehouse: ${container.status}`,
                             ]
                                 .filter(Boolean)
                                 .join('. ')}

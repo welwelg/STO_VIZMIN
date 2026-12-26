@@ -9,7 +9,10 @@ use App\Http\Requests\ImportReplenRequest;
 use App\Http\Requests\UploadReplenRequest;
 use App\Models\MonitoringPeriod;
 use App\Models\ReplenImport;
+use App\Models\ShipmentMode;
 use App\Models\ShippingLine;
+use App\Models\Trucker;
+use App\Models\WarehouseStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
@@ -75,7 +78,10 @@ class ReplenController extends Controller
         }
 
         $plan = $replen->readFile($planReplen->handle(...));
-        $month = substr((string) max(['', ...array_filter(array_column($plan['stos'], 'date'))]), 0, 7) ?: now()->format('Y-m');
+        // A loading plan has no STO date, so its booking date gives the month.
+        $dates = array_filter(array_column($plan['stos'], 'date'))
+            ?: array_filter(array_column(array_column($plan['containers'], 'details'), 'booking_date'));
+        $month = substr((string) max(['', ...$dates]), 0, 7) ?: now()->format('Y-m');
 
         return Inertia::render('replens/show', [
             'replen' => ['id' => $replen->id, 'fileName' => $replen->file_name, 'sheets' => $plan['sheets'], 'bookingDate' => $replen->created_at?->format('M j, Y')],
@@ -124,6 +130,10 @@ class ReplenController extends Controller
     private function containers(array $plan): array
     {
         $lines = ShippingLine::query()->pluck('name', 'id');
+        $truckers = Trucker::query()->pluck('name', 'id');
+        $modes = ShipmentMode::query()->pluck('name', 'id');
+        $statuses = WarehouseStatus::query()->pluck('name', 'id');
+        $time = fn (?string $time): ?string => $time === null ? null : CarbonImmutable::parse($time)->format('g:i A');
 
         return array_map(fn (array $container): array => [
             ...$this->group($container['rows'], $plan),
@@ -131,6 +141,17 @@ class ReplenController extends Controller
             'requestedLine' => $container['requestedLine'],
             'schedule' => $container['schedule'] === null ? null : CarbonImmutable::parse($container['schedule'])->format('M j, Y'),
             'remarks' => $container['remarks'],
+            'bookingDate' => isset($container['details']['booking_date'])
+                ? CarbonImmutable::parse($container['details']['booking_date'])->format('M j, Y')
+                : null,
+            'trucker' => $truckers->get($container['details']['trucker_id'] ?? null),
+            'plate' => $container['details']['plate_number'] ?? null,
+            'mode' => $modes->get($container['details']['shipment_mode_id'] ?? null),
+            'status' => $statuses->get($container['details']['warehouse_status_id'] ?? null),
+            'callTime' => implode(' to ', array_filter([
+                $time($container['details']['call_time_from'] ?? null),
+                $time($container['details']['call_time_to'] ?? null),
+            ])) ?: null,
         ], $plan['containers']);
     }
 

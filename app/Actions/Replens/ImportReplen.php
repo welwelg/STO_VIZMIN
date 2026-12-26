@@ -149,10 +149,8 @@ class ImportReplen
             'booking_date' => $replen->created_at?->toDateString(),
             'dispatch_schedule' => $container['schedule'],
             'remarks' => $container['remarks'],
-            // A line the system does not know, such as "Regular", is not lost.
-            'notes' => $requested !== null && $container['shippingLineId'] === null
-                ? __('Requested shipping line: :line', ['line' => $requested])
-                : null,
+            'notes' => $requested === null ? null : __('Requested shipping line: :line', ['line' => $requested]),
+            ...$container['details'],
         ], array_map(fn (array $row): array => [
             'item_id' => $itemIds[$row['line']],
             'quantity' => (int) $row['quantity'],

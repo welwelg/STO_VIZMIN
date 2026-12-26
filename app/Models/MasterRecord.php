@@ -33,6 +33,15 @@ abstract class MasterRecord extends Model
     ];
 
     /**
+     * How a name or code is compared with what people write in files, so
+     * "PIER TO PIER" and "PETPLANT" are found too.
+     */
+    public static function fileKey(string $written): string
+    {
+        return Str::lower((string) preg_replace('/[^\pL\pN]+/u', '', $written));
+    }
+
+    /**
      * What a new form may choose from: active records, and the one already
      * saved on the record being edited, even if it was deactivated since.
      */

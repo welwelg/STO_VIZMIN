@@ -41,7 +41,7 @@ trait ReadsExcelCells
     }
 
     /**
-     * "TO FOLLOW" is no number yet, and "82553612 (PARTIAL DR)" is still DR
+     * "TO FOLLOW" or "TF" is no number yet, and "82553612 (PARTIAL DR)" is still DR
      * 82553612.
      */
     private function drNumber(string $written): string
@@ -53,6 +53,6 @@ trait ReadsExcelCells
 
     private function isToFollow(string $text): bool
     {
-        return preg_match('/^(dr |cv )?(to follow|tba|tbf|n\/?a|-+)$/i', $text) === 1;
+        return preg_match('/^(dr |cv )?(to follow|tf|tba|tbf|n\/?a|-+)$/i', $text) === 1;
     }
 }

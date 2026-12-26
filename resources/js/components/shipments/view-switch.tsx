@@ -2,18 +2,24 @@ import { Link, usePage } from '@inertiajs/react';
 import { cn } from '@/lib/utils';
 import { index, table } from '@/routes/shipments';
 
-/** Switches between the list and the full table, and keeps search and month. */
+/** Switches between the list and the full table, and keeps the search, month and destination. */
 export function ViewSwitch({
     current,
     search,
     month,
+    destination,
 }: {
     current: 'list' | 'table';
     search: string;
     month: string;
+    destination: string;
 }) {
     const { permissions } = usePage().props.auth;
-    const query = { month, ...(search && { search }) };
+    const query = {
+        month,
+        ...(search && { search }),
+        ...(destination && { destination }),
+    };
 
     const views = [
         {

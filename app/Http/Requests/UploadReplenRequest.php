@@ -29,7 +29,7 @@ class UploadReplenRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'file.required' => __('Choose the replen Excel file.'),
+            'file.required' => __('Choose the replen or loading plan Excel file.'),
             'file.extensions' => __('Upload an .xlsx file. Open other files in Excel and save them as .xlsx first.'),
             'file.uploaded' => __('This file is larger than the server accepts now, which is :size. Ask the admin to raise upload_max_filesize in php.ini.', ['size' => ini_get('upload_max_filesize')]),
             'file.max' => __('The file can be at most 10 MB.'),

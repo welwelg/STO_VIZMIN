@@ -17,6 +17,7 @@ import { index as replens } from '@/routes/replens';
 import { dashboard } from '@/routes';
 import { create, index, show } from '@/routes/shipments';
 import type {
+    Choice,
     Paginated,
     ReportFigure,
     ShipmentFilters,
@@ -37,6 +38,7 @@ type Props = {
         quantity: number;
     } | null;
     months: FilterOption[];
+    destinations: Choice[];
     canCreate: boolean;
     /** Whether this user may upload the Planner's file. */
     canUpload: boolean;
@@ -59,19 +61,21 @@ export default function ShipmentsIndex({
     filters,
     report,
     months,
+    destinations,
     canCreate,
     canUpload,
 }: Props) {
-    const { search, month, tab } = filters;
+    const { search, month, tab, destination } = filters;
 
     const urlFor = (change: Partial<ShipmentFilters>) => {
-        const next = { search, month, tab, ...change };
+        const next = { search, month, tab, destination, ...change };
 
         return index.url({
             query: {
                 month: next.month,
                 ...(next.tab && { tab: next.tab }),
                 ...(next.search && { search: next.search }),
+                ...(next.destination && { destination: next.destination }),
                 ...(filters.figure && {
                     figure: filters.figure,
                     plants: filters.plants,
@@ -98,6 +102,7 @@ export default function ShipmentsIndex({
                             current="list"
                             search={search}
                             month={month}
+                            destination={destination}
                         />
                         {canUpload && (
                             <Button variant="outline" asChild>
@@ -146,6 +151,28 @@ export default function ShipmentsIndex({
                             }
                         />
                     </div>
+                    {destinations.length > 1 && (
+                        <div className="w-full @md:w-56">
+                            <FilterSelect
+                                id="destination"
+                                label="Destination"
+                                everything="All destinations"
+                                options={destinations}
+                                value={destination}
+                                onChange={(next) =>
+                                    router.get(
+                                        urlFor({ destination: next }),
+                                        {},
+                                        {
+                                            only: reloaded,
+                                            preserveState: true,
+                                            preserveScroll: true,
+                                        },
+                                    )
+                                }
+                            />
+                        </div>
+                    )}
                 </div>
 
                 {report && (
@@ -197,8 +224,8 @@ export default function ShipmentsIndex({
                 {shipments.data.length === 0 ? (
                     <div className="grid justify-items-center gap-3 rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
                         <p>
-                            {search
-                                ? 'No containers here match your search.'
+                            {search || destination
+                                ? 'No containers here match your search and filter.'
                                 : 'No containers here yet.'}
                         </p>
                         {search && month !== 'all' && (
@@ -217,7 +244,7 @@ export default function ShipmentsIndex({
                                 className="hidden grid-cols-[13rem_minmax(0,1fr)_13rem_1rem] gap-5 px-5 pb-2 text-sm text-muted-foreground @3xl:grid @min-[60rem]:grid-cols-[11rem_minmax(0,1fr)_18rem_13rem_1rem]"
                             >
                                 <span>CV No. and vessel</span>
-                                <span>STOs inside, with DR</span>
+                                <span>Destination and STOs</span>
                                 <span className="hidden @min-[60rem]:block">
                                     Journey
                                 </span>
@@ -249,6 +276,10 @@ ShipmentsIndex.layout = {
 };
 
 function ShipmentRow({ shipment }: { shipment: ShipmentSummary }) {
+    const destinations = [
+        ...new Set(shipment.stos.map((sto) => sto.destination)),
+    ];
+
     return (
         <Link
             href={show(shipment.id)}
@@ -270,18 +301,30 @@ function ShipmentRow({ shipment }: { shipment: ShipmentSummary }) {
                 )}
             </span>
             <span className="col-start-1 grid min-w-0 gap-1.5 @3xl:col-start-auto">
-                {shipment.stos.map(({ number, drs }) => (
-                    <span
-                        key={number}
-                        className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5"
-                    >
-                        <span className="rounded-md bg-vessel-soft px-2.5 py-0.5 text-sm wrap-anywhere tabular-nums">
-                            <span className="sr-only">STO </span>
-                            {number}
+                {destinations.map((destination) => (
+                    <span key={destination} className="grid min-w-0 gap-1">
+                        <span className="text-sm wrap-anywhere">
+                            {destination}
                         </span>
-                        <span className="min-w-0 text-xs wrap-anywhere text-muted-foreground tabular-nums">
-                            DR {drs.map((dr) => dr ?? 'to follow').join(', ')}
-                        </span>
+                        {shipment.stos
+                            .filter((sto) => sto.destination === destination)
+                            .map(({ number, drs }) => (
+                                <span
+                                    key={number}
+                                    className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5"
+                                >
+                                    <span className="rounded-md bg-vessel-soft px-2.5 py-0.5 text-sm wrap-anywhere tabular-nums">
+                                        <span className="sr-only">STO </span>
+                                        {number}
+                                    </span>
+                                    <span className="min-w-0 text-xs wrap-anywhere text-muted-foreground tabular-nums">
+                                        DR{' '}
+                                        {drs
+                                            .map((dr) => dr ?? 'to follow')
+                                            .join(', ')}
+                                    </span>
+                                </span>
+                            ))}
                     </span>
                 ))}
             </span>

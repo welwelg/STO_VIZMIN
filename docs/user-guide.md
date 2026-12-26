@@ -20,7 +20,7 @@ Short steps for each role. Your account can have more than one role, and you onl
 **Find a container**
 
 1. Open **STO monitoring**.
-2. Type an STO #, DR #, CV Ref. or item code. Spaces and hyphens in a CV do not matter.
+2. Type an STO #, DR #, CV Ref. or item code. Spaces and hyphens in a CV do not matter. Choose a **Destination** to see only its containers.
 3. If it is not there, press **Search all months**.
 4. Press the CV No. to open the container.
 
@@ -60,13 +60,15 @@ Planners do not add containers or upload the replen file. Monitoring does that.
 
 ## Monitoring
 
-**Upload the replen file**
+**Upload the replen file or a toller's loading plan**
 
 1. Open **STO monitoring** and press **Upload replen**.
 2. Choose the .xlsx file and press **Upload and check**.
 3. Read the preview. If something is wrong, correct the Excel file and upload it again.
 4. Choose the month and press **Import**. Uploading the same file again adds nothing twice.
 5. The containers are now in **STO monitoring** and in the **Dispatch plan**. The day of the upload is their booking date and the transmittal date of the STOs. Both can still be changed. The STO date and Weeks Cover come from the file, and PLANNED DISPATCH SCHEDULE fills both the dispatch schedule and Plan to dispatch transmittal. What is blank in the file stays blank.
+
+The loading plans of IPIC, TFAC, MAIN-INNO and PTC are uploaded the same way. Each 1 under **# of trips** is one container. The shipping line, trucker, plate #, booking date, shipment mode, call time and remarks also come from the file. These files have no STO date, so enter it later on the **Dispatch plan**. Items with 0 quantity and CV references written below the table are not added. Enter the **CV Ref.** on the **Dispatch plan**.
 
 **Add a container by hand**
 

@@ -20,6 +20,17 @@ class SourcePlant extends MasterRecord
     use HasFactory;
 
     /**
+     * What the files of the tollers also call a plant, with the code or name it
+     * has in Master data.
+     */
+    public const array FILE_NAMES = [
+        'PTC' => ['CB01', 'Pet Plant'],
+        'MAIN-INNO' => ['TG01', 'Innopack'],
+        'MAIN WHSE' => ['TG01', 'Innopack'],
+        'INNOPACK/MAIN WHSE' => ['TG01', 'Innopack'],
+    ];
+
+    /**
      * With its plant code, such as "Marilao (NL01)".
      */
     public function label(): string

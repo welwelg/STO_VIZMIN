@@ -11,6 +11,7 @@ use App\Models\ShippingLine;
 use App\Models\Sto;
 use App\Models\StoDr;
 use App\Models\StoItem;
+use App\Models\Trucker;
 use App\Models\User;
 use Database\Seeders\BranchSeeder;
 use Database\Seeders\MasterDataSeeder;
@@ -28,6 +29,12 @@ use Tests\TestCase;
 class ReplenImportTest extends TestCase
 {
     use RefreshDatabase;
+
+    /** The titles of the loading plan of a toller. */
+    private const array LOADING_PLAN_TITLES = [
+        'Item Code', 'Product Desc.', 'STO #', 'DR #', 'STO Qty', 'Source Plant', 'DESTINATION', 'SHIPPING LINE', 'PLATE #', '#OF TRIPS',
+        'STATUS WAREHOUSE', 'DISPATCH SCHEDULE', 'BOOKING DATE', 'SHIPMENT MODE', 'CALL TIME', 'REMARKS',
+    ];
 
     /** The titles of the Planner's file, with those the system does not use. */
     private const array TITLES = [
@@ -284,6 +291,87 @@ class ReplenImportTest extends TestCase
         $this->assertSame(1, $page->inertiaProps('counts.stos'));
     }
 
+    public function test_a_loading_plan_of_a_toller_adds_a_container_with_its_details_for_each_trip()
+    {
+        Trucker::create(['name' => 'RNE']);
+        $replen = $this->upload([
+            $this->loadingPlanRow(['item' => 'A', 'sto' => '4700436487', 'plate' => 'KAT 5916', 'trips' => 1]),
+            $this->loadingPlanRow(['item' => 'TAKEN-OFF', 'sto' => '4700436487', 'quantity' => '0']),
+            $this->loadingPlanRow(['item' => 'B', 'sto' => '4700436488', 'trips' => 1]),
+            $this->loadingPlanRow(['item' => 'C', 'sto' => '4700436488']),
+            ['MNLCEB000000001'],
+        ], merges: ['I2:I5', 'J2:J3', 'J4:J5'], titles: self::LOADING_PLAN_TITLES);
+
+        $page = $this->get(route('replens.show', $replen))->assertOk();
+        $this->assertSame([], $page->inertiaProps('errorNotes'));
+        $this->assertSame([
+            ['message' => 'Items with 0 quantity are not added.', 'lines' => ['3']],
+            ['message' => 'Rows with only an item code are not added.', 'lines' => ['6']],
+        ], $page->inertiaProps('warningNotes'));
+        $this->assertSame('2026-08', $page->inertiaProps('month'));
+        $this->assertSame(
+            ['Aug 31, 2026', '2GO', 'RNE', 'KAT 5916', 'Pier to Pier', '7:00 AM to 10:00 AM'],
+            array_map(fn (string $name): ?string => $page->inertiaProps("containers.1.{$name}"), ['bookingDate', 'shippingLine', 'trucker', 'plate', 'mode', 'callTime']),
+        );
+
+        $this->post(route('replens.import', $replen), ['month' => '2026-09'])->assertSessionHasNoErrors();
+
+        $containers = Shipment::with(['shippingLine', 'trucker', 'shipmentMode', 'warehouseStatus', 'allocations.item.product', 'allocations.item.dr.sto.sourcePlant'])->orderBy('id')->get();
+        $this->assertSame([['A'], ['B', 'C']], $containers->map(fn (Shipment $shipment): array => $shipment->allocations->pluck('item.product.item_code')->all())->all());
+
+        foreach ($containers as $container) {
+            $this->assertSame(
+                ['2GO', 'RNE', 'Pier to Pier', 'NEWLY_BOOKED', 'KAT 5916', '2026-08-31', '2026-09-20', '07:00', '10:00', 'URGENT', null, null],
+                [
+                    $container->shippingLine->name, $container->trucker->name, $container->shipmentMode->name, $container->warehouseStatus->code,
+                    $container->plate_number, $container->booking_date->toDateString(), $container->dispatch_schedule->toDateString(),
+                    substr($container->call_time_from, 0, 5), substr($container->call_time_to, 0, 5), $container->remarks, $container->cv_ref, $container->notes,
+                ],
+            );
+            $sto = $container->allocations[0]->item->dr->sto;
+            $this->assertSame(['IPIC', null, '2026-09-15'], [$sto->sourcePlant->name, $sto->sto_date, $sto->transmittal_date->toDateString()]);
+            $this->assertNull($container->allocations[0]->item->dr->dr_number);
+        }
+    }
+
+    #[TestWith(['PTC', 'Pet Plant'])]
+    #[TestWith(['PETPLANT', 'Pet Plant'])]
+    #[TestWith(['MAIN-INNO', 'Innopack'])]
+    #[TestWith(['TFAC', 'TFAC'])]
+    public function test_the_plants_are_found_the_way_the_tollers_write_them(string $written, string $plant)
+    {
+        $replen = $this->upload([$this->loadingPlanRow(['item' => 'A', 'sto' => 'S', 'source' => $written, 'trips' => 1])], titles: self::LOADING_PLAN_TITLES);
+
+        $this->assertSame("{$plant} to ADSIA CEBU", $this->get(route('replens.show', $replen))->assertOk()->inertiaProps('containers.0.stos.0.route'));
+    }
+
+    /**
+     * @param  array<string, mixed>  $change
+     */
+    #[TestWith([['line' => '2GO/NOBODY'], '"2GO/NOBODY" is not a shipping line and trucker in Master data, so it is kept as a note.', 'notes', 'Requested shipping line: 2GO/NOBODY'])]
+    #[TestWith([['callTime' => '2500H-1000H'], 'The call time "2500H-1000H" could not be read, so it stays blank.', 'call_time_from', null])]
+    #[TestWith([['mode' => 'BY AIR'], '"BY AIR" is not a shipment mode in Master data, so it stays blank.', 'shipment_mode_id', null])]
+    #[TestWith([['status' => 'DISPATCHED'], 'The file says DISPATCHED. The container starts as newly booked, until you enter its date dispatched on the dispatch plan.', 'date_dispatched', null])]
+    public function test_an_unclear_detail_of_a_loading_plan_does_not_stop_the_import(array $change, string $warning, string $field, ?string $saved)
+    {
+        $replen = $this->upload([$this->loadingPlanRow(['item' => 'A', 'sto' => 'S', 'line' => '2GO', 'trips' => 1, ...$change])], titles: self::LOADING_PLAN_TITLES);
+
+        $this->assertSame([['message' => $warning, 'lines' => ['2']]], $this->get(route('replens.show', $replen))->assertOk()->inertiaProps('warningNotes'));
+
+        $this->post(route('replens.import', $replen), ['month' => '2026-09'])->assertSessionHasNoErrors();
+        $container = Shipment::sole();
+        $this->assertSame([$saved, 'NEWLY_BOOKED'], [$container->getAttribute($field), $container->warehouseStatus->code]);
+    }
+
+    public function test_a_container_that_is_onsite_in_the_loading_plan_starts_as_onsite()
+    {
+        $replen = $this->upload([$this->loadingPlanRow(['item' => 'A', 'sto' => 'S', 'status' => 'ONSITE', 'trips' => 1])], titles: self::LOADING_PLAN_TITLES);
+
+        $this->post(route('replens.import', $replen), ['month' => '2026-09'])->assertSessionHasNoErrors();
+
+        $this->assertSame(['ONSITE', 'FOR_DISPATCH'], [Shipment::sole()->warehouseStatus->code, Shipment::sole()->overallStatus->code]);
+    }
+
     public function test_a_file_that_is_not_a_replen_is_explained()
     {
         $this->post(route('replens.store'), ['file' => UploadedFile::fake()->create('replen.csv', 5)])
@@ -301,7 +389,7 @@ class ReplenImportTest extends TestCase
 
         $replen = $this->upload([], titles: ['MATERIAL', 'STO #']);
         $this->assertSame(
-            'These columns were not found in the file: Product Description, STO Qty, DR, # of CV, Source Plant, Destination.',
+            'These columns were not found in the file: Product Description, STO Qty, DR, # of CV or # of trips, Source Plant, Destination.',
             $this->get(route('replens.show', $replen))->assertOk()->inertiaProps('errorNotes.0.message'),
         );
     }
@@ -351,6 +439,24 @@ class ReplenImportTest extends TestCase
         return [
             $values['item'], "Product {$values['item']}", $values['quantity'], $values['destination'], $values['source'], 1027.62, 2, $values['weeks'],
             432, $values['cv'], '6230IN', $values['remarks'], $values['line'], $values['sto'], $values['dr'], $values['source'], $values['destination'], $values['date'], $values['schedule'], $values['str'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     * @return list<mixed>
+     */
+    private function loadingPlanRow(array $values): array
+    {
+        $values += [
+            'quantity' => 10, 'source' => 'IPIC', 'line' => '2GO/RNE', 'plate' => null, 'trips' => null,
+            'status' => 'NEWLY BOOKED', 'mode' => 'PIER TO PIER', 'callTime' => '0700H-1000H',
+        ];
+
+        // 46285 is Sep 20, 2026 and 46265 is Aug 31, 2026.
+        return [
+            $values['item'], "Product {$values['item']}", $values['sto'], 'TF', $values['quantity'], $values['source'], 'ADSIA CEBU', $values['line'],
+            $values['plate'], $values['trips'], $values['status'], 46285, 46265, $values['mode'], $values['callTime'], 'URGENT',
         ];
     }
 
