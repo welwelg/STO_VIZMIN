@@ -2,7 +2,13 @@ import { Link } from '@inertiajs/react';
 import { ChevronDown, Plus } from 'lucide-react';
 import InputError from '@/components/input-error';
 import { EditableField } from '@/components/shipments/editable-field';
-import { DrField } from '@/components/shipments/shipment-field';
+import { Detail, DetailSection } from '@/components/shipments/detail-fields';
+import type { StoFieldName } from '@/components/shipments/shipment-field';
+import {
+    DrField,
+    StoField,
+    stoFieldLabel,
+} from '@/components/shipments/shipment-field';
 import { DrBadge } from '@/components/stos/dr-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,7 +19,19 @@ import {
     update as updateLoad,
 } from '@/routes/shipments/load';
 import { show as showSto } from '@/routes/stos';
+import { cn } from '@/lib/utils';
 import type { LoadedSto, ShipmentDetails } from '@/types';
+
+/** With their widths, these fill rows of two and of three. */
+const stoFields: { name: StoFieldName; className?: string }[] = [
+    { name: 'sto_date' },
+    { name: 'transmittal_date' },
+    { name: 'weeks_cover' },
+    { name: 'plan_to_dispatch_transmittal', className: '@md:col-span-2' },
+    { name: 'source_area' },
+    { name: 'str_ref' },
+    { name: 'critical_rdd', className: '@[17rem]:col-span-2' },
+];
 
 const formatNumber = (value: number) => value.toLocaleString('en-US');
 
@@ -29,7 +47,7 @@ export function LoadedStos({
     const total = items.reduce((sum, item) => sum + item.loaded, 0);
 
     return (
-        <section className="grid gap-3 rounded-xl border bg-card p-4">
+        <section className="grid min-w-0 gap-3 rounded-xl border bg-card p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h3 className="font-semibold">
@@ -79,8 +97,10 @@ function LoadedStoDetails({
             other.destination !== sto.destination,
     );
 
+    const canEditDr = shipment.editableSto.includes('dr_number');
+
     return (
-        <details open className="group rounded-lg border">
+        <details open className="group/sto min-w-0 rounded-lg border">
             <summary className="flex cursor-pointer list-none items-center gap-3 p-3 [&::-webkit-details-marker]:hidden">
                 <span className="grid min-w-0 flex-1 gap-1">
                     <span className="flex flex-wrap items-center gap-2 font-semibold wrap-anywhere">
@@ -89,7 +109,13 @@ function LoadedStoDetails({
                             {sto.loadType === 'PRIMARY' ? 'Primary' : 'Co-load'}
                         </Badge>
                     </span>
-                    <span className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
+                    <span
+                        className={cn(
+                            'flex flex-wrap items-center gap-1 text-sm text-muted-foreground',
+                            // The yellow field below already shows it.
+                            canEditDr && 'group-open/sto:hidden',
+                        )}
+                    >
                         DR
                         {sto.drs.map((dr) => (
                             <DrBadge key={dr.id} number={dr.number} />
@@ -107,12 +133,12 @@ function LoadedStoDetails({
                 </span>
                 <ChevronDown
                     aria-hidden="true"
-                    className="size-4 shrink-0 text-muted-foreground group-open:rotate-180"
+                    className="size-4 shrink-0 text-muted-foreground group-open/sto:rotate-180"
                 />
             </summary>
 
             <div className="grid gap-2 px-3 pb-3 text-sm">
-                {shipment.editableSto.includes('dr_number') &&
+                {canEditDr &&
                     sto.drs.map((dr) => (
                         <div key={dr.id} className="flex items-start gap-2">
                             <span className="py-1.5">DR #</span>
@@ -187,6 +213,29 @@ function LoadedStoDetails({
                         </li>
                     ))}
                 </ul>
+
+                <DetailSection
+                    title="STO details"
+                    open={shipment.stos.length === 1}
+                >
+                    <div className="@container border-b pb-4">
+                        <dl className="grid gap-x-4 gap-y-3 @[17rem]:grid-cols-2 @md:grid-cols-3">
+                            {stoFields.map(({ name, className }) => (
+                                <Detail
+                                    key={name}
+                                    label={stoFieldLabel(name)}
+                                    className={className}
+                                >
+                                    <StoField
+                                        shipment={shipment}
+                                        sto={sto}
+                                        name={name}
+                                    />
+                                </Detail>
+                            ))}
+                        </dl>
+                    </div>
+                </DetailSection>
 
                 <div className="flex flex-wrap items-center gap-2">
                     <Button variant="ghost" size="sm" asChild>
