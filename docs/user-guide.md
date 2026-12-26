@@ -56,6 +56,13 @@ Without **STO monitoring** in your menu, open **Full table** from the menu inste
 3. An STO that is in a container cannot be deleted.
 4. The product of an item cannot change after its container is delivered. Ask an admin.
 
+**Move an item to another DR**
+
+1. Open the STO and press **Edit**.
+2. On the line of the item, press **Move to DR**. Choose the DR, or **New DR**.
+3. Type the DR # of the new DR, then press **Save changes**. An item that is already in a container stays in it.
+4. When the last item leaves a DR, press **Remove DR**, or enter another item.
+
 Planners do not add containers or upload the replen file. Monitoring does that.
 
 ## Monitoring

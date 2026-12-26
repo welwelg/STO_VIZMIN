@@ -51,6 +51,7 @@ One trip is one container load, and it can carry many STOs and DRs.
 - **Same CV Ref. twice in one month.** It is saved, with a “to be reviewed” warning on both containers. Someone with `shipments.manage` checks it, then approves it or changes the CV Ref. The warning comes back when another container gets that CV.
 - **Trip numbers do not reset** when a new month starts.
 - **DR to follow.** An STO can enter the system without a DR. Its DR status is TO_FOLLOW until someone enters the number by hand.
+- **An item can move to another DR of its STO.** When the DRs are entered by hand and an item is under the wrong one, it moves to another DR or a new one. What is loaded in containers goes with it, and the change history shows both DR numbers.
 - **CRITICAL-RDD is free text.** Store the Planner’s exact words. The system never computes it, and general notes stay in a separate field.
 - **EVERBEST trucker can be blank.** EVERBEST often uses its own trucks.
 - **Vessel is not tied to a shipping line.** An EVERBEST shipment can sail on an MCC vessel.

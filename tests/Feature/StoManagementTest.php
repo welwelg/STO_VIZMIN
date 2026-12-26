@@ -342,6 +342,76 @@ class StoManagementTest extends TestCase
         $this->assertSame(['DR-2', 'DR-1'], [$first->fresh()->dr_number, $second->fresh()->dr_number]);
     }
 
+    public function test_an_item_moves_to_a_new_dr_with_what_is_loaded_from_it()
+    {
+        $this->seed(MasterDataSeeder::class);
+        $sto = $this->existingSto(drNumber: null, quantities: [780, 10]);
+        $dr = $sto->drs->sole();
+        [$stays, $moves] = $dr->items->all();
+        $moves->update(['weeks_cover' => '2.5']);
+        $load = ShipmentAllocation::factory()->for(Shipment::factory()->create())->for($moves, 'item')->create(['quantity' => 10]);
+
+        $this->save($sto, ['drs' => [
+            ['id' => $dr->id, 'dr_number' => 'DR-1', 'items' => [$stays->only(['id', 'product_id', 'quantity'])]],
+            ['dr_number' => 'DR-2', 'items' => [$moves->only(['id', 'product_id', 'quantity'])]],
+        ]]);
+
+        $new = $sto->drs()->where('dr_number', 'DR-2')->sole();
+        $this->assertSame([$stays->id], $dr->items()->pluck('id')->all());
+        $this->assertSame([[$moves->id, 1, '2.50']], $new->items->map(fn (StoItem $item): array => [$item->id, $item->line_number, $item->weeks_cover])->all());
+        $this->assertSame([$moves->id, 10], [$load->fresh()->sto_item_id, $load->fresh()->quantity]);
+        $entry = Activity::query()->where('subject_type', StoItem::class)->latest('id')->firstOrFail();
+        $this->assertSame([['field' => 'DR #', 'old' => 'DR-1', 'new' => 'DR-2']], $entry->fieldChanges());
+        $this->assertSame('STO 0045, DR DR-2, line 1', $entry->subject_label);
+    }
+
+    public function test_the_items_of_a_removed_dr_can_move_to_another_one()
+    {
+        $sto = $this->existingSto(drNumber: 'DR-1', quantities: [10]);
+        $first = $sto->drs->sole();
+        $second = StoDr::factory()->for($sto)->create(['dr_number' => 'DR-2']);
+        $item = StoItem::factory()->for($second, 'dr')->create(['line_number' => 1, 'product_id' => $this->tuna->id, 'quantity' => 20]);
+
+        $this->save($sto, ['drs' => [$this->existingDr($first, ['items' => [
+            ...$first->items->map->only(['id', 'product_id', 'quantity'])->all(),
+            $item->only(['id', 'product_id', 'quantity']),
+        ]])]]);
+
+        $this->assertSame([[1, $this->tuna->id, 10], [2, $this->tuna->id, 20]], $this->lines($first->fresh()));
+        $this->assertModelMissing($second);
+        $this->assertSame([['field' => 'DR #', 'old' => 'DR-2', 'new' => 'DR-1']], Activity::query()->where('subject_type', StoItem::class)->latest('id')->firstOrFail()->fieldChanges());
+    }
+
+    public function test_an_item_cannot_be_in_two_drs()
+    {
+        $sto = $this->existingSto();
+        $dr = $sto->drs->sole();
+
+        $this->actingAs($this->planner)
+            ->put(route('stos.update', $sto), $this->payload(['version' => $sto->version, 'drs' => [
+                $this->existingDr($dr),
+                ['dr_number' => 'DR-2', 'items' => $dr->items->map->only(['id', 'product_id', 'quantity'])->all()],
+            ]]))
+            ->assertSessionHasErrors('drs.1.items.0.id');
+
+        $this->assertDatabaseMissing('sto_drs', ['dr_number' => 'DR-2']);
+    }
+
+    public function test_an_item_of_another_sto_cannot_be_moved_here()
+    {
+        $sto = $this->existingSto();
+        $other = $this->existingSto(['sto_number' => '46'], 'DR-2')->drs->sole();
+
+        $this->actingAs($this->planner)
+            ->put(route('stos.update', $sto), $this->payload(['version' => $sto->version, 'drs' => [
+                $this->existingDr($sto->drs->sole(), ['items' => $other->items->map->only(['id', 'product_id', 'quantity'])->all()]),
+            ]]))
+            ->assertNotFound();
+
+        $this->assertSame(1, $other->items()->count());
+        $this->assertSame(1, $sto->items()->count());
+    }
+
     public function test_saving_without_a_change_keeps_everything_and_adds_no_history()
     {
         $sto = $this->existingSto(['sto_date' => '2026-12-24']);

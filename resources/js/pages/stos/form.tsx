@@ -1,5 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { Plus, Trash2 } from 'lucide-react';
+import { CornerUpRight, Plus, Trash2 } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { ChoiceSelect } from '@/components/choice-select';
 import Heading from '@/components/heading';
@@ -7,6 +7,12 @@ import InputError from '@/components/input-error';
 import { ProductCombobox } from '@/components/stos/product-combobox';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
@@ -56,6 +62,9 @@ const newDr = (key = newKey()): DrInput => ({
     dr_number: '',
     items: [newItem(`${key}-item`)],
 });
+
+const isBlank = (item: ItemInput) =>
+    item.id === null && item.product === null && item.quantity === '';
 
 const initialValues = (sto: EditableSto | null) => ({
     version: sto?.version ?? null,
@@ -133,6 +142,50 @@ export default function StoForm({
             ...current,
             drs: current.drs.map((dr) => (dr.key === key ? change(dr) : dr)),
         }));
+
+    /** Without a target, the item goes to a new DR. */
+    const moveItem = (from: string, itemKey: string, to?: string) => {
+        const target = to ?? newKey();
+
+        setData((current) => {
+            const item = current.drs
+                .find(({ key }) => key === from)
+                ?.items.find(({ key }) => key === itemKey);
+
+            if (!item) {
+                return current;
+            }
+
+            const drs = current.drs.map((dr) => {
+                if (dr.key === from) {
+                    const items = dr.items.filter(({ key }) => key !== itemKey);
+
+                    // The user decides if the empty DR is removed or filled in.
+                    return { ...dr, items: items.length ? items : [newItem()] };
+                }
+
+                return dr.key === target
+                    ? {
+                          ...dr,
+                          items: [
+                              ...dr.items.filter((other) => !isBlank(other)),
+                              item,
+                          ],
+                      }
+                    : dr;
+            });
+
+            return {
+                ...current,
+                drs: to ? drs : [...drs, { ...newDr(target), items: [item] }],
+            };
+        });
+
+        // Show where the item went, and let the user type the number of a new DR.
+        setTimeout(() =>
+            document.getElementById(`dr-${target}-number`)?.focus(),
+        );
+    };
 
     const textInput = (
         name: Exclude<keyof StoInput, 'version' | 'drs'>,
@@ -291,7 +344,20 @@ export default function StoForm({
                         position={position}
                         errors={errors}
                         disabled={!can.manage}
+                        otherDrs={data.drs.flatMap((other, otherPosition) =>
+                            other.key === dr.key
+                                ? []
+                                : [
+                                      {
+                                          key: other.key,
+                                          label: `DR ${otherPosition + 1} (${other.dr_number.trim() || 'to follow'})`,
+                                      },
+                                  ],
+                        )}
                         onChange={(change) => updateDr(dr.key, change)}
+                        onMoveItem={(itemKey, to) =>
+                            moveItem(dr.key, itemKey, to)
+                        }
                         onRemove={
                             data.drs.length > 1
                                 ? () =>
@@ -380,14 +446,19 @@ function DrFields({
     position,
     errors,
     disabled,
+    otherDrs,
     onChange,
+    onMoveItem,
     onRemove,
 }: {
     dr: DrInput;
     position: number;
     errors: Record<string, string | undefined>;
     disabled: boolean;
+    otherDrs: { key: string; label: string }[];
     onChange: (change: (dr: DrInput) => DrInput) => void;
+    /** Without a target, the item goes to a new DR. */
+    onMoveItem: (itemKey: string, to?: string) => void;
     /** Left out for the only DR, because an STO needs one. */
     onRemove?: () => void;
 }) {
@@ -518,24 +589,67 @@ function DrFields({
                                     aria-describedby={`${itemId}-quantity-error`}
                                 />
                             </Field>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="icon"
-                                className="mt-5.5"
-                                aria-label={`Remove item ${itemPosition + 1} of DR ${position + 1}`}
-                                disabled={dr.items.length === 1}
-                                onClick={() =>
-                                    onChange((current) => ({
-                                        ...current,
-                                        items: current.items.filter(
-                                            ({ key }) => key !== item.key,
-                                        ),
-                                    }))
-                                }
-                            >
-                                <Trash2 />
-                            </Button>
+                            <div className="mt-5.5 flex gap-2">
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            aria-label={`Move item ${itemPosition + 1} of DR ${position + 1} to another DR`}
+                                            disabled={
+                                                isBlank(item) ||
+                                                (otherDrs.length === 0 &&
+                                                    dr.items.length === 1)
+                                            }
+                                        >
+                                            <CornerUpRight />
+                                            Move to DR
+                                        </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                        {otherDrs.map((other) => (
+                                            <DropdownMenuItem
+                                                key={other.key}
+                                                onSelect={() =>
+                                                    onMoveItem(
+                                                        item.key,
+                                                        other.key,
+                                                    )
+                                                }
+                                            >
+                                                {other.label}
+                                            </DropdownMenuItem>
+                                        ))}
+                                        {dr.items.length > 1 && (
+                                            <DropdownMenuItem
+                                                onSelect={() =>
+                                                    onMoveItem(item.key)
+                                                }
+                                            >
+                                                <Plus />
+                                                New DR
+                                            </DropdownMenuItem>
+                                        )}
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon"
+                                    aria-label={`Remove item ${itemPosition + 1} of DR ${position + 1}`}
+                                    disabled={dr.items.length === 1}
+                                    onClick={() =>
+                                        onChange((current) => ({
+                                            ...current,
+                                            items: current.items.filter(
+                                                ({ key }) => key !== item.key,
+                                            ),
+                                        }))
+                                    }
+                                >
+                                    <Trash2 />
+                                </Button>
+                            </div>
                         </li>
                     );
                 })}

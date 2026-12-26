@@ -154,7 +154,7 @@ class SaveStoRequest extends FormRequest
             'drs.*.dr_number' => ['nullable', 'string', 'max:50', 'distinct:ignore_case'],
             'drs.*.items' => ['required', 'array', 'list', 'max:200'],
             'drs.*.items.*' => ['array'],
-            'drs.*.items.*.id' => ['nullable', 'integer'],
+            'drs.*.items.*.id' => ['nullable', 'integer', 'distinct'],
             'drs.*.items.*.product_id' => ['required', 'integer'],
             'drs.*.items.*.quantity' => ['required', 'integer', 'min:1', 'max:99999999'],
             'drs.*.items.*.weeks_cover' => ['nullable', 'numeric', 'between:0,99999'],

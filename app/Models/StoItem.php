@@ -15,7 +15,7 @@ use Illuminate\Support\Collection;
 
 /**
  * One line of a DR. The same product may repeat, so the line number tells the
- * lines apart. It never changes, even when another line is removed.
+ * lines apart. It only changes when the item moves to another DR.
  *
  * @property int $id
  * @property int $sto_dr_id
@@ -131,6 +131,6 @@ class StoItem extends Model
      */
     protected function historyAttributes(): array
     {
-        return ['product.item_code', 'quantity', 'weeks_cover', 'str_ref'];
+        return ['dr.dr_number', 'product.item_code', 'quantity', 'weeks_cover', 'str_ref'];
     }
 }

@@ -32,6 +32,7 @@ class Activity extends BaseActivity
         'cv_approved_at' => 'Same CV approved',
         'cv_ref' => 'CV Ref.',
         'destination.name' => 'Destination',
+        'dr.dr_number' => 'DR #',
         'dr_number' => 'DR #',
         'eta_port' => 'ETA port',
         'etd' => 'ETD',

@@ -262,7 +262,7 @@ These are new questions from the audit. The older ones are in section 11 of the 
 
 | Check                              | Result     |
 | ---------------------------------- | ---------- |
-| Tests                              | 488 passed |
+| Tests                              | 492 passed |
 | PHPStan                            | No errors  |
 | TypeScript (`npm run types:check`) | No errors  |
 | `npm run check`                    | No errors  |
@@ -307,3 +307,4 @@ Not checked: the SAP results against the VLOOKUP; the real old Excel files; two 
 | Dec 26, 2026 | Second audit. Adding, loading and deleting a container update the other screens. SAP exports tried                        |
 | Dec 26, 2026 | Months can be closed and reopened. NEW and AT PORT OF ORIGIN are set. SAP fills in the SD Ref. of the first leg only      |
 | Dec 26, 2026 | The dispatch plan has a month filter and goes to the next month together with STO monitoring when a month is closed       |
+| Dec 26, 2026 | An item moves to another DR of its STO. Branch arrivals shows only the destination, without the branch                    |

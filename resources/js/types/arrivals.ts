@@ -7,7 +7,7 @@ export type ArrivalFieldName =
 
 export type ArrivalTrip = Pick<
     ShipmentDetails,
-    'id' | 'version' | 'cvRef' | 'status' | 'branch' | 'fields'
+    'id' | 'version' | 'cvRef' | 'status' | 'fields'
 > &
     Pick<ShipmentSummary, 'statusCode'> & {
         destinations: string[];

@@ -6,6 +6,7 @@ use App\Models\Destination;
 use App\Models\Sto;
 use App\Models\StoDr;
 use App\Models\StoItem;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -81,28 +82,52 @@ class SaveSto
     }
 
     /**
+     * An item can be sent under another DR than its own, which moves it there
+     * with everything that is loaded from it.
+     *
      * @param  list<DrInput>  $drs
      */
     private function saveDrs(Sto $sto, array $drs): void
     {
-        $existing = $sto->drs()->with(['items' => fn ($query) => $query->withSum('allocations', 'quantity')])->get()->each(fn (StoDr $dr) => $dr->setRelation('sto', $sto));
+        $existing = $sto->drs()->get()->each(fn (StoDr $dr) => $dr->setRelation('sto', $sto));
+        $items = StoItem::query()
+            ->whereIn('sto_dr_id', $existing->modelKeys())
+            ->withSum('allocations', 'quantity')
+            ->get()
+            ->each(fn (StoItem $item) => $item->setRelation('dr', $existing->find($item->sto_dr_id)));
 
-        $existing->except(array_filter(array_column($drs, 'id')))->each(function (StoDr $dr): void {
-            $this->deleteItems($dr, $dr->items->modelKeys());
-            $dr->delete();
-        });
+        $this->deleteItems($items->except(array_filter(array_column(array_merge(...array_column($drs, 'items')), 'id'))));
 
         // Free the numbers first, so two DRs of one STO can trade theirs.
-        StoDr::query()->whereBelongsTo($sto)->update(['dr_number' => null]);
+        StoDr::query()
+            ->whereBelongsTo($sto)
+            ->whereIn('dr_number', array_filter(array_column($drs, 'dr_number')))
+            ->update(['dr_number' => null]);
+
+        // All DRs before the items, so the history of a moved item has their numbers.
+        $saved = array_map(fn (array $input): StoDr => $this->saveDr($sto, $existing, $input), $drs);
 
         foreach ($drs as $index => $input) {
-            $dr = isset($input['id'])
-                ? $existing->findOrFail($input['id'])
-                : $sto->drs()->make()->setRelation('sto', $sto);
-
-            $this->saveDrNumber($dr, $input['dr_number'] ?? null);
-            $this->saveItems($dr, $input['items'], "drs.{$index}.items");
+            $this->saveItems($saved[$index], $items, $input['items'], "drs.{$index}.items");
         }
+
+        // Last, because their items can have moved to another DR.
+        $existing->except(array_filter(array_column($drs, 'id')))->each(fn (StoDr $dr) => $dr->delete());
+    }
+
+    /**
+     * @param  Collection<int, StoDr>  $existing
+     * @param  DrInput  $input
+     */
+    private function saveDr(Sto $sto, Collection $existing, array $input): StoDr
+    {
+        $dr = isset($input['id'])
+            ? $existing->findOrFail($input['id'])
+            : $sto->drs()->make()->setRelation('sto', $sto);
+
+        $this->saveDrNumber($dr, $input['dr_number'] ?? null);
+
+        return $dr;
     }
 
     private function saveDrNumber(StoDr $dr, ?string $number): void
@@ -118,21 +143,15 @@ class SaveSto
     }
 
     /**
+     * @param  Collection<int, StoItem>  $existing  Those of every DR of the STO.
      * @param  list<ItemInput>  $items
      */
-    private function saveItems(StoDr $dr, array $items, string $errorPath): void
+    private function saveItems(StoDr $dr, Collection $existing, array $items, string $errorPath): void
     {
-        $existing = $dr->items->keyBy('id');
-        $kept = array_filter(array_column($items, 'id'));
-        $nextLine = (int) $existing->max('line_number') + 1;
-
-        $this->deleteItems($dr, array_values(array_diff($existing->modelKeys(), $kept)));
+        $nextLine = (int) $existing->where('sto_dr_id', $dr->id)->max('line_number') + 1;
 
         foreach ($items as $index => $input) {
-            $item = isset($input['id'])
-                ? $existing->findOrFail($input['id'])
-                : $dr->items()->make(['line_number' => $nextLine++]);
-
+            $item = isset($input['id']) ? $existing->findOrFail($input['id']) : new StoItem;
             $loaded = (int) $item->getAttribute('allocations_sum_quantity');
 
             if ($input['quantity'] < $loaded) {
@@ -141,25 +160,28 @@ class SaveSto
                 ]);
             }
 
-            $item->setRelation('dr', $dr)
+            // A new item, or one that comes from another DR.
+            if ($item->sto_dr_id !== $dr->id) {
+                $item->line_number = $nextLine++;
+            }
+
+            $item->dr()->associate($dr)
                 ->fill(Arr::only($input, ['product_id', 'quantity', 'weeks_cover', 'str_ref']))
                 ->save();
         }
     }
 
     /**
-     * @param  array<int, int>  $ids
+     * @param  Collection<int, StoItem>  $items
      */
-    private function deleteItems(StoDr $dr, array $ids): void
+    private function deleteItems(Collection $items): void
     {
-        $items = $dr->items->only($ids);
-
         if ($items->sum('allocations_sum_quantity') > 0) {
             throw ValidationException::withMessages([
                 'drs' => __('An item you removed is already loaded in a container. Take it off the container first.'),
             ]);
         }
 
-        $items->each(fn (StoItem $item) => $item->setRelation('dr', $dr)->delete());
+        $items->each(fn (StoItem $item) => $item->delete());
     }
 }

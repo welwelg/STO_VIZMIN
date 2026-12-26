@@ -35,11 +35,9 @@ export const arrivalColumns =
 export function ArrivalRow({
     trip,
     today,
-    showBranch,
 }: {
     trip: ArrivalTrip;
     today: string;
-    showBranch: boolean;
 }) {
     const { next, fields } = trip;
     const [date, setDate] = useState('');
@@ -108,7 +106,6 @@ export function ArrivalRow({
             <div className="grid min-w-0 gap-0.5 text-xs text-muted-foreground @min-[64rem]:col-start-2 @min-[64rem]:row-start-1">
                 <p className="text-sm wrap-anywhere text-foreground">
                     {trip.destinations.join(', ')}
-                    {showBranch && `, ${trip.branch} branch`}
                 </p>
                 <p className="wrap-anywhere tabular-nums">
                     STO {trip.stos.join(', ')}

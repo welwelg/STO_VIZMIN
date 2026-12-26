@@ -1,4 +1,4 @@
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { FilterSelect } from '@/components/filter-select';
 import Heading from '@/components/heading';
 import { Pagination } from '@/components/pagination';
@@ -37,7 +37,6 @@ export default function ArrivalsIndex({
     today,
 }: Props) {
     const { search, tab, destination } = filters;
-    const { permissions } = usePage().props.auth;
 
     const urlFor = (change: Partial<ArrivalFilters>) => {
         const next = { search, tab, destination, ...change };
@@ -132,13 +131,7 @@ export default function ArrivalsIndex({
                             <ul className="grid gap-2">
                                 {trips.data.map((trip) => (
                                     <li key={trip.id} className="grid min-w-0">
-                                        <ArrivalRow
-                                            trip={trip}
-                                            today={today}
-                                            showBranch={permissions.includes(
-                                                'branches.view_all',
-                                            )}
-                                        />
+                                        <ArrivalRow trip={trip} today={today} />
                                     </li>
                                 ))}
                             </ul>

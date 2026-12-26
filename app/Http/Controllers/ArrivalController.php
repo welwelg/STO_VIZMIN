@@ -51,7 +51,7 @@ class ArrivalController extends Controller
         // Trips that are due first come first. Those without an ETA come last.
         $trips = $matching($filters['tab'] === '' ? null : $filters['tab'])
             ->with([
-                'period', 'overallStatus', 'warehouseStatus', 'shippingLine', 'trucker', 'shipmentMode', 'branch:id,name',
+                'period', 'overallStatus', 'warehouseStatus', 'shippingLine', 'trucker', 'shipmentMode',
                 'allocations.item.dr.sto.destination',
             ])
             ->orderByRaw('coalesce(latest_eta_port, eta_port) is null')
@@ -86,7 +86,6 @@ class ArrivalController extends Controller
             'cvRef' => $shipment->cv_ref,
             'status' => $shipment->overallStatus?->name,
             'statusCode' => $shipment->overallStatus?->code,
-            'branch' => $shipment->branch?->name,
             'destinations' => $stos->pluck('destination.name')->unique()->values(),
             'stos' => $stos->pluck('sto_number')->values(),
             'fields' => Arr::only($this->listFields->handle($shipment), self::SHOWN_FIELDS),
