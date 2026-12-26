@@ -45,7 +45,7 @@ class LoadShipment
             $shipment = new Shipment(Arr::except($attributes, 'month'));
             $shipment->monitoring_period_id = MonitoringPeriod::forMonth($attributes['month'])->id;
             $shipment->branch_id = $this->branchOf($stos);
-            $shipment->warehouse_status_id = WarehouseStatus::query()
+            $shipment->warehouse_status_id = $attributes['warehouse_status_id'] ?? WarehouseStatus::query()
                 ->where('code', WarehouseStatusCode::NewlyBooked)
                 ->valueOrFail('id');
             $this->setStatus->handle($shipment);

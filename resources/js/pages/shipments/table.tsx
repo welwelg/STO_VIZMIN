@@ -99,6 +99,7 @@ export default function ShipmentsTable({
                         current="table"
                         search={filters.search}
                         month={filters.month}
+                        destination={filters.destination}
                     />
                 </div>
 

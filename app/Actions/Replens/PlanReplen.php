@@ -3,6 +3,7 @@
 namespace App\Actions\Replens;
 
 use App\Models\Destination;
+use App\Models\MasterRecord;
 use App\Models\Product;
 use App\Models\ShippingLine;
 use App\Models\SourcePlant;
@@ -13,18 +14,19 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
- * Works out what a replenishment file adds: the new STOs, and the container
+ * Works out what a replenishment file or a loading plan adds: the new STOs, and the container
  * each item goes in. It saves nothing. An error stops the whole import, a
  * warning does not.
  *
  * @phpstan-import-type ReplenRow from ReadReplenFile
+ * @phpstan-import-type ContainerDetails from ReadContainerDetails
  *
  * @phpstan-type Note array{message: string, lines: list<string>}
  * @phpstan-type PlannedSto array{
  *     number: string, sourcePlantId: int, sourcePlant: string, destinationId: int, destination: string, branchId: int,
  *     date: string|null, plannedDispatch: string|null, criticalRdd: string|null, drs: list<array{number: string|null, rows: list<ReplenRow>}>
  * }
- * @phpstan-type PlannedContainer array{rows: list<ReplenRow>, shippingLineId: int|null, requestedLine: string|null, schedule: string|null, remarks: string|null}
+ * @phpstan-type PlannedContainer array{rows: list<ReplenRow>, shippingLineId: int|null, requestedLine: string|null, schedule: string|null, remarks: string|null, details: ContainerDetails}
  * @phpstan-type Plan array{
  *     sheets: list<string>, errors: list<Note>, warnings: list<Note>, stos: list<PlannedSto>, containers: list<PlannedContainer>,
  *     waiting: list<ReplenRow>, newProducts: array<string, string>, existingStos: list<string>
@@ -38,7 +40,7 @@ class PlanReplen
     /** @var array<string, list<string>> */
     private array $warnings = [];
 
-    public function __construct(private ReadReplenFile $readFile) {}
+    public function __construct(private ReadReplenFile $readFile, private ReadContainerDetails $readDetails) {}
 
     /**
      * @return Plan
@@ -59,6 +61,14 @@ class PlanReplen
 
         if ($file['hiddenRows'] > 0) {
             $this->warnings[__(':count hidden or filtered rows in the file are not included.', ['count' => $file['hiddenRows']])] = [];
+        }
+
+        if ($file['noQuantity'] !== []) {
+            $this->warnings[__('Items with 0 quantity are not added.')] = $file['noQuantity'];
+        }
+
+        if ($file['notItems'] !== []) {
+            $this->warnings[__('Rows with only an item code are not added.')] = $file['notItems'];
         }
 
         $existing = $this->existingStos($rows);
@@ -204,7 +214,7 @@ class PlanReplen
     }
 
     /**
-     * Records by lower case code and name, because files use either one.
+     * Records by code and name, because files use either one.
      *
      * @template TRecord of SourcePlant|Destination
      *
@@ -217,7 +227,17 @@ class PlanReplen
 
         foreach ($records as $record) {
             foreach (array_filter([$record->name, $record->code]) as $key) {
-                $found[Str::lower($key)] = $record;
+                $found[MasterRecord::fileKey($key)] = $record;
+            }
+        }
+
+        foreach ($records->first() instanceof SourcePlant ? SourcePlant::FILE_NAMES : [] as $written => $names) {
+            foreach ($names as $name) {
+                $record = $found[MasterRecord::fileKey($name)] ?? null;
+
+                if ($record !== null) {
+                    $found[MasterRecord::fileKey($written)] ??= $record;
+                }
             }
         }
 
@@ -240,7 +260,7 @@ class PlanReplen
         $matches = [];
 
         foreach ($rows as $row) {
-            $known = array_filter(array_map(fn (string $value) => $records[Str::lower($value)] ?? null, $row[$field]));
+            $known = array_filter(array_map(fn (string $value) => $records[MasterRecord::fileKey($value)] ?? null, $row[$field]));
 
             foreach ($known as $record) {
                 $matches[$record->id] = $record;
@@ -289,9 +309,10 @@ class PlanReplen
                 $new,
             )));
 
+            $count = $new[0]['isLoadingPlan'] ? '# of trips' : '# of CV';
             $problem = match (true) {
-                $cv === 'none' => 'The # of CV is blank. These items are added without a container.',
-                (float) $group[0]['cvCount'] !== 1.0 => "The # of CV is {$group[0]['cvCount']}, not 1. These items are added without a container, so you can split them.",
+                $cv === 'none' => "The {$count} is blank. These items are added without a container.",
+                (float) $group[0]['cvCount'] !== 1.0 => "The {$count} is {$group[0]['cvCount']}, not 1. These items are added without a container, so you can split them.",
                 count($new) !== $group->count() => 'Some STOs of this CV are already in the system. The new ones are added without a container.',
                 count($branches) > 1 => 'This CV has STOs of different branches. They are added without a container.',
                 default => null,
@@ -311,13 +332,27 @@ class PlanReplen
 
             $requested = array_values(array_unique(array_filter(array_column($new, 'shippingLine'))));
             $lineId = count($requested) === 1 ? $lines->get(Str::lower($requested[0])) : null;
+            $isUnderstood = $lineId !== null;
+            $details = [];
+
+            if ($new[0]['isLoadingPlan']) {
+                ['details' => $details, 'warnings' => $warnings] = $this->readDetails->handle($new);
+                $lineId = $details['shipping_line_id'] ?? null;
+                $isUnderstood = $lineId !== null && (isset($details['trucker_id']) || ! str_contains($requested[0], '/'));
+
+                foreach ($warnings as $warning) {
+                    $this->warnings[$warning] = [...$this->warnings[$warning] ?? [], ...array_column($new, 'line')];
+                }
+            }
 
             $containers[] = [
                 'rows' => $new,
                 'shippingLineId' => $lineId,
-                'requestedLine' => $requested === [] ? null : implode(', ', $requested),
+                // A line the system does not know, such as "Regular", is not lost.
+                'requestedLine' => $requested === [] || $isUnderstood ? null : implode(', ', $requested),
                 'schedule' => $this->onlySchedule($new),
                 'remarks' => implode("\n", $this->notesOf($new)) ?: null,
+                'details' => $details,
             ];
         }
 

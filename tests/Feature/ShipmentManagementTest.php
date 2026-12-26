@@ -496,20 +496,41 @@ class ShipmentManagementTest extends TestCase
         $this->assertSame(['AT SEA', 'IN_TRANSIT'], [$row['status'], $row['statusCode']]);
     }
 
-    public function test_the_list_shows_the_drs_of_each_sto_that_are_on_the_container()
+    public function test_the_list_shows_the_destination_of_each_sto_and_its_drs_on_the_container()
     {
         $first = $this->item(10, 'STO-A');
         $first->dr->update(['dr_number' => '8001']);
         $sameSto = StoItem::factory()->for(StoDr::factory()->for($first->dr->sto)->create(['dr_number' => '8002']), 'dr')->create(['quantity' => 10]);
         StoItem::factory()->for(StoDr::factory()->for($first->dr->sto)->create(['dr_number' => '8003']), 'dr')->create(['quantity' => 10]);
-        $toFollow = $this->item(10, 'STO-B');
+        $toFollow = $this->item(10, 'STO-B', destination: 'PFC CEBU');
         $toFollow->dr->update(['dr_number' => null]);
         $this->createTrip([[$first, 10], [$sameSto, 10], [$toFollow, 10]]);
 
         $this->assertSame([
-            ['number' => 'STO-A', 'drs' => ['8001', '8002']],
-            ['number' => 'STO-B', 'drs' => [null]],
+            ['number' => 'STO-A', 'destination' => 'ADSIA CEBU', 'drs' => ['8001', '8002']],
+            ['number' => 'STO-B', 'destination' => 'PFC CEBU', 'drs' => [null]],
         ], $this->get(route('shipments.index'))->inertiaProps('shipments.data.0.stos'));
+    }
+
+    public function test_the_list_and_its_tabs_are_filtered_by_destination()
+    {
+        $adsia = $this->createTrip([[$this->item(10), 10]]);
+        $both = $this->createTrip([[$this->item(10), 10], [$this->item(10, destination: 'PFC CEBU'), 10]]);
+        $iloilo = $this->createTrip([[$this->item(10, destination: 'ILOILO'), 10]]);
+        $id = fn (string $name): string => (string) Destination::where('name', $name)->sole()->id;
+
+        $page = $this->get(route('shipments.index', ['destination' => $id('PFC CEBU')]))->assertOk();
+        $this->assertSame([$both->id], array_column($page->inertiaProps('shipments.data'), 'id'));
+        $this->assertSame(['' => 1, 'action' => 1], array_slice($page->inertiaProps('counts'), 0, 2, true));
+        $this->assertSame([$both->id, $adsia->id], $this->listed(['destination' => $id('ADSIA CEBU')]));
+        $this->assertSame([$iloilo->id], $this->listed(['destination' => $id('ILOILO')]));
+        $this->assertSame([$iloilo->id, $both->id, $adsia->id], $this->listed());
+        $this->assertSame(['ADSIA CEBU', 'ILOILO', 'MDC CDO', 'PFC CEBU'], array_column($page->inertiaProps('destinations'), 'label'));
+
+        $this->actingAs(User::factory()->create(['branch_id' => $adsia->branch_id])->assignRole('Branch'));
+        $page = $this->get(route('shipments.index', ['destination' => $id('ILOILO')]))->assertOk();
+        $this->assertSame([], $page->inertiaProps('shipments.data'));
+        $this->assertSame(['ADSIA CEBU', 'PFC CEBU'], array_column($page->inertiaProps('destinations'), 'label'));
     }
 
     public function test_the_list_shows_the_vessel_of_a_container_and_leaves_it_blank_without_one()

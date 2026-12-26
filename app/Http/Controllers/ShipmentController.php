@@ -56,6 +56,8 @@ class ShipmentController extends Controller
         // Searched once, because each tab below counts the same trips again.
         $found = $filters['search'] === '' ? null : $listed()->search($filters['search'])->pluck('id');
         $matching = fn (): Builder => $listed()
+            ->when($filters['destination'] !== '', fn (Builder $query) => $query
+                ->whereHas('allocations.item.dr.sto', fn (Builder $query) => $query->where('destination_id', $filters['destination'])))
             ->when($found !== null, fn (Builder $query) => $query->whereIntegerInRaw('shipments.id', $found ?? []));
 
         $tabs = [
@@ -68,7 +70,7 @@ class ShipmentController extends Controller
         $counts = array_map(fn (Builder $query): int => $query->count(), $tabs);
 
         $shipments = $tabs[$filters['tab']]
-            ->with(['period', 'overallStatus', 'allocations.item.dr.sto:id,sto_number'])
+            ->with(['period', 'overallStatus', 'allocations.item.dr.sto:id,sto_number,destination_id', 'allocations.item.dr.sto.destination:id,name'])
             ->orderByDesc('id')
             ->paginate(25)
             ->withQueryString();
@@ -87,6 +89,7 @@ class ShipmentController extends Controller
                 'stos' => $shipment->allocations->groupBy('item.dr.sto_id')
                     ->map(fn (Collection $loaded): array => [
                         'number' => $loaded->first()?->item->dr->sto->sto_number,
+                        'destination' => $loaded->first()?->item->dr->sto->destination->name,
                         'drs' => $loaded->pluck('item.dr')->unique('id')->pluck('dr_number'),
                     ])->values(),
                 'status' => $shipment->overallStatus?->name,
@@ -99,6 +102,7 @@ class ShipmentController extends Controller
             'filters' => [...$filters, ...$report],
             'report' => $report['figure'] === '' ? null : $this->describeReport($user, $month, $report, $listed()),
             'months' => $this->months($month),
+            'destinations' => Destination::choices(Destination::query()->visibleTo($user)),
             'canCreate' => $user->can('create', Shipment::class),
             'canUpload' => $user->can('create', ReplenImport::class),
         ]);

@@ -29,7 +29,7 @@ export default function ReplensIndex({ uploads }: { uploads: Upload[] }) {
                 <div className="[&>header]:mb-0">
                     <Heading
                         title="Upload replen"
-                        description="Adds the STOs, DRs and items, and one container for each # of CV"
+                        description="Adds the STOs, DRs and items, and one container for each # of CV or # of trips"
                     />
                 </div>
 
@@ -40,7 +40,9 @@ export default function ReplensIndex({ uploads }: { uploads: Upload[] }) {
                     {({ errors, processing, progress }) => (
                         <>
                             <div className="grid gap-2">
-                                <Label htmlFor="file">Replen Excel file</Label>
+                                <Label htmlFor="file">
+                                    Replen or toller loading plan, in Excel
+                                </Label>
                                 <Input
                                     id="file"
                                     type="file"

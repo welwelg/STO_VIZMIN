@@ -12,13 +12,15 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Throwable;
 
 /**
- * Reads the Planner's replenishment file. It only looks at the columns the
- * system has a place for, wherever they are on the sheet.
+ * Reads the Planner's replenishment file, or the loading plan of a toller. It
+ * only looks at the columns the system has a place for, wherever they are on
+ * the sheet.
  *
  * @phpstan-type ReplenRow array{
  *     line: string, sheet: string, item: string, description: string, quantity: int|null, weeks: string|null, unreadWeeks: string, str: string,
  *     sto: string, dr: string, writtenDr: string, sources: list<string>, destinations: list<string>, date: string|null,
- *     schedule: string|null, unreadDates: list<string>, remarks: string, notes: list<string>, shippingLine: string, cv: string|null, cvCount: string
+ *     schedule: string|null, unreadDates: list<string>, remarks: string, notes: list<string>, shippingLine: string, cv: string|null, cvCount: string,
+ *     isLoadingPlan: bool, booking: string|null, mode: string, plate: string, callTime: string, status: string
  * }
  *
  * @phpstan-import-type SheetLayout from ReadSheetLayouts
@@ -49,9 +51,21 @@ class ReadReplenFile
         'str' => '/^str( ?#| no| num| ref|$)/',
     ];
 
+    /** What a loading plan has instead, or more. "# of trips" tells it apart. */
+    private const array LOADING_PLAN_COLUMNS = [
+        'cv' => '/^(#|no\.?|number) ?(of )?trip/',
+        'shippingLine' => '/^shipping line/',
+        'schedule' => '/^dispatch sched/',
+        'booking' => '/^booking date/',
+        'mode' => '/^shipment mode/',
+        'plate' => '/^plate/',
+        'callTime' => '/^call time/',
+        'status' => '/^(status (at )?warehouse|warehouse status)/',
+    ];
+
     private const array REQUIRED = [
         'item' => 'Material', 'description' => 'Product Description', 'quantity' => 'STO Qty', 'sto' => 'STO #',
-        'dr' => 'DR', 'cv' => '# of CV', 'source' => 'Source Plant', 'destination' => 'Destination',
+        'dr' => 'DR', 'cv' => '# of CV or # of trips', 'source' => 'Source Plant', 'destination' => 'Destination',
     ];
 
     /** The titles are near the top, sometimes below a heading. */
@@ -66,7 +80,7 @@ class ReadReplenFile
      * Reads every visible sheet that has all the titles. Planners keep old
      * dates in the same file as hidden sheets.
      *
-     * @return array{error: string|null, sheets: list<string>, rows: list<ReplenRow>, hiddenRows: int}
+     * @return array{error: string|null, sheets: list<string>, rows: list<ReplenRow>, hiddenRows: int, noQuantity: list<string>, notItems: list<string>}
      */
     public function handle(string $path): array
     {
@@ -87,11 +101,11 @@ class ReadReplenFile
         $missing = array_values(self::REQUIRED);
 
         foreach ($workbook->getAllSheets() as $sheet) {
-            [$titleRow, $columns] = $this->findTitles($sheet);
+            [$titleRow, $columns, $isLoadingPlan] = $this->findTitles($sheet);
             $missingHere = array_values(array_diff_key(self::REQUIRED, $columns));
 
             if ($missingHere === []) {
-                $found[] = [$sheet, $titleRow, $columns];
+                $found[] = [$sheet, $titleRow, $columns, $isLoadingPlan];
             } elseif (count($missingHere) < count($missing)) {
                 $missing = $missingHere;
             }
@@ -103,10 +117,14 @@ class ReadReplenFile
 
         $rows = [];
         $hidden = 0;
+        $noQuantity = [];
+        $notItems = [];
 
-        foreach ($found as [$sheet, $titleRow, $columns]) {
-            $read = $this->readRows($sheet, $layouts[$sheet->getTitle()], $titleRow, $columns, count($found) > 1);
+        foreach ($found as [$sheet, $titleRow, $columns, $isLoadingPlan]) {
+            $read = $this->readRows($sheet, $layouts[$sheet->getTitle()], $titleRow, $columns, $isLoadingPlan, count($found) > 1);
             array_push($rows, ...$read['rows']);
+            array_push($noQuantity, ...$read['noQuantity']);
+            array_push($notItems, ...$read['notItems']);
             $hidden += $read['hiddenRows'];
         }
 
@@ -115,35 +133,44 @@ class ReadReplenFile
             'sheets' => array_map(fn (array $sheet): string => $sheet[0]->getTitle(), $found),
             'rows' => $rows,
             'hiddenRows' => $hidden,
+            'noQuantity' => $noQuantity,
+            'notItems' => $notItems,
         ];
     }
 
     /**
-     * @return array{error: string, sheets: list<string>, rows: list<ReplenRow>, hiddenRows: int}
+     * @return array{error: string, sheets: list<string>, rows: list<ReplenRow>, hiddenRows: int, noQuantity: list<string>, notItems: list<string>}
      */
     private function failed(string $error): array
     {
-        return ['error' => $error, 'sheets' => [], 'rows' => [], 'hiddenRows' => 0];
+        return ['error' => $error, 'sheets' => [], 'rows' => [], 'hiddenRows' => 0, 'noQuantity' => [], 'notItems' => []];
     }
 
     /**
-     * The row with the most known titles, and the column numbers of each.
+     * The row with the most known titles, the column numbers of each, and
+     * whether they are those of a loading plan.
      *
-     * @return array{int, array<string, list<int>>}
+     * @return array{int, array<string, list<int>>, bool}
      */
     private function findTitles(Worksheet $sheet): array
     {
-        $best = [0, []];
+        $best = [0, [], false];
         $lastColumn = Coordinate::columnIndexFromString($sheet->getHighestDataColumn());
 
         for ($row = 1; $row <= min(self::TITLE_ROWS, $sheet->getHighestDataRow()); $row++) {
             $columns = [];
+            $titles = [];
 
             for ($column = 1; $column <= $lastColumn; $column++) {
-                $title = Str::lower(Str::squish($this->text($sheet, $column, $row)));
+                $titles[$column] = Str::lower(Str::squish($this->text($sheet, $column, $row)));
+            }
 
-                foreach (self::COLUMNS as $name => $pattern) {
-                    if ($title !== '' && preg_match($pattern, $title) === 1) {
+            $isLoadingPlan = preg_grep(self::LOADING_PLAN_COLUMNS['cv'], $titles) !== []
+                && preg_grep(self::COLUMNS['cv'], $titles) === [];
+
+            foreach (array_filter($titles) as $column => $title) {
+                foreach ($isLoadingPlan ? [...self::COLUMNS, ...self::LOADING_PLAN_COLUMNS] : self::COLUMNS as $name => $pattern) {
+                    if (preg_match($pattern, $title) === 1) {
                         $columns[$name][] = $column;
 
                         break;
@@ -152,7 +179,7 @@ class ReadReplenFile
             }
 
             if (count($columns) > count($best[1])) {
-                $best = [$row, $columns];
+                $best = [$row, $columns, $isLoadingPlan];
             }
         }
 
@@ -163,12 +190,14 @@ class ReadReplenFile
      * @param  SheetLayout  $layout
      * @param  array<string, list<int>>  $columns
      * @param  bool  $namesSheet  Whether a row number needs the name of its sheet.
-     * @return array{rows: list<ReplenRow>, hiddenRows: int}
+     * @return array{rows: list<ReplenRow>, hiddenRows: int, noQuantity: list<string>, notItems: list<string>}
      */
-    private function readRows(Worksheet $sheet, array $layout, int $titleRow, array $columns, bool $namesSheet): array
+    private function readRows(Worksheet $sheet, array $layout, int $titleRow, array $columns, bool $isLoadingPlan, bool $namesSheet): array
     {
         $rows = [];
         $hidden = 0;
+        $noQuantity = [];
+        $notItems = [];
         $title = $sheet->getTitle();
         $containerStarts = $this->mergedStarts($layout['merges'], $columns['cv'][0]);
         $noteStarts = [];
@@ -177,9 +206,18 @@ class ReadReplenFile
             $noteStarts[$column] = $this->mergedStarts($layout['merges'], $column);
         }
 
+        // A loading plan merges what is the same for many items, such as the plate.
+        $starts = [];
+
+        foreach ($isLoadingPlan ? array_diff_key($columns, array_flip(['item', 'description', 'quantity'])) : [] as $sameColumns) {
+            foreach ($sameColumns as $column) {
+                $starts[$column] = $this->mergedStarts($layout['merges'], $column);
+            }
+        }
+
         for ($line = $titleRow + 1; $line <= $sheet->getHighestDataRow(); $line++) {
             $values = fn (string $name): array => array_values(array_filter(
-                array_map(fn (int $column): string => $this->text($sheet, $column, $line), $columns[$name] ?? []),
+                array_map(fn (int $column): string => $this->text($sheet, $column, $starts[$column][$line] ?? $line), $columns[$name] ?? []),
                 fn (string $value): bool => $value !== '',
             ));
             $first = fn (string $name): string => $values($name)[0] ?? '';
@@ -195,19 +233,36 @@ class ReadReplenFile
                 continue;
             }
 
+            $name = $namesSheet ? "{$title} {$line}" : (string) $line;
+            $quantity = $this->wholeNumber($first('quantity'));
+
+            // Tollers list the CV references below the table, in the first column.
+            if ($isLoadingPlan && $first('sto') === '' && $first('description') === '' && $first('quantity') === '') {
+                $notItems[] = $name;
+
+                continue;
+            }
+
+            // Tollers keep an item that was taken off, with a 0.
+            if ($isLoadingPlan && $quantity === 0) {
+                $noQuantity[] = $name;
+
+                continue;
+            }
+
             $start = $containerStarts[$line] ?? $line;
             $count = $this->text($sheet, $columns['cv'][0], $start);
-            $dates = array_map($this->date(...), ['date' => $first('date'), 'schedule' => $first('schedule')]);
+            $dates = array_map($this->date(...), ['date' => $first('date'), 'schedule' => $first('schedule'), 'booking' => $first('booking')]);
 
             $weeks = $first('weeks');
             $hasWeeks = is_numeric($weeks) && (float) $weeks >= 0 && (float) $weeks < 100_000;
 
             $rows[] = [
-                'line' => $namesSheet ? "{$title} {$line}" : (string) $line,
+                'line' => $name,
                 'sheet' => $title,
                 'item' => $first('item'),
                 'description' => Str::squish($first('description')),
-                'quantity' => $this->wholeNumber($first('quantity')),
+                'quantity' => $quantity,
                 'weeks' => $hasWeeks ? (string) round((float) $weeks, 2) : null,
                 'unreadWeeks' => $hasWeeks || $this->isToFollow($weeks) ? '' : $weeks,
                 'str' => $first('str'),
@@ -227,10 +282,16 @@ class ReadReplenFile
                 'shippingLine' => $first('shippingLine'),
                 'cv' => $count === '' ? null : "{$title} {$start}",
                 'cvCount' => $count,
+                'isLoadingPlan' => $isLoadingPlan,
+                'booking' => $dates['booking'],
+                'mode' => $first('mode'),
+                'plate' => $first('plate'),
+                'callTime' => $first('callTime'),
+                'status' => $first('status'),
             ];
         }
 
-        return ['rows' => $rows, 'hiddenRows' => $hidden];
+        return ['rows' => $rows, 'hiddenRows' => $hidden, 'noQuantity' => $noQuantity, 'notItems' => $notItems];
     }
 
     /**
