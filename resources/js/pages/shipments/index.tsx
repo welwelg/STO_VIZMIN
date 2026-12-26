@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ChevronRight, FileUp, Plus, Ship } from 'lucide-react';
+import { ChevronRight, FileUp, Plus } from 'lucide-react';
 import type { FilterOption } from '@/components/filter-select';
 import { FilterSelect } from '@/components/filter-select';
 import Heading from '@/components/heading';
@@ -8,6 +8,7 @@ import { SearchInput } from '@/components/search-input';
 import { CountTabs } from '@/components/shipments/count-tabs';
 import { LiveUpdates } from '@/components/shipments/live-updates';
 import { ShipmentRoute } from '@/components/shipments/shipment-route';
+import { VesselName } from '@/components/shipments/vessel-name';
 import { ViewSwitch } from '@/components/shipments/view-switch';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -261,18 +262,7 @@ function ShipmentRow({ shipment }: { shipment: ShipmentSummary }) {
                         <span className="text-muted-foreground">No CV yet</span>
                     )}
                 </span>
-                {shipment.vessel && (
-                    <span className="flex min-w-0 items-start gap-1 text-xs text-muted-foreground">
-                        <Ship
-                            aria-hidden="true"
-                            className="mt-0.5 size-3 shrink-0"
-                        />
-                        <span className="min-w-0 wrap-anywhere">
-                            <span className="sr-only">Vessel </span>
-                            {shipment.vessel}
-                        </span>
-                    </span>
-                )}
+                {shipment.vessel && <VesselName name={shipment.vessel} />}
                 {shipment.carriedFrom && (
                     <span className="text-xs text-muted-foreground">
                         Carried over from {shipment.carriedFrom}
