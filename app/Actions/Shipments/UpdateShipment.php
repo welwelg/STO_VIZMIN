@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\WarehouseStatus;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -52,8 +53,8 @@ class UpdateShipment
     }
 
     /**
-     * The same, without telling the open screens. Returns whether something
-     * changed.
+     * The same, without telling the open screens. Use announce() for that.
+     * Returns whether something changed.
      *
      * @param  array<string, mixed>  $attributes
      *
@@ -88,6 +89,19 @@ class UpdateShipment
 
             return true;
         });
+    }
+
+    /**
+     * Tell the open screens about several trips. This is one message for each
+     * branch, because a save waits for it.
+     *
+     * @param  Collection<int, Shipment>  $trips
+     */
+    public function announce(Collection $trips): void
+    {
+        foreach ($trips->groupBy('branch_id') as $ofBranch) {
+            broadcast(new ShipmentChanged(...$ofBranch->values()->all()))->toOthers();
+        }
     }
 
     /**

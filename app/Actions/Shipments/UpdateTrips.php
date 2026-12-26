@@ -2,7 +2,6 @@
 
 namespace App\Actions\Shipments;
 
-use App\Events\ShipmentChanged;
 use App\Models\Shipment;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
@@ -42,10 +41,7 @@ class UpdateTrips
                 }
             });
 
-            // One message for each branch, because a save waits for it.
-            foreach ($changed->groupBy('branch_id') as $ofBranch) {
-                broadcast(new ShipmentChanged(...$ofBranch->values()->all()))->toOthers();
-            }
+            $this->updateShipment->announce($changed);
         });
     }
 

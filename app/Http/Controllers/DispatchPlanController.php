@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Shipments\ListShipmentChoices;
 use App\Actions\Shipments\ListShipmentFields;
 use App\Actions\Stos\ListStoFields;
+use App\Enums\WarehouseStatusCode;
 use App\Http\Requests\ChangeStoDetailRequest;
 use App\Http\Requests\FilterDispatchRequest;
 use App\Models\Destination;
@@ -12,7 +13,9 @@ use App\Models\Shipment;
 use App\Models\ShipmentAllocation;
 use App\Models\SourcePlant;
 use App\Models\Sto;
+use App\Models\StoDr;
 use App\Models\User;
+use App\Models\WarehouseStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Arr;
@@ -23,8 +26,8 @@ use Inertia\Response;
 /**
  * The trips by dispatch date, first those that did not leave yet. These are the
  * same trips as on the STO monitoring page, so the containers of a replen file
- * are here at once. A change here is saved by ShipmentController::update(),
- * StoDetailController, or DispatchPlanUpdateController for several trips.
+ * are here at once. DispatchPlanSaveController saves the changed lines, and
+ * DispatchPlanUpdateController gives several trips the same details.
  */
 class DispatchPlanController extends Controller
 {
@@ -32,7 +35,7 @@ class DispatchPlanController extends Controller
      * What happens after a trip left. This is entered on the page of the
      * container.
      */
-    private const array LATER_FIELDS = ['atd', ...Shipment::ARRIVAL_FIELDS];
+    public const array LATER_FIELDS = ['atd', ...Shipment::ARRIVAL_FIELDS];
 
     public function __construct(
         private ListShipmentFields $listFields,
@@ -90,6 +93,8 @@ class DispatchPlanController extends Controller
             'plants' => SourcePlant::choices(SourcePlant::query()),
             'destinations' => Destination::choices(Destination::query()->visibleTo($user)),
             'choices' => $this->listChoices->handle(),
+            // Entering the date dispatched also gives this status.
+            'dispatchedStatus' => (string) WarehouseStatus::query()->where('code', WarehouseStatusCode::Dispatched)->value('id'),
         ]);
     }
 
@@ -98,7 +103,8 @@ class DispatchPlanController extends Controller
      */
     private function trip(Shipment $shipment, User $user): array
     {
-        $stos = $shipment->allocations->pluck('item.dr.sto')->unique('id');
+        $drs = $shipment->allocations->pluck('item.dr')->unique('id');
+        $stos = $drs->pluck('sto')->unique('id');
 
         return [
             'id' => $shipment->id,
@@ -116,6 +122,9 @@ class DispatchPlanController extends Controller
                 'number' => $sto->sto_number,
                 'version' => $sto->version,
                 'fields' => $this->listStoFields->handle($sto),
+                'drs' => $drs->where('sto_id', $sto->id)
+                    ->map(fn (StoDr $dr): array => ['id' => $dr->id, 'number' => $dr->dr_number])
+                    ->values(),
             ])->values(),
             'items' => $shipment->allocations->map(fn (ShipmentAllocation $allocation): array => [
                 'id' => $allocation->id,

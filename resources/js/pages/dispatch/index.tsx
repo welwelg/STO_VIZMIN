@@ -21,6 +21,7 @@ type Props = {
     plants: Choice[];
     destinations: Choice[];
     choices: Record<string, Choice[]>;
+    dispatchedStatus: string;
 };
 
 const reloaded = ['trips', 'counts', 'filters'];
@@ -42,6 +43,7 @@ export default function DispatchIndex({
     plants,
     destinations,
     choices,
+    dispatchedStatus,
 }: Props) {
     const { date, tab, plant, destination, status } = filters;
     const statuses = choices.warehouse_status_id;
@@ -117,7 +119,7 @@ export default function DispatchIndex({
                 <div className="flex flex-wrap items-start justify-between gap-4 [&>header]:mb-0">
                     <Heading
                         title="Dispatch plan"
-                        description="Trips by dispatch date, with the containers of each replen upload. A change here applies to every STO inside."
+                        description="Trips by dispatch date, with the containers of each replen upload. A change here applies to every STO inside. Nothing is saved until you press Save changes."
                     />
                     <Button
                         variant="outline"
@@ -166,6 +168,7 @@ export default function DispatchIndex({
                             key={`${urlFor({})} ${trips.current_page}`}
                             trips={trips.data}
                             choices={choices}
+                            dispatchedStatus={dispatchedStatus}
                         />
                         <Pagination page={trips} only={reloaded} />
                     </>

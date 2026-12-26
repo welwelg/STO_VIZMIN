@@ -223,6 +223,92 @@ class DispatchPlanTest extends TestCase
         $this->updateTrips([$own], ['call_time_from' => '09:00'])->assertForbidden();
     }
 
+    public function test_the_changed_lines_are_saved_together_each_with_its_own_details()
+    {
+        $first = $this->trip(['dispatch_schedule' => self::TODAY]);
+        $second = $this->trip(['plate_number' => 'OLD 1']);
+        $sto = $first->allocations[0]->item->dr->sto;
+        $dispatched = WarehouseStatus::where('code', 'DISPATCHED')->sole()->id;
+        $this->assertSame((string) $dispatched, $this->get(route('dispatch.index'))->inertiaProps('dispatchedStatus'));
+        Event::fake([ShipmentChanged::class]);
+
+        $this->saveLines([
+            'trips' => [
+                $first->id => ['version' => 1, 'details' => ['plate_number' => ' ABC 123 ', 'date_dispatched' => self::TODAY, 'warehouse_status_id' => (string) $dispatched]],
+                $second->id => ['version' => 1, 'details' => ['plate_number' => '']],
+            ],
+            'stos' => [$sto->id => ['version' => $sto->fresh()->version, 'details' => ['sto_date' => '2026-12-22', 'critical_rdd' => " Rush\n"]]],
+        ])->assertSessionHasNoErrors()->assertRedirect(route('dispatch.index'));
+
+        $first->refresh();
+        $this->assertSame(['ABC 123', self::TODAY, 'DISPATCHED'], [$first->plate_number, $first->date_dispatched->toDateString(), $first->warehouseStatus->code]);
+        $this->assertNull($second->fresh()->plate_number);
+        $this->assertSame(['2026-12-22', " Rush\n"], [$sto->fresh()->sto_date->toDateString(), $sto->fresh()->critical_rdd]);
+        $this->assertTrue(Activity::query()->whereMorphedTo('subject', $first)->where('event', 'updated')->where('causer_id', auth()->id())->exists());
+        Event::assertDispatchedOnce(ShipmentChanged::class);
+    }
+
+    public function test_nothing_is_saved_when_one_of_the_changed_lines_is_wrong_and_every_problem_is_named()
+    {
+        $good = $this->trip([]);
+        $future = $this->trip([]);
+        $this->saveLines(['trips' => [
+            $good->id => ['version' => 1, 'details' => ['plate_number' => 'ABC 123']],
+            $future->id => ['version' => 1, 'details' => ['date_dispatched' => '2026-12-25']],
+        ]])->assertSessionHasErrors(["trips.{$future->id}.details.date_dispatched" => 'The date dispatched cannot be in the future.']);
+
+        $noDate = $this->trip([]);
+        $changed = $this->trip([]);
+        $this->patch(route('shipments.update', $changed), ['version' => 1, 'vessel' => 'Someone else']);
+        $withEtd = $this->trip(['etd' => '2026-12-20']);
+        $sto = $good->allocations[0]->item->dr->sto;
+        $this->saveLines([
+            'trips' => [
+                $good->id => ['version' => 1, 'details' => ['plate_number' => 'ABC 123']],
+                $noDate->id => ['version' => 1, 'details' => ['warehouse_status_id' => WarehouseStatus::where('code', 'DISPATCHED')->sole()->id]],
+                $changed->id => ['version' => 1, 'details' => ['vessel' => 'Mine']],
+                $withEtd->id => ['version' => 1, 'details' => ['etd' => '2026-12-28']],
+            ],
+            'stos' => [$sto->id => ['version' => 99, 'details' => ['source_area' => 'North']]],
+        ])->assertSessionHasErrors([
+            "trips.{$noDate->id}.details.warehouse_status_id" => 'Enter the date dispatched. The status then changes by itself.',
+            "trips.{$changed->id}.version" => 'Someone else changed this container first. The page now shows the latest version. Check it, then save again.',
+            "trips.{$withEtd->id}.details.etd" => 'The first date is already saved and cannot change. Use the latest date.',
+            "stos.{$sto->id}.version" => 'Someone else changed this STO while you were editing it, so your changes were not saved.',
+        ]);
+
+        $this->assertSame([null, 1], [$good->fresh()->plate_number, $good->fresh()->version]);
+        $this->assertSame('Someone else', $changed->fresh()->vessel);
+    }
+
+    public function test_changed_lines_need_the_permission_and_reach_only_visible_trips_and_stos()
+    {
+        $own = $this->trip([]);
+        $other = $this->trip([], destination: 'ILOILO');
+        $otherSto = $other->allocations[0]->item->dr->sto;
+        $plate = fn (Shipment $trip): array => [$trip->id => ['version' => 1, 'details' => ['plate_number' => 'ABC 123']]];
+        $user = User::factory()->create(['branch_id' => $own->branch_id]);
+        $user->givePermissionTo('shipments.view', 'dispatch.manage', 'critical_rdd.edit');
+        $this->actingAs($user);
+        $gone = ['trips' => 'Some of these containers are no longer in the list. Refresh the page and check them.'];
+
+        $this->saveLines(['trips' => $plate($own) + $plate($other)])->assertSessionHasErrors($gone);
+        $this->saveLines(['trips' => $plate($own), 'stos' => [$otherSto->id => ['version' => 1, 'details' => ['critical_rdd' => 'Rush']]]])->assertSessionHasErrors($gone);
+        $this->assertNull($own->fresh()->plate_number);
+
+        foreach ([
+            ['trips' => [$own->id => ['version' => 1, 'details' => ['vessel' => 'MV Test']]]],
+            ['trips' => [$own->id => ['version' => 1, 'details' => ['ata_port' => self::TODAY]]]],
+            ['stos' => [$own->allocations[0]->item->dr->sto_id => ['version' => 1, 'details' => ['sto_date' => self::TODAY]]]],
+        ] as $changes) {
+            $this->saveLines($changes)->assertForbidden();
+        }
+
+        $this->saveLines([])->assertSessionHasErrors('trips');
+        $this->saveLines(['trips' => $plate($own)])->assertSessionHasNoErrors();
+        $this->assertSame('ABC 123', $own->fresh()->plate_number);
+    }
+
     public function test_one_truck_can_have_two_trips_at_the_same_call_time()
     {
         $details = ['dispatch_schedule' => self::TODAY, 'call_time_from' => '08:00', 'plate_number' => 'ABC 123'];
@@ -271,6 +357,24 @@ class DispatchPlanTest extends TestCase
         $this->assertSame(['Dec 22, 2026', null], array_column(array_column(array_column($row['stos'], 'fields'), 'sto_date'), 'text'));
         $this->assertSame('Rush', $row['stos'][1]['fields']['critical_rdd']['text']);
         $this->assertContains('critical_rdd', $row['editableSto']);
+    }
+
+    public function test_each_sto_on_the_plan_lists_its_drs_in_that_container()
+    {
+        $trip = $this->trip([], stos: 2);
+        [$first, $second] = $trip->allocations->pluck('item.dr')->all();
+        $first->update(['dr_number' => '82577941']);
+        $second->update(['dr_number' => null]);
+        $sameDr = StoItem::factory()->for($first, 'dr')->create(['line_number' => 2, 'quantity' => 10]);
+        $anotherDr = StoItem::factory()->for(StoDr::factory()->for($first->sto)->create(['dr_number' => '82577942']), 'dr')->create(['quantity' => 10]);
+        ShipmentAllocation::factory()->for($trip)->for($sameDr, 'item')->create(['quantity' => 10]);
+        ShipmentAllocation::factory()->for($trip)->for($anotherDr, 'item')->create(['quantity' => 10]);
+        StoDr::factory()->for($first->sto)->create(['dr_number' => 'NOT-LOADED']);
+
+        $stos = $this->get(route('dispatch.index'))->assertOk()->inertiaProps('trips.data.0.stos');
+
+        $this->assertSame([$first->sto->sto_number, $second->sto->sto_number], array_column($stos, 'number'));
+        $this->assertSame([['82577941', '82577942'], [null]], array_map(fn (array $sto): array => array_column($sto['drs'], 'number'), $stos));
     }
 
     public function test_only_dispatch_managers_edit_the_trips_of_the_plan()
@@ -336,6 +440,14 @@ class DispatchPlanTest extends TestCase
         }
 
         return $trip->load('allocations.item.dr.sto');
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes
+     */
+    private function saveLines(array $changes): TestResponse
+    {
+        return $this->from(route('dispatch.index'))->patch(route('dispatch.save'), $changes);
     }
 
     /**

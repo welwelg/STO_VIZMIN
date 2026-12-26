@@ -80,17 +80,19 @@ All STOs in one container must go to the same branch.
 **Dispatch plan of the day**
 
 1. Open **Dispatch plan**. **To dispatch** lists every container that did not leave yet. For the plan of one day, choose the date.
-2. Fill in the plate # and trucker on the line of the container. Press the arrow at the end of the line for the call time, remarks, vessel, booking and other details.
+2. Fill in the plate # and trucker on the line of the container. Each STO # is shown with its DR #. Press the arrow at the end of the line for the call time, remarks, vessel, booking and other details.
 3. Set the status to **ONSITE** when the truck is at the warehouse.
-4. When it leaves, enter the **Date dispatched**. The status then changes by itself.
-5. Check **Late** and **No schedule yet** every day.
-6. Press **Print** for a paper copy.
+4. When it leaves, click **Date dispatched** and choose the day in the calendar. The status then changes to **DISPATCHED** by itself.
+5. Press **Save changes** at the bottom. Nothing is saved before that, and the container stays in the list. **Cancel changes** brings back the saved values.
+6. After the save, a dispatched container leaves **To dispatch**. Follow it in **STO monitoring**.
+7. Check **Late** and **No schedule yet** every day.
+8. Press **Print** for a paper copy.
 
 **Update several containers at once**
 
 1. In **Dispatch plan**, tick the containers, or tick the box at the top to select all on the page.
 2. Press **Update selected** and fill in only what they have in common, such as the trucker, schedule or vessel. Blank fields stay as they are.
-3. Press **Update**. If one container cannot be saved, none are, and the message names it.
+3. Press **Update**. If one container cannot be saved, none are, and the message names it. **Update** saves at once, without **Save changes**.
 
 The plate #, CV Ref., booking no. and remarks are changed one by one.
 

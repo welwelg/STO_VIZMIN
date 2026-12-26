@@ -30,7 +30,7 @@ export const rowFields: ShipmentFieldName[] = [
 
 /** The columns of the lines and of their titles, when the page is wide. */
 export const rowColumns =
-    'min-w-0 flex-1 items-center gap-x-2 @4xl:grid-cols-[minmax(0,1fr)_5.5rem_7rem_11rem_6.75rem_6.75rem] @5xl:grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)_6.5rem_8.5rem_11rem_7rem_7rem]';
+    'min-w-0 flex-1 items-center gap-x-2 @4xl:grid-cols-[minmax(0,1fr)_5.5rem_7rem_11rem_8.5rem_8.5rem] @5xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem_8rem_11rem_8.5rem_8.5rem]';
 
 /** The planned dates of the vessel, the latest ones first. */
 const plannedDates: ShipmentFieldName[][] = [
@@ -48,14 +48,19 @@ export function DispatchRow({
     trip,
     choices,
     selected,
+    unsaved,
     canSelect,
+    isLocked,
     onSelect,
 }: Props & {
     selected: boolean;
+    /** Whether it has changes that are not saved yet. */
+    unsaved: boolean;
     /** Whether the list has checkboxes. */
     canSelect: boolean;
-    /** Left out when this container is locked for the user. */
-    onSelect?: (selected: boolean) => void;
+    /** Whether the user may change nothing in it. */
+    isLocked: boolean;
+    onSelect: (id: number, selected: boolean) => void;
 }) {
     const [open, setOpen] = useState(false);
     const id = useId();
@@ -72,9 +77,9 @@ export function DispatchRow({
                             aria-label={`Select ${name}`}
                             className="bg-background"
                             checked={selected}
-                            disabled={!onSelect}
+                            disabled={isLocked}
                             onCheckedChange={(checked) =>
-                                onSelect?.(checked === true)
+                                onSelect(trip.id, checked === true)
                             }
                         />
                     </label>
@@ -98,16 +103,29 @@ export function DispatchRow({
                                 Trip {trip.id}, {trip.plants.join(', ')} to{' '}
                                 {trip.destinations.join(', ')}
                             </p>
+                            {unsaved && (
+                                <p className="text-xs font-medium">
+                                    Not saved yet
+                                </p>
+                            )}
                         </div>
                         <ul
-                            aria-label="STOs inside"
-                            className="flex min-w-0 flex-wrap gap-1"
+                            aria-label="STOs inside, with their DRs"
+                            className="grid min-w-0 gap-1"
                         >
                             {trip.stos.map((sto) => (
-                                <li key={sto.id}>
+                                <li
+                                    key={sto.id}
+                                    className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs"
+                                >
                                     <Badge variant="secondary">
                                         {sto.number}
                                     </Badge>
+                                    {sto.drs.map((dr) => (
+                                        <span key={dr.id}>
+                                            DR {dr.number ?? 'to follow'}
+                                        </span>
+                                    ))}
                                 </li>
                             ))}
                         </ul>

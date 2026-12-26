@@ -172,6 +172,7 @@ The dispatch plan shows one line per trip, and opening it shows its details and 
 - **Per item:** item code, STO #, DR #, quantity.
 - Changing the warehouse status on a trip changes it for every STO inside.
 - A truck can have more than one trip on the same day.
+- Changes on this page wait for **Save changes**, and all of them are saved or none. A trip leaves the list only after that.
 - The page opens with every trip that did not leave yet, so the containers of a replen upload are there at once.
 - The vessel, booking and STO details can also be changed here. The ATD and the branch dates are entered elsewhere.
 - Selected trips can get the same truck, status, dates and vessel in one save. All of them are saved, or none.

@@ -50,7 +50,10 @@ export const fieldConfig = (name: ShipmentFieldName): FieldConfig =>
 
 export const fieldLabel = (name: ShipmentFieldName) => configs[name].label;
 
-/** One detail of a trip, which saves by itself when the user may change it. */
+/**
+ * One detail of a trip. When the user may change it, it saves by itself, or with
+ * the Save button on a page with drafts.
+ */
 export function ShipmentField({
     shipment,
     name,
@@ -74,6 +77,7 @@ export function ShipmentField({
             url={update.url(shipment.id)}
             body={(next) => ({ version: shipment.version, [name]: next })}
             errorKey={name}
+            draftKey={`trips.${shipment.id}.details.${name}`}
         />
     );
 }
@@ -115,6 +119,7 @@ export function StoField({
             url={details.url(sto.id)}
             body={(next) => ({ version: sto.version, [name]: next })}
             errorKey={name}
+            draftKey={`stos.${sto.id}.details.${name}`}
         />
     );
 }

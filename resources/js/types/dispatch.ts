@@ -1,4 +1,4 @@
-import type { EditableTrip, ShipmentDetails } from './shipments';
+import type { EditableTrip, LoadedSto, ShipmentDetails } from './shipments';
 
 export type DispatchFilters = {
     /** Such as 2026-12-24. */
@@ -9,9 +9,11 @@ export type DispatchFilters = {
     status: string;
 };
 
-export type DispatchTrip = EditableTrip & {
+export type DispatchTrip = Omit<EditableTrip, 'stos'> & {
     cvRef: ShipmentDetails['cvRef'];
     status: ShipmentDetails['status'];
+    /** The DRs are only those in this container. */
+    stos: (EditableTrip['stos'][number] & Pick<LoadedSto, 'drs'>)[];
     plants: string[];
     destinations: string[];
     quantity: number;
