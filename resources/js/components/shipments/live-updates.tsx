@@ -19,6 +19,7 @@ export function LiveUpdates({ only, tripId }: Props) {
     const isTyping = useIsTyping();
     const [changes, setChanges] = useState(0);
     const [shown, setShown] = useState(0);
+    const [isGone, setIsGone] = useState(false);
     const isBehind = changes > shown;
 
     // The server checks this again, in routes/channels.php.
@@ -81,6 +82,16 @@ export function LiveUpdates({ only, tripId }: Props) {
                         cancel = token.cancel;
                     },
                     onSuccess: () => setShown(changes),
+                    onHttpException: ({ status }) => {
+                        if (tripId === undefined || status !== 404) {
+                            return;
+                        }
+
+                        setIsGone(true);
+
+                        // Shown below, instead of the error page.
+                        return false;
+                    },
                 }),
             300,
         );
@@ -89,9 +100,9 @@ export function LiveUpdates({ only, tripId }: Props) {
             clearTimeout(timer);
             cancel?.();
         };
-    }, [changes, isBehind, isTyping, only]);
+    }, [changes, isBehind, isTyping, only, tripId]);
 
-    if (!isBehind || !isTyping) {
+    if (!isGone && (!isBehind || !isTyping)) {
         return null;
     }
 
@@ -100,10 +111,17 @@ export function LiveUpdates({ only, tripId }: Props) {
             role="status"
             className="sticky top-2 z-20 rounded-lg border border-vessel bg-vessel-soft px-4 py-3 text-sm print:hidden"
         >
-            {tripId === undefined
-                ? 'Someone else changed a container.'
-                : 'Someone else changed this container.'}{' '}
-            What you typed is still here. Save or clear it to see the latest.
+            {isGone ? (
+                'Someone else deleted this container. Its STOs can be loaded again.'
+            ) : (
+                <>
+                    {tripId === undefined
+                        ? 'Someone else changed a container.'
+                        : 'Someone else changed this container.'}{' '}
+                    What you typed is still here. Save or clear it to see the
+                    latest.
+                </>
+            )}
         </p>
     );
 }

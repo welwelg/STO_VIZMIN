@@ -35,7 +35,8 @@ use Illuminate\Support\Str;
  * @property int $overall_status_id
  * @property string|null $cv_ref
  * @property string|null $cv_ref_clean
- * @property string|null $sd_ref
+ * @property string|null $first_leg_sd_ref The shipment document of the warehouse, from SAP.
+ * @property string|null $sd_ref Of the second leg. Always entered by hand.
  * @property string|null $booking_no
  * @property string|null $vessel
  * @property string|null $plate_number
@@ -58,7 +59,7 @@ use Illuminate\Support\Str;
  * @property int $version Goes up with every save, to catch two people saving at once.
  */
 #[Fillable([
-    'monitoring_period_id', 'shipping_line_id', 'cv_ref', 'sd_ref', 'booking_no', 'vessel', 'shipment_mode_id',
+    'monitoring_period_id', 'shipping_line_id', 'cv_ref', 'first_leg_sd_ref', 'sd_ref', 'booking_no', 'vessel', 'shipment_mode_id',
     'booking_date', 'etd', 'eta_port', 'latest_etd', 'latest_eta_port', 'atd', 'notes',
     'trucker_id', 'plate_number', 'warehouse_status_id', 'dispatch_schedule', 'call_time_from', 'call_time_to',
     'date_dispatched', 'remarks', 'ata_port', 'discharged_date', 'delivered_date',
@@ -76,7 +77,7 @@ class Shipment extends Model
      * What Luzon enters with shipments.manage.
      */
     private const array SHIPMENT_FIELDS = [
-        'month', 'shipping_line_id', 'cv_ref', 'sd_ref', 'booking_no', 'vessel', 'shipment_mode_id',
+        'month', 'shipping_line_id', 'cv_ref', 'first_leg_sd_ref', 'sd_ref', 'booking_no', 'vessel', 'shipment_mode_id',
         'booking_date', 'etd', 'eta_port', 'latest_etd', 'latest_eta_port', 'atd', 'notes',
     ];
 
@@ -429,6 +430,15 @@ class Shipment extends Model
     }
 
     /**
+     * The trips and quantities of a closed month stay as they are. Its dates and
+     * details can still be saved, because an unfinished trip goes on.
+     */
+    public function isInClosedMonth(): bool
+    {
+        return $this->period?->closed_at !== null;
+    }
+
+    /**
      * The fields this user may change now, given the permissions and what is
      * already saved.
      *
@@ -441,7 +451,7 @@ class Shipment extends Model
 
         return [
             ...(! $isLocked && $user->can(PermissionName::ManageShipments)
-                ? array_diff(self::SHIPMENT_FIELDS, array_filter(self::ORIGINAL_FIELDS, fn (string $field): bool => ! $isOpen($field)))
+                ? array_diff(self::SHIPMENT_FIELDS, array_filter(self::ORIGINAL_FIELDS, fn (string $field): bool => ! $isOpen($field)), $this->isInClosedMonth() ? ['month'] : [])
                 : []),
             ...(! $isLocked && $user->can(PermissionName::ManageDispatch) ? self::DISPATCH_FIELDS : []),
             ...array_filter(self::ARRIVAL_FIELDS, fn (string $field): bool => $user->can(

@@ -7,6 +7,7 @@ import Heading from '@/components/heading';
 import { Pagination } from '@/components/pagination';
 import { SearchInput } from '@/components/search-input';
 import { DrBadge } from '@/components/stos/dr-badge';
+import { StoStatuses } from '@/components/stos/sto-statuses';
 import { Button } from '@/components/ui/button';
 import {
     Table,
@@ -117,6 +118,14 @@ export default function StosIndex({
                                             <StoDrs sto={sto} />
                                         </dd>
                                         <dt className="text-muted-foreground">
+                                            Status
+                                        </dt>
+                                        <dd className="min-w-0">
+                                            <StoStatuses
+                                                statuses={sto.statuses}
+                                            />
+                                        </dd>
+                                        <dt className="text-muted-foreground">
                                             Route
                                         </dt>
                                         <dd className="min-w-0 wrap-anywhere">
@@ -151,6 +160,7 @@ export default function StosIndex({
                                         <TableHead>Source plant</TableHead>
                                         <TableHead>Destination</TableHead>
                                         <TableHead>STO date</TableHead>
+                                        <TableHead>Status</TableHead>
                                         <TableHead className="pr-4 text-right">
                                             Quantity
                                         </TableHead>
@@ -173,6 +183,11 @@ export default function StosIndex({
                                             </TableCell>
                                             <TableCell>
                                                 <StoDate sto={sto} />
+                                            </TableCell>
+                                            <TableCell className="whitespace-normal">
+                                                <StoStatuses
+                                                    statuses={sto.statuses}
+                                                />
                                             </TableCell>
                                             <TableCell className="pr-4 text-right">
                                                 <StoQuantity sto={sto} />

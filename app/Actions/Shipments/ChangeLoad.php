@@ -3,6 +3,7 @@
 namespace App\Actions\Shipments;
 
 use App\Enums\LoadType;
+use App\Events\ShipmentChanged;
 use App\Models\Shipment;
 use App\Models\ShipmentAllocation;
 use App\Models\Sto;
@@ -15,6 +16,7 @@ class ChangeLoad
 {
     public function __construct(
         private LockShipment $lockShipment,
+        private HoldOpenMonth $holdOpenMonth,
         private RecordShipmentEvent $recordEvent,
     ) {}
 
@@ -32,6 +34,7 @@ class ChangeLoad
 
         DB::transaction(function () use ($shipment, $version, $quantities, $stoIds, $user): void {
             $shipment = $this->lockShipment->handle($shipment, $version);
+            $this->holdOpenMonth->handle($shipment->monitoring_period_id, 'quantities');
             Sto::query()->whereKey($stoIds)->orderBy('id')->lockForUpdate()->get();
 
             $allocations = $shipment->allocations()
@@ -45,6 +48,8 @@ class ChangeLoad
 
             $this->keepOnePrimary($allocations->filter(fn (ShipmentAllocation $allocation): bool => $allocation->exists));
             $shipment->save();
+
+            broadcast(new ShipmentChanged($shipment))->toOthers();
         });
     }
 

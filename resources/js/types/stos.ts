@@ -6,6 +6,8 @@ export type StoSummary = {
     date: string | null;
     /** The DR numbers. Null for a DR that is still to follow. */
     drs: (string | null)[];
+    /** Of each container it is in, or NEW when nothing is loaded yet. */
+    statuses: string[];
     itemsCount: number;
     quantity: number;
 };
@@ -50,6 +52,7 @@ export type StoDetails = StoFields & {
     sourcePlant: string;
     destination: string;
     branch: string;
+    statuses: string[];
 };
 
 /** An STO as the form needs it, with IDs and dates like 2026-12-24. */

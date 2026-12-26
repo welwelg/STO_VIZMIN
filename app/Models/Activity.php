@@ -27,6 +27,7 @@ class Activity extends BaseActivity
         'atd' => 'ATD',
         'booking_no' => 'Booking no.',
         'branch.name' => 'Branch',
+        'closed_at' => 'Closed',
         'critical_rdd' => 'CRITICAL-RDD',
         'cv_approved_at' => 'Same CV approved',
         'cv_ref' => 'CV Ref.',
@@ -34,6 +35,7 @@ class Activity extends BaseActivity
         'dr_number' => 'DR #',
         'eta_port' => 'ETA port',
         'etd' => 'ETD',
+        'first_leg_sd_ref' => 'SD Ref. (1st leg)',
         'is_active' => 'Active',
         'latest_eta_port' => 'Latest ETA port',
         'latest_etd' => 'Latest ETD',
@@ -43,7 +45,7 @@ class Activity extends BaseActivity
         'plant_group' => 'Dashboard group',
         'plate_number' => 'Plate #',
         'product.item_code' => 'Item code',
-        'sd_ref' => 'SD Ref.',
+        'sd_ref' => 'SD Ref. (2nd leg)',
         'shipmentMode.name' => 'Shipment mode',
         'shippingLine.name' => 'Shipping line',
         'sort_order' => 'Position',
@@ -67,6 +69,7 @@ class Activity extends BaseActivity
      * Kinds of record that do not read well when made from the class name.
      */
     private const array TYPE_LABELS = [
+        'MonitoringPeriod' => 'Month',
         'SapImport' => 'SAP upload',
         'Shipment' => 'Container',
         'ShipmentAllocation' => 'Loaded item',

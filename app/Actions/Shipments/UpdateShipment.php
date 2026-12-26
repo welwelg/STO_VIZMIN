@@ -30,6 +30,7 @@ class UpdateShipment
 
     public function __construct(
         private LockShipment $lockShipment,
+        private HoldOpenMonth $holdOpenMonth,
         private CheckMovements $checkMovements,
         private SetShipmentStatus $setStatus,
         private RecordShipmentEvent $recordEvent,
@@ -68,6 +69,12 @@ class UpdateShipment
 
             if (isset($attributes['month'])) {
                 $shipment->monitoring_period_id = MonitoringPeriod::forMonth($attributes['month'])->id;
+            }
+
+            // Leaving a closed month changes its totals too, not only joining one.
+            if ($shipment->isDirty('monitoring_period_id')) {
+                $this->holdOpenMonth->handle($shipment->getOriginal('monitoring_period_id'), 'month');
+                $this->holdOpenMonth->handle($shipment->monitoring_period_id, 'month');
             }
 
             $this->matchDispatchDateAndStatus($shipment);

@@ -103,6 +103,7 @@ class DispatchPlanTest extends TestCase
 
     #[TestWith([['date' => '24-12-2026'], 'date'])]
     #[TestWith([['tab' => 'other'], 'tab'])]
+    #[TestWith([['month' => '2026-13'], 'month'])]
     public function test_wrong_filters_are_rejected(array $filters, string $field)
     {
         $this->get(route('dispatch.index', $filters))->assertSessionHasErrors($field);
@@ -328,7 +329,7 @@ class DispatchPlanTest extends TestCase
         $page = $this->get(route('dispatch.index'));
         // The first ETD never changes, and the dates after departure are not on the plan.
         $this->assertSame([
-            'month', 'shipping_line_id', 'cv_ref', 'sd_ref', 'booking_no', 'vessel', 'shipment_mode_id', 'booking_date', 'eta_port',
+            'month', 'shipping_line_id', 'cv_ref', 'first_leg_sd_ref', 'sd_ref', 'booking_no', 'vessel', 'shipment_mode_id', 'booking_date', 'eta_port',
             'latest_etd', 'latest_eta_port', 'notes', 'trucker_id', 'plate_number', 'warehouse_status_id', 'dispatch_schedule',
             'call_time_from', 'call_time_to', 'date_dispatched', 'remarks',
         ], $page->inertiaProps('trips.data.0.editable'));

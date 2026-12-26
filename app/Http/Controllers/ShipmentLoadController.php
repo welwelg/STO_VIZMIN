@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Shipments\ChangeLoad;
 use App\Actions\Shipments\LoadShipment;
+use App\Actions\Shipments\UpdateShipment;
 use App\Http\Requests\ChangeLoadRequest;
 use App\Http\Requests\SaveLoadRequest;
 use App\Models\MonitoringPeriod;
@@ -39,15 +40,17 @@ class ShipmentLoadController extends Controller
         return Inertia::render('shipments/load', [
             'shipment' => null,
             'today' => now()->format('Y-m-d'),
-            'months' => MonitoringPeriod::options($months),
+            'month' => MonitoringPeriod::working(),
+            'months' => MonitoringPeriod::openOptions($months),
             'shippingLines' => ShippingLine::choices(ShippingLine::query()),
             ...$this->stosToLoad($request),
         ]);
     }
 
-    public function store(SaveLoadRequest $request, LoadShipment $loadShipment): RedirectResponse
+    public function store(SaveLoadRequest $request, LoadShipment $loadShipment, UpdateShipment $updateShipment): RedirectResponse
     {
         $shipment = $loadShipment->create($request->details(), $request->loads(), $request->user());
+        $updateShipment->announce(collect([$shipment]));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Container added.')]);
 

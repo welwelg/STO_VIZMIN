@@ -7,6 +7,7 @@ import { Pagination } from '@/components/pagination';
 import { SearchInput } from '@/components/search-input';
 import { CountTabs } from '@/components/shipments/count-tabs';
 import { LiveUpdates } from '@/components/shipments/live-updates';
+import { MonthStatus } from '@/components/shipments/month-status';
 import { ShipmentRoute } from '@/components/shipments/shipment-route';
 import { VesselName } from '@/components/shipments/vessel-name';
 import { ViewSwitch } from '@/components/shipments/view-switch';
@@ -18,6 +19,7 @@ import { dashboard } from '@/routes';
 import { create, index, show } from '@/routes/shipments';
 import type {
     Choice,
+    MonthPeriod,
     Paginated,
     ReportFigure,
     ShipmentFilters,
@@ -38,6 +40,8 @@ type Props = {
         quantity: number;
     } | null;
     months: FilterOption[];
+    /** The chosen month, or null for all months. */
+    period: MonthPeriod | null;
     destinations: Choice[];
     canCreate: boolean;
     /** Whether this user may upload the Planner's file. */
@@ -53,7 +57,7 @@ const tabs = [
     { value: 'delivered', label: 'Delivered' },
 ];
 
-const reloaded = ['shipments', 'counts', 'filters', 'report'];
+const reloaded = ['shipments', 'counts', 'filters', 'report', 'period'];
 
 export default function ShipmentsIndex({
     shipments,
@@ -61,6 +65,7 @@ export default function ShipmentsIndex({
     filters,
     report,
     months,
+    period,
     destinations,
     canCreate,
     canUpload,
@@ -173,6 +178,7 @@ export default function ShipmentsIndex({
                             />
                         </div>
                     )}
+                    {period && <MonthStatus period={period} />}
                 </div>
 
                 {report && (

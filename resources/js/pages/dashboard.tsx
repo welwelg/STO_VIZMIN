@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { CalendarDays, Download } from 'lucide-react';
+import { CalendarDays, Download, Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { DeliveredByBranch } from '@/components/dashboard/delivered-by-branch';
 import type { Source } from '@/components/dashboard/report-table';
@@ -10,6 +10,7 @@ import {
 import { TripSummary } from '@/components/dashboard/trip-summary';
 import { LiveUpdates } from '@/components/shipments/live-updates';
 import Heading from '@/components/heading';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -99,7 +100,13 @@ function Report({ report }: { report: MonthlyReport }) {
                     }
                     description="Trips and STO quantity by source plant and destination"
                 />
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                    {report.isClosed && (
+                        <Badge variant="secondary">
+                            <Lock aria-hidden="true" />
+                            Closed month
+                        </Badge>
+                    )}
                     <MonthMenu month={month} months={months} />
                     {report.canExport && (
                         <Button variant="outline" asChild>

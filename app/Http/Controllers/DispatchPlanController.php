@@ -9,7 +9,9 @@ use App\Actions\Stos\ListStoFields;
 use App\Enums\WarehouseStatusCode;
 use App\Http\Requests\ChangeStoDetailRequest;
 use App\Http\Requests\FilterDispatchRequest;
+use App\Http\Requests\FilterShipmentsRequest;
 use App\Models\Destination;
+use App\Models\MonitoringPeriod;
 use App\Models\OverallStatus;
 use App\Models\Shipment;
 use App\Models\ShipmentAllocation;
@@ -31,8 +33,8 @@ use stdClass;
 /**
  * The trips by dispatch date, first those that did not leave yet. Those that
  * left are in a tab of their own, by the day they left. These are the
- * same trips as on the STO monitoring page, so the containers of a replen file
- * are here at once. DispatchPlanSaveController saves the changed lines, and
+ * same trips as on the STO monitoring page, by the same month, so the containers
+ * of a replen file are here at once. DispatchPlanSaveController saves the changed lines, and
  * DispatchPlanUpdateController gives several trips the same details.
  */
 class DispatchPlanController extends Controller
@@ -58,13 +60,17 @@ class DispatchPlanController extends Controller
         $user = $request->user();
         $filters = $request->filters();
 
-        $matching = fn (): Builder => Shipment::query()
+        $isAllMonths = $filters['month'] === FilterShipmentsRequest::ALL_MONTHS;
+
+        $anyMonth = fn (): Builder => Shipment::query()
             ->visibleTo($user)
             ->when($filters['status'] !== '', fn (Builder $query) => $query->where('warehouse_status_id', $filters['status']))
             ->when($filters['plant'] !== '' || $filters['destination'] !== '', fn (Builder $query) => $query
                 ->whereHas('allocations.item.dr.sto', fn (Builder $query) => $query
                     ->when($filters['plant'] !== '', fn (Builder $query) => $query->where('source_plant_id', $filters['plant']))
                     ->when($filters['destination'] !== '', fn (Builder $query) => $query->where('destination_id', $filters['destination']))));
+        // With the ones carried over, so an unfinished trip is never left behind.
+        $matching = fn (): Builder => $anyMonth()->when(! $isAllMonths, fn (Builder $query) => $query->inMonth($filters['month']));
 
         $tabs = [
             'waiting' => $matching()->whereNull('date_dispatched'),
@@ -90,7 +96,13 @@ class DispatchPlanController extends Controller
             'days' => $isDayList ? $list : null,
             'counts' => $counts,
             'summary' => $this->summarize->handle($matching()),
+            // A replen for a later month is not in this one, so the page says so.
+            'otherMonths' => $anyMonth()->whereNull('date_dispatched')->count() - $counts['waiting'],
             'filters' => $filters,
+            'months' => [
+                ...MonitoringPeriod::options($isAllMonths ? [MonitoringPeriod::working()] : [$filters['month'], MonitoringPeriod::working()]),
+                ['value' => FilterShipmentsRequest::ALL_MONTHS, 'label' => __('All months')],
+            ],
             'today' => today()->toDateString(),
             'plants' => SourcePlant::choices(SourcePlant::query()),
             'destinations' => Destination::choices(Destination::query()->visibleTo($user)),

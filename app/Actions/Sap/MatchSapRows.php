@@ -13,11 +13,15 @@ use Illuminate\Support\Str;
 /**
  * Compares every row of a SAP file with the system, by STO # first and then by
  * DR #. It changes nothing, and it never picks for the user: when more than one
- * answer is possible, the row says so.
+ * answer is possible, the row says so. A DR to follow helps to find the trip, but
+ * its number is always entered by hand.
  *
  * @phpstan-import-type SapRow from ReadSapRows
  *
- * @phpstan-type SapValues array{cv_ref: string|null, sd_ref: string|null, dr_number: string|null}
+ * The SD Ref. in SAP is the one of the first leg. The second one is entered by
+ * hand, so it is never compared.
+ *
+ * @phpstan-type SapValues array{cv_ref: string|null, sd_ref: string|null}
  * @phpstan-type SapMatch array{
  *     result: SapMatchResult, reason: string|null, old_values: SapValues, new_values: SapValues, asks_trip: bool,
  *     sto_id: int|null, sto_dr_id: int|null, shipment_id: int|null, other_shipment_id: int|null
@@ -142,15 +146,12 @@ class MatchSapRows
             $dr = $row['dr'] === '' ? null : $drs->get($drKey);
             $isNewDr = $drsToFollow->isNotEmpty() && $newDrs->containsStrict($drKey);
 
-            if ($isNewDr && ($newDrs->count() > 1 || $drsToFollow->count() > 1)) {
-                return $this->match($row, SapMatchResult::MultipleMatch, $newDrs->count() > 1
-                    ? __('SAP has :count new DRs for this STO. Choose the one for the DR to follow.', ['count' => $newDrs->count()])
-                    : __('This STO has :count DRs to follow. Choose which one gets this number.', ['count' => $drsToFollow->count()]),
-                    $sto, newDr: true);
+            // One new number and one DR to follow can only be the same DR.
+            if ($isNewDr && $newDrs->count() === 1 && $drsToFollow->count() === 1) {
+                $dr = $drsToFollow->first();
             }
 
-            $dr = $isNewDr ? $drsToFollow->first() : $dr;
-            $isUnknownDr = $row['dr'] !== '' && $dr === null;
+            $isUnknownDr = $row['dr'] !== '' && $dr === null && ! $isNewDr;
 
             if ($isUnknownDr && count($stoCvs) > 1) {
                 return $this->match($row, SapMatchResult::Unmatched, __('DR :dr is not under this STO in the system, and SAP has several CVs for the STO.', [
@@ -163,9 +164,12 @@ class MatchSapRows
                 $sto,
                 $dr,
                 // One CV for the whole STO needs no DR. Several CVs do.
-                count($stoCvs) === 1 || $row['dr'] === '' ? $stoCvs : $drCvs->get($drKey, []),
-                $isNewDr,
-                $isUnknownDr ? "Matched by STO # only, because DR {$row['dr']} is not under this STO in the system." : null,
+                count($stoCvs) === 1 || $dr === null ? $stoCvs : $drCvs->get($drKey, []),
+                match (true) {
+                    $isNewDr => "The DR is to follow in the system, and SAP has {$row['dr']}.",
+                    $isUnknownDr => "Matched by STO # only, because DR {$row['dr']} is not under this STO in the system.",
+                    default => null,
+                },
             );
         })->all();
     }
@@ -175,7 +179,7 @@ class MatchSapRows
      * @param  list<string>  $cvs  Every CV that SAP has for the same STO or DR.
      * @return SapMatch
      */
-    private function matchTrip(array $row, Sto $sto, ?StoDr $dr, array $cvs, bool $isNewDr, ?string $note): array
+    private function matchTrip(array $row, Sto $sto, ?StoDr $dr, array $cvs, ?string $note): array
     {
         $cv = Shipment::cleanCvRef($row['cv']);
         $trips = ($dr === null ? $sto->drs : collect([$dr]))
@@ -186,12 +190,18 @@ class MatchSapRows
             ->values();
         $trip = $trips->count() === 1 ? $trips->first() : null;
         $result = fn (SapMatchResult $result, ?string $reason, ?Shipment $trip = null): array => $this->match(
-            $row, $result, $reason, $sto, $dr, $trip, $isNewDr,
+            $row, $result, $reason, $sto, $dr, $trip,
         );
 
         // Containers that were divided before are all saved already.
         if (array_diff($cvs, $trips->pluck('cv_ref_clean')->all()) === []) {
             $trip = $trips->first(fn (Shipment $trip): bool => $trip->cv_ref_clean === $cv);
+        } elseif (count($cvs) > 1 && $dr === null && $row['dr'] !== '') {
+            return $result(SapMatchResult::MultipleMatch, $this->sentences(
+                $note,
+                __('SAP has :count CVs for this STO.', ['count' => count($cvs)]),
+                __('Enter the DR # on the STO first, or choose the container here.'),
+            ), $trip);
         } elseif (count($cvs) > 1) {
             return $result(SapMatchResult::MultipleMatch, $row['dr'] === ''
                 ? __('SAP has :count CVs for this STO, and this row has no DR.', ['count' => count($cvs)])
@@ -204,7 +214,7 @@ class MatchSapRows
 
         if ($trip === null) {
             return [
-                ...$result($isNewDr ? SapMatchResult::ToFollowResolved : SapMatchResult::Matched, $this->sentences(
+                ...$result(SapMatchResult::Matched, $this->sentences(
                     $note, __('This is not loaded on a container in the system yet.'),
                 )),
                 'asks_trip' => true,
@@ -213,23 +223,22 @@ class MatchSapRows
 
         $differs = array_filter([
             'CV Ref.' => $trip->cv_ref_clean !== null && $trip->cv_ref_clean !== $cv,
-            'SD Ref.' => $trip->sd_ref !== null && $row['sd'] !== '' && $this->key($trip->sd_ref) !== $this->key($row['sd']),
+            'SD Ref. (1st leg)' => $trip->first_leg_sd_ref !== null && $row['sd'] !== '' && $this->key($trip->first_leg_sd_ref) !== $this->key($row['sd']),
         ]);
-        $isFilled = $trip->cv_ref_clean !== null && ($trip->sd_ref !== null || $row['sd'] === '');
+        $isFilled = $trip->cv_ref_clean !== null && ($trip->first_leg_sd_ref !== null || $row['sd'] === '');
 
         return match (true) {
             $differs !== [] => $result(SapMatchResult::Conflict, $this->sentences($note, __('The saved :fields is different.', [
                 'fields' => implode(' and ', array_keys($differs)),
             ])), $trip),
-            $isNewDr => $result(SapMatchResult::ToFollowResolved, $note, $trip),
             $isFilled => $result(SapMatchResult::NoChange, $note, $trip),
             default => $result(SapMatchResult::Matched, $note, $trip),
         };
     }
 
     /**
-     * A container has one CV and one SD Ref. When the file gives one trip more
-     * than that, the user must split it first.
+     * A container has one CV and one SD Ref. of the first leg. When the file
+     * gives one trip more than that, the user must split it first.
      *
      * @param  list<SapRow>  $rows
      * @param  array<int, SapMatch>  $matches
@@ -247,7 +256,7 @@ class MatchSapRows
             ->groupBy('trip')
             ->map(fn (Collection $trip): array => [
                 'CVs' => $trip->pluck('cv')->uniqueStrict()->count(),
-                'SD Refs.' => $trip->pluck('sd')->reject('')->uniqueStrict()->count(),
+                'SD Refs. (1st leg)' => $trip->pluck('sd')->reject('')->uniqueStrict()->count(),
             ]);
 
         foreach ($matches as $index => $match) {
@@ -360,17 +369,12 @@ class MatchSapRows
         ?Sto $sto,
         ?StoDr $dr = null,
         ?Shipment $trip = null,
-        bool $newDr = false,
     ): array {
         return [
             'result' => $result,
             'reason' => $reason,
-            'old_values' => ['cv_ref' => $trip?->cv_ref, 'sd_ref' => $trip?->sd_ref, 'dr_number' => $dr?->dr_number],
-            'new_values' => [
-                'cv_ref' => $row['cv'] ?: null,
-                'sd_ref' => $row['sd'] ?: null,
-                'dr_number' => $newDr ? $row['dr'] : null,
-            ],
+            'old_values' => ['cv_ref' => $trip?->cv_ref, 'sd_ref' => $trip?->first_leg_sd_ref],
+            'new_values' => ['cv_ref' => $row['cv'] ?: null, 'sd_ref' => $row['sd'] ?: null],
             'asks_trip' => false,
             'sto_id' => $sto?->id,
             'sto_dr_id' => $dr?->id,

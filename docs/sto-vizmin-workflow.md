@@ -50,7 +50,7 @@ One trip is one container load, and it can carry many STOs and DRs.
 - **CV Ref. is not unique.** The same container can return in another month, so each trip has its own ID.
 - **Same CV Ref. twice in one month.** It is saved, with a “to be reviewed” warning on both containers. Someone with `shipments.manage` checks it, then approves it or changes the CV Ref. The warning comes back when another container gets that CV.
 - **Trip numbers do not reset** when a new month starts.
-- **DR to follow.** An STO can enter the system without a DR. Its DR status is TO_FOLLOW until SAP provides the number.
+- **DR to follow.** An STO can enter the system without a DR. Its DR status is TO_FOLLOW until someone enters the number by hand.
 - **CRITICAL-RDD is free text.** Store the Planner’s exact words. The system never computes it, and general notes stay in a separate field.
 - **EVERBEST trucker can be blank.** EVERBEST often uses its own trucks.
 - **Vessel is not tied to a shipping line.** An EVERBEST shipment can sail on an MCC vessel.
@@ -77,11 +77,17 @@ Luzon runs steps 1 to 6, and the branch finishes steps 7 to 9.
 
 Three statuses are tracked separately. Store the values in tables so the admin can add more later.
 
-| Status    | Values, in order                                                                                                           |
-| --------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Warehouse | NEWLY BOOKED, ONSITE, DISPATCHED                                                                                           |
-| Pier      | AT PORT OF ORIGIN, IN TRANSIT, AT DESTINATION PORT, DISCHARGED, DELIVERED                                                  |
-| Overall   | NEW, FOR BOOKING, BOOKED, FOR DISPATCH, DISPATCHED, AT ORIGIN PORT, IN TRANSIT, AT DESTINATION PORT, DISCHARGED, COMPLETED |
+| Status    | Values, in order                                                                                                              |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Warehouse | NEWLY BOOKED, ONSITE, DISPATCHED                                                                                              |
+| Pier      | AT PORT OF ORIGIN, IN TRANSIT, AT DESTINATION PORT, DISCHARGED, DELIVERED                                                     |
+| Overall   | NEW, FOR BOOKING, BOOKED, FOR DISPATCH, DISPATCHED, AT PORT OF ORIGIN, IN TRANSIT, AT DESTINATION PORT, DISCHARGED, COMPLETED |
+
+The overall status follows from the dates, so nobody chooses it:
+
+- **NEW** is for an STO that is not in a container yet. The STOs page shows it. After that, the STO shows the status of each container it is in.
+- **BOOKED** is the starting status of every container, also without a shipping line or vessel (decided Dec 26, 2026). FOR BOOKING stays in the list, but nothing sets it.
+- **AT PORT OF ORIGIN** starts when the container is dispatched, and ends with its ATD. The ETD, ETA and latest dates do not matter: without a date dispatched, a container is never at the port of origin (decided Dec 26, 2026). DISPATCHED is therefore shown as the status at warehouse, and nothing sets it as the overall status.
 
 ### Dates
 
@@ -101,7 +107,7 @@ Three statuses are tracked separately. Store the values in tables so the admin c
 
 ## 4. SAP Excel upload
 
-The user downloads the Excel file from SAP and uploads it. The system fills in the CV Ref., SD Ref. and to-follow DR numbers after the user confirms.
+The user downloads the Excel file from SAP and uploads it. The system fills in the CV Ref. and the SD Ref. of the first leg after the user confirms. It never fills in a DR #: for now, a DR to follow is entered by hand (decided Dec 26, 2026).
 
 1. Upload the .xlsx file. The system records who uploaded it and when.
 2. Check the columns. Reject the file if a required column is missing, and let the user map columns with different names.
@@ -111,18 +117,27 @@ The user downloads the Excel file from SAP and uploads it. The system fills in t
 6. Let the user confirm all clear matches at once, and decide the unclear ones one by one.
 7. Save the confirmed rows and write the change history. Unresolved rows are skipped.
 
+### Two SD Refs.
+
+A container has two shipment documents. They are different numbers, so each has its own field (decided Dec 26, 2026).
+
+| Field             | Whose         | Entered by                                       |
+| ----------------- | ------------- | ------------------------------------------------ |
+| SD Ref. (1st leg) | The warehouse | SAP. It is the “Shipment Doc” column of the file |
+| SD Ref. (2nd leg) | Monitoring    | Always by hand. SAP never compares or changes it |
+
 ### Matching rules
 
-| Found in the SAP file               | Result             | Action                                      |
-| ----------------------------------- | ------------------ | ------------------------------------------- |
-| One CV for the STO                  | MATCHED            | Ready to confirm                            |
-| Several CVs, different DRs          | MATCHED            | Match by STO # + DR #                       |
-| Several CVs for the same STO and DR | MULTIPLE_MATCH     | User enters the quantity per container      |
-| CV differs from the saved CV        | CONFLICT           | Ready to confirm. SAP replaces the saved CV |
-| Same value as saved                 | NO_CHANGE          | Nothing to do                               |
-| STO not in the system or no CV yet  | UNMATCHED          | Left as it is; try the next upload          |
-| DR to follow, one DR found          | TO_FOLLOW_RESOLVED | User confirms the DR                        |
-| DR to follow, several DRs found     | MULTIPLE_MATCH     | User chooses the DR                         |
+| Found in the SAP file               | Result         | Action                                               |
+| ----------------------------------- | -------------- | ---------------------------------------------------- |
+| One CV for the STO                  | MATCHED        | Ready to confirm                                     |
+| Several CVs, different DRs          | MATCHED        | Match by STO # + DR #                                |
+| Several CVs for the same STO and DR | MULTIPLE_MATCH | User enters the quantity per container               |
+| CV differs from the saved CV        | CONFLICT       | Ready to confirm. SAP replaces the saved CV          |
+| Same value as saved                 | NO_CHANGE      | Nothing to do                                        |
+| STO not in the system or no CV yet  | UNMATCHED      | Left as it is; try the next upload                   |
+| DR to follow, one CV for the STO    | MATCHED        | Ready to confirm. The row shows the DR # in SAP      |
+| DRs to follow, several CVs          | MULTIPLE_MATCH | User enters the DR # first, or chooses the container |
 
 If the CV is already on an open trip from an earlier month, ask whether it is the same trip or a new one. The system never picks for the user.
 
@@ -131,16 +146,16 @@ These cases are also left to the user:
 - The CV is on another open trip of any month, or SAP gives it to two trips in the same file.
 - The STO is in the system but not loaded on a trip yet.
 - One CV was found, but the STO or DR is loaded on several trips. The result is MULTIPLE_MATCH.
-- SAP has several CVs or SD Refs. for one trip. The result is MULTIPLE_MATCH.
+- SAP has several CVs or first leg SD Refs. for one trip. The result is MULTIPLE_MATCH.
 - A container has a saved CV, and SAP gives its STOs different ones. The result is CONFLICT.
 
-SAP always wins over a different saved CV Ref. or SD Ref. The user can still change them afterwards on the container page.
+SAP always wins over a different saved CV Ref. or first leg SD Ref. The user can still change them afterwards on the container page.
 
-A delivered container still takes its CV Ref., SD Ref. and DR numbers from SAP, but its load stays as it is.
+A delivered container still takes its CV Ref. and first leg SD Ref. from SAP, but its load stays as it is.
 
 ### Reading the file
 
-- **Required columns:** STO #, DR # and CV Ref. SD Ref., item code and quantity are optional.
+- **Required columns:** STO #, DR # and CV Ref. SD Ref. (1st leg), item code and quantity are optional.
 - **Unknown titles** are chosen once by the user, then remembered. Two columns that fit the same field are also asked.
 - **One sheet is read:** the visible one with the most known titles. The page names the sheets that were left out.
 - **Hidden and filtered rows are read too**, because a missing row can make a split container look like a clear match.
@@ -155,7 +170,6 @@ The user needs `sap.import` and `branches.view_all`, because the file holds ever
 - **A value changed by hand** is replaced again by the next confirm, if SAP still has another one.
 - **Each row is compared again just before it is saved.** If the STO or container changed after the preview, the row is updated and left for the user.
 - **SAP has a row for each item**, so the rows with the same STO #, DR #, CV Ref. and SD Ref. are decided together.
-- **Choosing a DR** saves only its number. The row is then compared again, and can still need a confirm or a container.
 - **Choosing a container** also sets the quantities. What is not loaded yet is used first, then what is in the container without a CV. A container that already has another CV of the same split gives nothing up.
 - **A container with nothing left is deleted**, but not when it already left the warehouse.
 - **After the first saved row**, the upload cannot be removed and its columns cannot be changed. It shows where the values came from.
@@ -173,7 +187,8 @@ The dispatch plan shows one line per trip, and opening it shows its details and 
 - Changing the warehouse status on a trip changes it for every STO inside.
 - A truck can have more than one trip on the same day.
 - Changes on this page wait for **Save changes**, and all of them are saved or none. A trip leaves the list only after that.
-- The page opens with every trip that did not leave yet, so the containers of a replen upload are there at once.
+- **The same month as STO monitoring.** Both pages open with the current month, or with the next one after the current month is closed. Trips carried over are included, so an unfinished trip is never left behind.
+- The page opens with every trip of the month that did not leave yet, so the containers of a replen upload are there at once. It also says how many are waiting in another month.
 - The vessel, booking and STO details can also be changed here. The ATD and the branch dates are entered elsewhere.
 - Selected trips can get the same truck, status, dates and vessel in one save. All of them are saved, or none.
 - Late trips and trips without a schedule have their own lists, so they are not forgotten.
@@ -186,7 +201,7 @@ Cebu, Iloilo and Cagayan each see and update only their own shipments.
 
 - A branch can enter three dates: ATA Port, discharged and delivered.
 - ADSIA CEBU and PFC CEBU belong to the Cebu branch. MDC CDO belongs to Cagayan.
-- A saved date appears on Luzon screens at once, without a refresh.
+- A saved date appears on Luzon screens at once, without a refresh. So does a container that is added, loaded or deleted.
 - If two people edit the same trip, the second save is stopped with a warning instead of overwriting the first.
 - A saved branch date is corrected with a reason, and the old date stays in the history. This needs `arrivals.correct`. A branch corrects only its own trips.
 - **A delivered trip is locked.** Only the three branch dates can still be corrected. Changing its load, month or details, or deleting it, also needs `delivered.manage`. So does replacing the product of an STO item that is on it.
@@ -196,6 +211,11 @@ Cebu, Iloilo and Cagayan each see and update only their own shipments.
 Each month is its own period, and past months stay open for viewing.
 
 - The user chooses the month of a trip.
+- **Upcoming, active or closed.** A month that did not start yet is upcoming, and the others are active. A month is closed only when someone closes it. Nothing closes or reopens by itself.
+- **After closing, work goes on in the next month.** STO monitoring, the dispatch plan, a new container and a replen upload of the closed month then start with the next month.
+- **Who closes it:** a user with `shipments.manage` and `branches.view_all`, such as Monitoring. The same user can reopen it at any time. Both are in the change history. An upcoming month cannot be closed.
+- **A closed month keeps its trips and quantities.** Containers cannot be added, loaded, moved to or from it, or deleted. This is also for the replen upload, SAP decisions and the old data import.
+- **Dates and details of a closed month can still be saved**, such as the ATD, the branch dates and the CV Ref., because an unfinished trip goes on. So its vessel status can still change.
 - An unfinished trip stays in its original month and also appears as carry-over in the next one.
 - Carry-over is a view. The record is never copied.
 
@@ -277,23 +297,23 @@ The 35 Excel columns are split across a few tables, so vessel and dates are stor
 
 An allocation links each item quantity to its trip.
 
-| Table                  | What it holds                                                                | Has many                                  |
-| ---------------------- | ---------------------------------------------------------------------------- | ----------------------------------------- |
-| `stos`                 | STO number, source plant, destination, CRITICAL-RDD                          | `sto_drs`                                 |
-| `sto_drs`              | DR number, can be blank; TO_FOLLOW or AVAILABLE                              | `sto_items`                               |
-| `sto_items`            | Product and quantity; line number for repeats                                | `shipment_allocations`                    |
-| `shipment_allocations` | Quantity loaded; PRIMARY or CO_LOAD                                          |                                           |
-| `shipments`            | One row per trip: CV, vessel, truck, dates, statuses                         | `shipment_allocations`, `shipment_events` |
-| `monitoring_periods`   | One row per month; upcoming, active or closed                                | `shipments`                               |
-| `branches`             | Cebu, Iloilo, Cagayan; decides who can edit                                  | `shipments`                               |
-| `shipment_events`      | Timeline of each movement and schedule change                                |                                           |
-| `sap_imports`          | One row per uploaded file; user, time and result                             | `sap_import_rows`                         |
-| `sap_import_rows`      | Match result, old and new value, user decision                               |                                           |
-| `sap_column_titles`    | Column titles the users chose, for the next SAP file                         |                                           |
-| `replen_imports`       | One row per replen file; user, time, and number of STOs and containers added |                                           |
-| `report_exports`       | One row per Excel file prepared in the background; user, filters and status  |                                           |
+| Table                  | What it holds                                                                       | Has many                                  |
+| ---------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------- |
+| `stos`                 | STO number, source plant, destination, CRITICAL-RDD                                 | `sto_drs`                                 |
+| `sto_drs`              | DR number, can be blank; TO_FOLLOW or AVAILABLE                                     | `sto_items`                               |
+| `sto_items`            | Product and quantity; line number for repeats; Weeks Cover and STR Ref. of the item | `shipment_allocations`                    |
+| `shipment_allocations` | Quantity loaded; PRIMARY or CO_LOAD                                                 |                                           |
+| `shipments`            | One row per trip: CV, vessel, truck, dates, statuses                                | `shipment_allocations`, `shipment_events` |
+| `monitoring_periods`   | One row per month; when it was closed                                               | `shipments`                               |
+| `branches`             | Cebu, Iloilo, Cagayan; decides who can edit                                         | `shipments`                               |
+| `shipment_events`      | Timeline of each movement and schedule change                                       |                                           |
+| `sap_imports`          | One row per uploaded file; user, time and result                                    | `sap_import_rows`                         |
+| `sap_import_rows`      | Match result, old and new value, user decision                                      |                                           |
+| `sap_column_titles`    | Column titles the users chose, for the next SAP file                                |                                           |
+| `replen_imports`       | One row per replen file; user, time, and number of STOs and containers added        |                                           |
+| `report_exports`       | One row per Excel file prepared in the background; user, filters and status         |                                           |
 
-Supporting tables are `products`, `source_plants`, `destinations`, `shipping_lines`, `truckers`, `warehouse_statuses`, `pier_statuses`, `users`, the role and permission tables, and `activity_log`. Each destination belongs to one branch.
+Supporting tables are `products`, `source_plants`, `destinations`, `shipping_lines`, `truckers`, `shipment_modes`, `warehouse_statuses`, `pier_statuses`, `overall_statuses`, `users`, the role and permission tables, and `activity_log`. Each destination belongs to one branch.
 
 ### Where each Excel column goes
 
@@ -302,7 +322,7 @@ Supporting tables are `products`, `source_plants`, `destinations`, `shipping_lin
 | 1   | Item Code                    | `products`               | Admin                  |
 | 2   | Product Description          | `products`               | Admin                  |
 | 3   | STO #                        | `stos`                   | Luzon or Planner       |
-| 4   | DR #                         | `sto_drs`                | Luzon or SAP Excel     |
+| 4   | DR #                         | `sto_drs`                | Luzon                  |
 | 5   | STO Qty                      | `sto_items`              | Luzon or Planner       |
 | 6   | Source Plant                 | `stos`                   | Luzon or Planner       |
 | 7   | Destination                  | `stos`                   | Luzon or Planner       |
@@ -322,7 +342,7 @@ Supporting tables are `products`, `source_plants`, `destinations`, `shipping_lin
 | 21  | Plate #                      | `shipments`              | Luzon                  |
 | 22  | Status at Warehouse          | `shipments`              | Luzon                  |
 | 23  | CRITICAL-RDD                 | `stos`                   | Luzon or Planner       |
-| 24  | SD Ref. (2nd Leg)            | `shipments`              | SAP Excel              |
+| 24  | SD Ref. (2nd Leg)            | `shipments`              | Luzon                  |
 | 25  | Dispatch Schedule            | `shipments`              | Luzon                  |
 | 26  | Transmittal Date             | `stos`                   | Luzon or Planner       |
 | 27  | STO Date                     | `stos`                   | Luzon or Planner       |
@@ -331,11 +351,11 @@ Supporting tables are `products`, `source_plants`, `destinations`, `shipping_lin
 | 30  | Shipment Mode                | `shipments`              | Luzon                  |
 | 31  | Source Area                  | `stos`                   | Luzon or Planner       |
 | 32  | Plan to Dispatch Transmittal | `stos`                   | Luzon or Planner       |
-| 33  | Weeks Cover                  | `stos`                   | To confirm             |
-| 34  | STR Ref.                     | `stos`                   | To confirm             |
+| 33  | Weeks Cover                  | `sto_items`, or `stos`   | To confirm             |
+| 34  | STR Ref.                     | `sto_items`, or `stos`   | To confirm             |
 | 35  | Booking No.                  | `shipments`              | Luzon, for MCC         |
 
-New fields outside the 35 columns are call time from and to, remarks, delivered date, and notes on shipments.
+New fields outside the 35 columns are the SD Ref. of the first leg, call time from and to, remarks, delivered date, and notes on shipments.
 
 ### Database rules
 
@@ -457,13 +477,14 @@ These do not block phases 1 to 4. Until they are answered, build with the assump
 - [ ] Does ONSITE mean the truck is at the warehouse but has not left? Assumed yes.
 - [ ] Can one truck have two trips with the same call time? Assumed yes, without a warning.
 - [ ] Are repeated items under one DR correct, or double entries? Assumed correct.
-- [ ] What are the exact SAP Excel columns? Phase 7 was built without a sample file. Assumed one row per item, with an STO #, a DR # and a CV Ref. column.
-- [ ] Is the SD Ref. one per container? Assumed yes. If it is one per DR, rows of a shared container will show as MULTIPLE_MATCH.
-- [ ] Does SAP write STO and DR numbers with zeros at the front? Assumed the same as in the system, because 0080000001 and 80000001 are treated as different.
+- [x] What are the exact SAP Excel columns? The export of Dec 26, 2026 has “STO No”, “DR #” and “Cont. Van/ Plate No.” for the CV Ref. It has about one row per DR and no item code. The quantity is “Qty. in CAS”.
+- [x] Which SAP column is the SD Ref.? “Shipment Doc” is the SD Ref. of the first leg, from the warehouse. The one of the second leg is entered by hand. See section 4.
+- [x] Is the SD Ref. of the first leg one per container? Yes, in the export of Dec 26, 2026: 135 containers have 135 different numbers.
+- [x] Does SAP write STO and DR numbers with zeros at the front? No, not in the export of Dec 26, 2026. 0080000001 and 80000001 are treated as different.
 
 ## 12. Replen upload
 
-The Planner’s replenishment Excel file adds new STOs, so nobody types them again. This is not the SAP upload in section 4, which fills in the CV Ref., SD Ref. and DR numbers later.
+The Planner’s replenishment Excel file adds new STOs, so nobody types them again. This is not the SAP upload in section 4, which fills in the CV Ref. and first leg SD Ref. later.
 
 1. Upload the .xlsx file, up to 10 MB. The system records who uploaded it and when.
 2. Check the preview. Nothing is saved yet.

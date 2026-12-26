@@ -40,7 +40,7 @@ export default function SapIndex({ uploads }: { uploads: Paginated<Upload> }) {
                 <div className="[&>header]:mb-0">
                     <Heading
                         title="SAP upload"
-                        description="Compares the CV Ref., SD Ref. and DR numbers of SAP with the system"
+                        description="Compares the CV Ref. and first leg SD Ref. of SAP with the system"
                     />
                 </div>
 

@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Lock } from 'lucide-react';
 import { DeleteShipmentDialog } from '@/components/shipments/delete-shipment-dialog';
 import {
     DetailFields,
@@ -24,24 +24,34 @@ type Props = {
     canReviewCv: boolean;
     /** Delivered, so this user can no longer change its load and details. */
     isLocked: boolean;
+    /** Its load stays as it is until someone reopens the month. */
+    isMonthClosed: boolean;
 };
 
-/** In rows of three, so each latest date is beside its original date. */
+/** Each latest date is beside its original date, also in rows of three. */
 const vesselFields: ShipmentFieldName[] = [
     'vessel',
     'shipping_line_id',
-    'cv_ref',
     'booking_no',
+    'cv_ref',
+    'first_leg_sd_ref',
+    'sd_ref',
     'etd',
     'latest_etd',
-    'sd_ref',
     'eta_port',
     'latest_eta_port',
 ];
 
 const columns = 'pb-4 @xs:grid-cols-2 @lg:grid-cols-3';
 
-const reloaded = ['shipment', 'sameCv', 'history', 'canManage', 'isLocked'];
+const reloaded = [
+    'shipment',
+    'sameCv',
+    'history',
+    'canManage',
+    'isLocked',
+    'isMonthClosed',
+];
 
 export default function ShipmentShow({
     shipment,
@@ -51,6 +61,7 @@ export default function ShipmentShow({
     canManage,
     canReviewCv,
     isLocked,
+    isMonthClosed,
 }: Props) {
     const plants = [...new Set(shipment.stos.map((sto) => sto.sourcePlant))];
     const destinations = [
@@ -119,6 +130,15 @@ export default function ShipmentShow({
                     </p>
                 )}
 
+                {isMonthClosed && (
+                    <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Lock aria-hidden="true" className="size-4 shrink-0" />
+                        {shipment.fields.month.text} is closed, so this
+                        container cannot be loaded, moved to another month or
+                        deleted. Its dates and details can still be saved.
+                    </p>
+                )}
+
                 <ShipmentProgress shipment={shipment} choices={choices} />
 
                 <div className="grid items-start gap-4 @min-[60rem]:grid-cols-2">
@@ -147,7 +167,7 @@ export default function ShipmentShow({
                                 trip={shipment}
                                 fields={vesselFields}
                                 fieldClasses={{
-                                    sd_ref: '@xs:col-span-2 @lg:col-span-1',
+                                    eta_port: '@lg:col-start-1',
                                 }}
                                 choices={choices}
                                 className={columns}

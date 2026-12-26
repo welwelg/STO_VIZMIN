@@ -4,6 +4,7 @@ namespace App\Actions\Shipments;
 
 use App\Enums\LoadType;
 use App\Enums\WarehouseStatusCode;
+use App\Events\ShipmentChanged;
 use App\Models\MonitoringPeriod;
 use App\Models\Shipment;
 use App\Models\ShipmentAllocation;
@@ -23,12 +24,14 @@ class LoadShipment
 {
     public function __construct(
         private LockShipment $lockShipment,
+        private HoldOpenMonth $holdOpenMonth,
         private SetShipmentStatus $setStatus,
         private RecordShipmentEvent $recordEvent,
     ) {}
 
     /**
-     * Start a new trip with these items.
+     * Start a new trip with these items. A file can add many at once, so the
+     * caller tells the open screens, with UpdateShipment::announce().
      *
      * @param  array<string, mixed>  $attributes  Includes the month, such as "2026-12".
      * @param  list<LoadInput>  $loads
@@ -44,6 +47,7 @@ class LoadShipment
 
             $shipment = new Shipment(Arr::except($attributes, 'month'));
             $shipment->monitoring_period_id = MonitoringPeriod::forMonth($attributes['month'])->id;
+            $this->holdOpenMonth->handle($shipment->monitoring_period_id, 'month');
             $shipment->branch_id = $this->branchOf($stos);
             $shipment->warehouse_status_id = $attributes['warehouse_status_id'] ?? WarehouseStatus::query()
                 ->where('code', WarehouseStatusCode::NewlyBooked)
@@ -70,6 +74,7 @@ class LoadShipment
 
         DB::transaction(function () use ($shipment, $version, $loads, $stoIds, $user): void {
             $shipment = $this->lockShipment->handle($shipment, $version);
+            $this->holdOpenMonth->handle($shipment->monitoring_period_id, 'loads');
             $stos = $this->lockStos($stoIds);
 
             if ($this->branchOf($stos) !== $shipment->branch_id) {
@@ -78,6 +83,8 @@ class LoadShipment
 
             $shipment->save();
             $this->load($shipment, $loads, $stos, $user);
+
+            broadcast(new ShipmentChanged($shipment))->toOthers();
         });
     }
 

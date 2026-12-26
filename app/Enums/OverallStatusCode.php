@@ -3,7 +3,9 @@
 namespace App\Enums;
 
 /**
- * The built-in overall statuses, in their starting order.
+ * The built-in overall statuses, in their starting order. New is for an STO that
+ * is not in a container yet. A container starts at Booked, and is at the port of
+ * origin once it is dispatched, so nothing sets ForBooking and Dispatched.
  */
 enum OverallStatusCode: string
 {

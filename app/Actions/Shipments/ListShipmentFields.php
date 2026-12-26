@@ -24,7 +24,7 @@ class ListShipmentFields
             'warehouse_status_id' => ['value' => (string) $shipment->warehouse_status_id, 'text' => $shipment->warehouseStatus?->name],
         ];
 
-        foreach (['cv_ref', 'sd_ref', 'booking_no', 'vessel', 'plate_number', 'remarks', 'notes'] as $field) {
+        foreach (['cv_ref', 'first_leg_sd_ref', 'sd_ref', 'booking_no', 'vessel', 'plate_number', 'remarks', 'notes'] as $field) {
             $value = $shipment->getAttribute($field);
             $fields[$field] = ['value' => (string) $value, 'text' => $value];
         }

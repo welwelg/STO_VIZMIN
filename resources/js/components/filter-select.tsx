@@ -37,7 +37,7 @@ export function FilterSelect({
             <Select
                 value={value || EVERYTHING}
                 onValueChange={(next) =>
-                    onChange(next === EVERYTHING ? '' : next)
+                    onChange(everything && next === EVERYTHING ? '' : next)
                 }
             >
                 <SelectTrigger id={id} className="w-full min-w-0">

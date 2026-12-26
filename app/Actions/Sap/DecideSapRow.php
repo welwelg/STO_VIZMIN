@@ -20,7 +20,7 @@ use Illuminate\Validation\ValidationException;
  *
  * @phpstan-import-type SapCase from ReadSapCase
  *
- * @phpstan-type SapChoice array{token: string, choice: string|null, dr_id: int|null, month: string, quantities: array<int, int>}
+ * @phpstan-type SapChoice array{token: string, choice: string, month: string, quantities: array<int, int>}
  */
 class DecideSapRow
 {
@@ -67,11 +67,7 @@ class DecideSapRow
                 return false;
             }
 
-            if ($row->asksDr()) {
-                $this->saveDr($sapImport, $row, $case, $input['dr_id'], $user);
-            } else {
-                $this->saveTrip($sapImport, $row, $case, $input, $user);
-            }
+            $this->saveTrip($sapImport, $row, $case, $input, $user);
 
             $this->recheckRows->handle($sapImport, $this->recheckRows->related($sapImport, [(string) $row->sto_number]));
 
@@ -83,23 +79,6 @@ class DecideSapRow
                 'token' => __('This row, its STO or its container changed after you opened it, so nothing was saved. The page now shows the latest. Check it, then choose again.'),
             ]);
         }
-    }
-
-    /**
-     * Only the number of the DR. With it, the row is compared again and can
-     * still need a container.
-     *
-     * @param  SapCase  $case
-     */
-    private function saveDr(SapImport $sapImport, SapImportRow $row, array $case, ?int $drId, User $user): void
-    {
-        $dr = $case['sto']->drs->whereNull('dr_number')->firstWhere('id', $drId);
-
-        if ($dr === null) {
-            throw ValidationException::withMessages(['dr_id' => __('Choose the DR that gets this number.')]);
-        }
-
-        $this->saveValues->saveDrNumber($sapImport, $dr, (string) $row->new_values['dr_number'], $user);
     }
 
     /**

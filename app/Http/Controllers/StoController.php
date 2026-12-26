@@ -37,7 +37,7 @@ class StoController extends Controller
 
         $stos = Sto::query()
             ->visibleTo($request->user())
-            ->with(['sourcePlant:id,name,code', 'destination:id,name', 'drs:id,sto_id,dr_number'])
+            ->with(['sourcePlant:id,name,code', 'destination:id,name', 'drs:id,sto_id,dr_number', 'items.allocations.shipment.overallStatus'])
             ->withCount('items')
             ->withSum('items', 'quantity')
             ->when($filters['month'] !== '', fn (Builder $query) => $query->inMonth($filters['month']))
@@ -65,6 +65,7 @@ class StoController extends Controller
                 'destination' => $sto->destination?->name,
                 'date' => $sto->sto_date?->format('M j, Y'),
                 'drs' => $sto->drs->map(fn (StoDr $dr): ?string => $dr->dr_number),
+                'statuses' => Sto::statusesOf($sto->items),
                 'itemsCount' => (int) $sto->getAttribute('items_count'),
                 'quantity' => (int) $sto->getAttribute('items_sum_quantity'),
             ]),
@@ -80,7 +81,7 @@ class StoController extends Controller
     {
         Gate::authorize('view', $sto);
 
-        $sto->load(['sourcePlant:id,name,code', 'destination:id,name,branch_id', 'destination.branch:id,name']);
+        $sto->load(['sourcePlant:id,name,code', 'destination:id,name,branch_id', 'destination.branch:id,name', 'items.allocations.shipment.overallStatus']);
 
         return Inertia::render('stos/show', [
             'sto' => [
@@ -89,6 +90,7 @@ class StoController extends Controller
                 'destination' => $sto->destination?->name,
                 'branch' => $sto->destination?->branch?->name,
                 'weeksCover' => $sto->weeks_cover ?? StoItem::weeksCoverOf($sto->drs->flatMap->items),
+                'statuses' => Sto::statusesOf($sto->items),
                 'stoDate' => $sto->sto_date?->format('M j, Y'),
                 'transmittalDate' => $sto->transmittal_date?->format('M j, Y'),
             ],

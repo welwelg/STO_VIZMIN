@@ -47,7 +47,7 @@ class SetShipmentStatus
             PierStatusCode::Discharged => OverallStatusCode::Discharged,
             PierStatusCode::AtDestinationPort => OverallStatusCode::AtDestinationPort,
             PierStatusCode::InTransit => OverallStatusCode::InTransit,
-            PierStatusCode::AtPortOfOrigin => OverallStatusCode::Dispatched,
+            PierStatusCode::AtPortOfOrigin => OverallStatusCode::AtOriginPort,
             null => $this->isOnsite($shipment) ? OverallStatusCode::ForDispatch : OverallStatusCode::Booked,
         };
     }

@@ -3,6 +3,7 @@ import { Pencil, Trash2 } from 'lucide-react';
 import Heading from '@/components/heading';
 import { DeleteStoDialog } from '@/components/stos/delete-sto-dialog';
 import { DrBadge } from '@/components/stos/dr-badge';
+import { StoStatuses } from '@/components/stos/sto-statuses';
 import { Button } from '@/components/ui/button';
 import {
     Table,
@@ -35,11 +36,14 @@ export default function StoShow({ sto, can }: Props) {
             <Head title={`STO ${sto.number}`} />
 
             <div className="@container flex min-w-0 flex-1 flex-col gap-6 p-4">
-                <div className="flex flex-wrap items-start justify-between gap-4 wrap-anywhere [&>header]:mb-0 [&>header]:min-w-0">
-                    <Heading
-                        title={`STO ${sto.number}`}
-                        description={`${sto.sourcePlant} to ${sto.destination}, ${sto.branch} branch`}
-                    />
+                <div className="flex flex-wrap items-start justify-between gap-4 wrap-anywhere">
+                    <div className="grid min-w-0 gap-2 [&>header]:mb-0">
+                        <Heading
+                            title={`STO ${sto.number}`}
+                            description={`${sto.sourcePlant} to ${sto.destination}, ${sto.branch} branch`}
+                        />
+                        <StoStatuses statuses={sto.statuses} />
+                    </div>
                     <div className="flex gap-2">
                         {can.update && (
                             <Button variant="outline" asChild>

@@ -82,10 +82,10 @@ All STOs in one container must go to the same branch.
 **Dispatch plan of the day**
 
 1. Open **Dispatch plan**. The cards at the top show the containers and quantity at each status at warehouse: NEWLY BOOKED, ONSITE and DISPATCHED, with the quantity of each plant. Press **Tollers** to see Pet Plant, TFAC, Innopack and IPIC one by one. The cards follow the filters, but not the date.
-2. **To dispatch** lists every container that did not leave yet. For the plan of one day, choose the date.
+2. **To dispatch** lists every container of the **Month** that did not leave yet, also those carried over. The page says when more are waiting in another month. For the plan of one day, choose the date.
 3. Fill in the plate # and trucker on the line of the container. Each STO # is shown with its DR #. Press the arrow at the end of the line for the call time, remarks, vessel, booking and other details.
 4. Set the status to **ONSITE** when the truck is at the warehouse.
-5. When it leaves, click **Date dispatched** and choose the day in the calendar. The status then changes to **DISPATCHED** by itself.
+5. When it leaves, click **Date dispatched** and choose the day in the calendar. The status at warehouse then changes to **DISPATCHED** by itself, and the container is **AT PORT OF ORIGIN** until it has an ATD. An ETD or ETA does not change the status.
 6. Press **Save changes** at the bottom. Nothing is saved before that, and the container stays in the list. **Cancel changes** brings back the saved values.
 7. After the save, a dispatched container moves from **To dispatch** to **Dispatched**.
 8. Check **Late** and **No schedule yet** every day.
@@ -121,15 +121,26 @@ The plate #, CV Ref., booking no. and remarks are changed one by one.
 4. Press **Confirm … clear matches**. All of them are saved.
 5. Open **To decide** and answer the rest one by one. Nothing is chosen for you.
 
+SAP fills in only the **CV Ref.** and the **SD Ref. (1st leg)**, which is the “Shipment Doc” of the warehouse. Enter your own **SD Ref. (2nd leg)** by hand in the container. SAP never changes it. Enter a **DR #** that is to follow by hand, in the container under **DR #**. When SAP has a DR for it, the row in the comparison shows the number.
+
 **Same CV twice in one month**
 
 1. Open **STO monitoring**, then **Needs action**.
 2. Open a container marked **Same CV, to be reviewed**.
 3. If it is correct, press **Reviewed, approve**. If not, correct the CV Ref.
 
+**Close a month**
+
+1. Open **STO monitoring** and choose the month.
+2. Press **Close month**, then **Close month** again to confirm. No month closes by itself.
+3. Its number of trips and quantity now stay the same. Containers cannot be added, loaded, moved or deleted in it.
+4. **STO monitoring** and **Dispatch plan** now open with the next month. Upload the new replen there: its month is already chosen. Unfinished containers of the closed month show in both.
+5. Dates and details of the closed month can still be saved.
+6. To change something, press **Reopen month**, then close it again.
+
 **After delivery**
 
-When the branch confirms the delivery, the container is locked. You cannot change its load or details, or delete it. The CV Ref., SD Ref. and DR # can still come in from SAP. For another correction, ask an admin.
+When the branch confirms the delivery, the container is locked. You cannot change its load or details, or delete it. The CV Ref. and SD Ref. (1st leg) can still come in from SAP. For another correction, ask an admin.
 
 ## Branch
 
@@ -200,6 +211,7 @@ Two permissions need care:
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
 | “Someone else changed this container first”                  | Check the newest values on the page, then enter your change again                     |
 | A field is not yellow                                        | Your role cannot change it, or the container is delivered. Ask Monitoring or an admin |
+| A container cannot be loaded, moved or deleted               | Its month may be closed. Monitoring can reopen it in **STO monitoring**               |
 | A container is missing                                       | Press **Search all months**. A branch sees only its own containers                    |
 | A file stays on “Waiting” or “Reading” for over five minutes | Tell the admin. The background worker may be stopped                                  |
 | A new date does not appear by itself                         | Refresh the page. If it keeps happening, tell the admin                               |

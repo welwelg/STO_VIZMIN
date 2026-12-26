@@ -17,6 +17,7 @@ export const vesselFields: ShipmentFieldName[] = [
     'vessel',
     'cv_ref',
     'booking_no',
+    'first_leg_sd_ref',
     'sd_ref',
     'etd',
     'eta_port',

@@ -7,6 +7,7 @@ use App\Actions\Shipments\ListShipmentChoices;
 use App\Actions\Shipments\ListShipmentFields;
 use App\Actions\Shipments\UpdateShipment;
 use App\Actions\Stos\ListStoFields;
+use App\Enums\MonthStatus;
 use App\Enums\TripFigure;
 use App\Http\Requests\ChangeStoDetailRequest;
 use App\Http\Requests\FilterShipmentsRequest;
@@ -69,6 +70,8 @@ class ShipmentController extends Controller
         }
         $counts = array_map(fn (Builder $query): int => $query->count(), $tabs);
 
+        $monthStatus = MonitoringPeriod::statusOf($month ?? now()->format('Y-m'));
+
         $shipments = $tabs[$filters['tab']]
             ->with(['period', 'overallStatus', 'allocations.item.dr.sto:id,sto_number,destination_id', 'allocations.item.dr.sto.destination:id,name'])
             ->orderByDesc('id')
@@ -102,6 +105,13 @@ class ShipmentController extends Controller
             'filters' => [...$filters, ...$report],
             'report' => $report['figure'] === '' ? null : $this->describeReport($user, $month, $report, $listed()),
             'months' => $this->months($month),
+            'period' => $month === null ? null : [
+                'month' => $month,
+                'label' => MonitoringPeriod::label($month),
+                'status' => $monthStatus->label(),
+                'isClosed' => $monthStatus === MonthStatus::Closed,
+                'canClose' => $monthStatus !== MonthStatus::Upcoming && $user->can('close', MonitoringPeriod::class),
+            ],
             'destinations' => Destination::choices(Destination::query()->visibleTo($user)),
             'canCreate' => $user->can('create', Shipment::class),
             'canUpload' => $user->can('create', ReplenImport::class),
@@ -147,6 +157,7 @@ class ShipmentController extends Controller
             'canManage' => $user->can('manage', $shipment),
             'canReviewCv' => $user->can('reviewCv', $shipment),
             'isLocked' => $shipment->isLockedFor($user),
+            'isMonthClosed' => $shipment->isInClosedMonth(),
         ]);
     }
 

@@ -7,6 +7,7 @@ use App\Enums\SapImportStatus;
 use App\Enums\SapMatchResult;
 use App\Jobs\SaveSapMatches;
 use App\Models\Activity;
+use App\Models\MonitoringPeriod;
 use App\Models\SapImport;
 use App\Models\SapImportRow;
 use App\Models\Shipment;
@@ -57,17 +58,16 @@ class SapConfirmTest extends TestCase
 
         $this->post(route('sap.confirm', $import))->assertRedirect(route('sap.show', $import));
 
-        $this->assertSame(['CVAA 1', 'CVAA1', 'SD-1'], array_values($matched->refresh()->only(['cv_ref', 'cv_ref_clean', 'sd_ref'])));
-        $this->assertSame(['CVAA2', null, '0080000002'], [$resolved->refresh()->cv_ref, $resolved->sd_ref, $toFollow->refresh()->dr_number]);
-        $this->assertSame(['CVNEW', 'SD-3'], [$conflict->refresh()->cv_ref, $conflict->sd_ref]);
+        $this->assertSame(['CVAA 1', 'CVAA1', 'SD-1'], array_values($matched->refresh()->only(['cv_ref', 'cv_ref_clean', 'first_leg_sd_ref'])));
+        // The DR # is always entered by hand.
+        $this->assertSame(['CVAA2', null, null], [$resolved->refresh()->cv_ref, $resolved->first_leg_sd_ref, $toFollow->refresh()->dr_number]);
+        $this->assertSame(['CVNEW', 'SD-3'], [$conflict->refresh()->cv_ref, $conflict->first_leg_sd_ref]);
         $this->assertSame([SapDecision::Saved, SapDecision::Saved, SapDecision::Saved, null], $import->rows()->pluck('decision')->all());
         $this->assertSame([$this->user->id, $this->user->name], [$import->rows[0]->decided_by, $import->rows[0]->decided_by_name]);
         $this->assertSame([SapImportStatus::Ready, 3, 3, 0], array_values($import->refresh()->only(['status', 'rows_to_save', 'rows_done', 'rows_changed'])));
-        $this->assertSame(['From SAP: CV Ref. CVAA 1, SD Ref. SD-1. File: sap.xlsx'], $matched->events->pluck('description')->all());
-        $this->assertSame([
-            'From SAP: DR 0080000002 for STO 4700000002. File: sap.xlsx', 'From SAP: CV Ref. CVAA2. File: sap.xlsx',
-        ], $resolved->events->pluck('description')->all());
-        $this->assertSame(['From SAP: CV Ref. changed from CVOLD to CVNEW, SD Ref. SD-3. File: sap.xlsx'], $conflict->events->pluck('description')->all());
+        $this->assertSame(['From SAP: CV Ref. CVAA 1, SD Ref. (1st leg) SD-1. File: sap.xlsx'], $matched->events->pluck('description')->all());
+        $this->assertSame(['From SAP: CV Ref. CVAA2. File: sap.xlsx'], $resolved->events->pluck('description')->all());
+        $this->assertSame(['From SAP: CV Ref. changed from CVOLD to CVNEW, SD Ref. (1st leg) SD-3. File: sap.xlsx'], $conflict->events->pluck('description')->all());
     }
 
     public function test_the_history_names_the_user_when_the_queue_saves()
@@ -82,7 +82,7 @@ class SapConfirmTest extends TestCase
 
         $this->assertSame('CVAA1', $trip->refresh()->cv_ref);
         $this->assertSame([$this->user->id], Activity::query()->distinct()->pluck('causer_id')->all());
-        $this->assertGreaterThanOrEqual(2, Activity::query()->count());
+        $this->assertSame(1, Activity::query()->count());
     }
 
     public function test_a_container_with_several_stos_gets_its_values_once()
@@ -92,7 +92,7 @@ class SapConfirmTest extends TestCase
 
         $this->post(route('sap.confirm', $import));
 
-        $this->assertSame(['CVAA1', 'SD-1', 2], [$trip->refresh()->cv_ref, $trip->sd_ref, $trip->version]);
+        $this->assertSame(['CVAA1', 'SD-1', 2], [$trip->refresh()->cv_ref, $trip->first_leg_sd_ref, $trip->version]);
         $this->assertCount(1, $trip->events);
         $this->assertSame(2, $import->rows()->where('decision', SapDecision::Saved)->count());
     }
@@ -186,7 +186,7 @@ class SapConfirmTest extends TestCase
         $item = $dr->items()->sole()->id;
 
         $this->get(route('sap.rows.edit', [$import, $one]))->assertInertia(fn ($page) => $page
-            ->component('sap/decide')->where('items.0.suggested', null)->where('trips.0.id', $first->id)->where('drs', null));
+            ->component('sap/decide')->where('items.0.suggested', null)->where('trips.0.id', $first->id));
         $this->decide($one, ['choice' => (string) $first->id, 'quantities' => [$item => 600]])
             ->assertSessionHasNoErrors()->assertRedirect(route('sap.show', [$import, 'show' => 'decide']));
         // The first container has its final load, so nothing is taken off it.
@@ -266,10 +266,10 @@ class SapConfirmTest extends TestCase
      * @param  array<string, string>  $saved
      * @param  array{string, string|null}  $expected
      */
-    #[TestWith([['cv_ref' => 'CVOLD', 'sd_ref' => 'SD-OLD'], 'SD-NEW', ['CVNEW', 'SD-NEW']])]
-    #[TestWith([['cv_ref' => 'CVNEW', 'sd_ref' => 'SD-OLD'], 'SD-NEW', ['CVNEW', 'SD-NEW']])]
-    #[TestWith([['sd_ref' => 'SD-OLD'], 'SD-NEW', ['CVNEW', 'SD-NEW']])]
-    #[TestWith([['cv_ref' => 'CVOLD', 'sd_ref' => 'SD-OLD'], '', ['CVNEW', 'SD-OLD']])]
+    #[TestWith([['cv_ref' => 'CVOLD', 'first_leg_sd_ref' => 'SD-OLD'], 'SD-NEW', ['CVNEW', 'SD-NEW']])]
+    #[TestWith([['cv_ref' => 'CVNEW', 'first_leg_sd_ref' => 'SD-OLD'], 'SD-NEW', ['CVNEW', 'SD-NEW']])]
+    #[TestWith([['first_leg_sd_ref' => 'SD-OLD'], 'SD-NEW', ['CVNEW', 'SD-NEW']])]
+    #[TestWith([['cv_ref' => 'CVOLD', 'first_leg_sd_ref' => 'SD-OLD'], '', ['CVNEW', 'SD-OLD']])]
     public function test_sap_wins_over_a_different_saved_value(array $saved, string $sdRef, array $expected)
     {
         $trip = $this->trip([$this->dr('4700000001', '80000001')], $saved);
@@ -308,23 +308,17 @@ class SapConfirmTest extends TestCase
         $this->assertSame([['CVOLD', null, 1000], ['CVNEW', null, 1000]], [$this->loaded($wrong), $this->loaded(Shipment::query()->latest('id')->firstOrFail())]);
     }
 
-    public function test_the_user_chooses_the_dr_that_gets_the_number()
+    public function test_several_new_drs_with_one_cv_are_confirmed_together_and_the_dr_stays_to_follow()
     {
-        $first = $this->dr('4700000001', null);
-        $second = $this->dr('4700000001', null);
-        $trip = $this->trip([$first, $second]);
-        $import = $this->upload([['4700000001', '0080000001', 'CVAA1']]);
-        $row = $import->rows()->sole();
-        $other = $this->dr('4700000009', null);
+        $dr = $this->dr('4700000001', null);
+        $trip = $this->trip([$dr]);
+        $import = $this->upload([['4700000001', '80000001', 'CVAA1'], ['4700000001', '80000002', 'CVAA1']]);
 
-        $this->decide($row, ['dr_id' => $other->id])->assertSessionHasErrors(['dr_id' => 'Choose the DR that gets this number.']);
-        $this->decide($row, ['dr_id' => $second->id])->assertSessionHasNoErrors();
-
-        $this->assertSame([null, '0080000001', null], [$first->refresh()->dr_number, $second->refresh()->dr_number, $other->refresh()->dr_number]);
-        // Now the row has one answer, and the user still confirms it.
-        $this->assertSame([SapMatchResult::Matched, null, null], [$row->refresh()->result, $row->decision, $trip->refresh()->cv_ref]);
         $this->post(route('sap.confirm', $import));
-        $this->assertSame('CVAA1', $trip->refresh()->cv_ref);
+
+        $this->assertSame(['CVAA1', null], [$trip->refresh()->cv_ref, $dr->refresh()->dr_number]);
+        $this->assertSame([SapDecision::Saved, SapDecision::Saved], $import->rows()->pluck('decision')->all());
+        $this->assertSame(['From SAP: CV Ref. CVAA1. File: sap.xlsx'], $trip->events->pluck('description')->all());
     }
 
     public function test_the_same_cv_is_loaded_on_the_open_container_when_it_is_the_same_trip()
@@ -339,6 +333,35 @@ class SapConfirmTest extends TestCase
         $this->assertModelMissing($own);
         $this->assertSame([1, 1000], $open->allocations()->pluck('quantity')->all());
         $this->assertSame([$open->id, SapDecision::Saved], [$row->refresh()->shipment_id, $row->decision]);
+    }
+
+    public function test_a_decision_cannot_change_the_load_of_a_closed_month()
+    {
+        $dr = $this->dr('4700000001', '80000001');
+        $trip = $this->trip([$dr], quantity: 1000);
+        $import = $this->upload([['4700000001', '80000001', 'CVAA1'], ['4700000001', '80000001', 'CVAA2']]);
+        $row = $import->rows[0];
+        $quantities = [$dr->items()->sole()->id => 500];
+        MonitoringPeriod::forMonth('2026-12')->forceFill(['closed_at' => now()])->save();
+
+        $this->decide($row, ['choice' => 'new', 'month' => '2027-01', 'quantities' => $quantities])->assertSessionHasErrors('quantities');
+        $this->decide($row, ['choice' => (string) $trip->id, 'quantities' => $quantities])->assertSessionHasErrors('quantities');
+        $this->assertSame([[null, null, 1000], 1, null], [$this->loaded($trip), Shipment::count(), $row->refresh()->decision]);
+
+        // The CV itself can still be saved, because the load stays the same.
+        $this->decide($row, ['choice' => (string) $trip->id, 'quantities' => [$dr->items()->sole()->id => 1000]])->assertSessionHasNoErrors();
+        $this->assertSame(['CVAA1', null, 1000], $this->loaded($trip));
+    }
+
+    public function test_a_new_trip_of_a_decision_needs_an_open_month()
+    {
+        $dr = $this->dr('4700000001', '80000001');
+        $import = $this->upload([['4700000001', '80000001', 'CVAA1']]);
+        MonitoringPeriod::forMonth('2026-12')->forceFill(['closed_at' => now()])->save();
+
+        $this->assertSame('2027-01', $this->get(route('sap.rows.edit', [$import, $import->rows[0]]))->inertiaProps('month'));
+        $this->decide($import->rows[0], ['choice' => 'new', 'month' => '2026-12', 'quantities' => [$dr->items()->sole()->id => 5]])->assertSessionHasErrors('month');
+        $this->assertSame(0, Shipment::count());
     }
 
     public function test_a_container_that_returns_can_be_a_new_trip()
@@ -528,6 +551,6 @@ class SapConfirmTest extends TestCase
      */
     private function loaded(Shipment $trip): array
     {
-        return [$trip->refresh()->cv_ref, $trip->sd_ref, (int) $trip->allocations()->sum('quantity')];
+        return [$trip->refresh()->cv_ref, $trip->first_leg_sd_ref, (int) $trip->allocations()->sum('quantity')];
     }
 }

@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Enums\SapField;
 use App\Enums\SapImportStatus;
 use App\Enums\SapMatchResult;
 use App\Jobs\ReadSapFile;
 use App\Models\Activity;
+use App\Models\SapColumnTitle;
 use App\Models\SapImport;
 use App\Models\SapImportRow;
 use App\Models\User;
@@ -45,10 +47,10 @@ class SapImportTest extends TestCase
 
         $row = $import->rows()->sole();
         $this->assertSame([SapMatchResult::Matched, false, $trip->id, $dr->id], [$row->result, $row->asks_trip, $row->shipment_id, $row->sto_dr_id]);
-        $this->assertSame(['cv_ref' => null, 'sd_ref' => null, 'dr_number' => '80000001'], $row->old_values);
-        $this->assertSame(['cv_ref' => 'CICU 807303-6', 'sd_ref' => 'SD-9', 'dr_number' => null], $row->new_values);
+        $this->assertSame(['cv_ref' => null, 'sd_ref' => null], $row->old_values);
+        $this->assertSame(['cv_ref' => 'CICU 807303-6', 'sd_ref' => 'SD-9'], $row->new_values);
         $this->assertSame([2, '9DCN55505', '10'], [$row->line, $row->item_code, $row->quantity]);
-        $this->assertSame([null, null, 1], [$trip->fresh()->cv_ref, $trip->fresh()->sd_ref, $trip->fresh()->version]);
+        $this->assertSame([null, null, 1], [$trip->fresh()->cv_ref, $trip->fresh()->first_leg_sd_ref, $trip->fresh()->version]);
     }
 
     public function test_several_cvs_are_matched_by_dr()
@@ -85,8 +87,8 @@ class SapImportTest extends TestCase
 
     public function test_a_different_saved_value_is_a_conflict()
     {
-        $this->trip([$this->dr('4700000001', '80000001')], ['cv_ref' => 'CVOLD', 'sd_ref' => 'SD-1']);
-        $this->trip([$this->dr('4700000002', '80000002')], ['cv_ref' => 'CVSAME', 'sd_ref' => 'SD-2']);
+        $this->trip([$this->dr('4700000001', '80000001')], ['cv_ref' => 'CVOLD', 'first_leg_sd_ref' => 'SD-1']);
+        $this->trip([$this->dr('4700000002', '80000002')], ['cv_ref' => 'CVSAME', 'first_leg_sd_ref' => 'SD-2']);
 
         $import = $this->upload([
             ['4700000001', '80000001', 'CVNEW', 'SD-1'],
@@ -95,7 +97,7 @@ class SapImportTest extends TestCase
 
         $this->assertResults([SapMatchResult::Conflict, SapMatchResult::Conflict], $import);
         $this->assertSame(['CVOLD', 'CVNEW'], [$import->rows[0]->old_values['cv_ref'], $import->rows[0]->new_values['cv_ref']]);
-        $this->assertSame(['The saved CV Ref. is different.', 'The saved SD Ref. is different.'], $import->rows->pluck('reason')->all());
+        $this->assertSame(['The saved CV Ref. is different.', 'The saved SD Ref. (1st leg) is different.'], $import->rows->pluck('reason')->all());
     }
 
     #[TestWith(['CICU8073036'])]
@@ -126,22 +128,10 @@ class SapImportTest extends TestCase
         );
     }
 
-    public function test_one_dr_found_resolves_the_dr_to_follow()
+    public function test_a_dr_to_follow_gets_its_cv_without_a_choice_of_dr()
     {
-        $dr = $this->dr('4700000001', null);
-        $trip = $this->trip([$dr]);
-
-        $row = $this->upload([['4700000001', '0080000001', 'CVAA1']])->rows()->sole();
-
-        $this->assertSame([SapMatchResult::ToFollowResolved, $dr->id, $trip->id], [$row->result, $row->sto_dr_id, $row->shipment_id]);
-        $this->assertSame([null, '0080000001'], [$row->old_values['dr_number'], $row->new_values['dr_number']]);
-        $this->assertNull($dr->fresh()->dr_number);
-    }
-
-    public function test_several_drs_found_for_the_dr_to_follow_are_left_to_the_user()
-    {
-        $this->trip([$this->dr('4700000001', null)]);
-        $this->trip([$this->dr('4700000002', null), $this->dr('4700000002', null)]);
+        $first = $this->trip([$this->dr('4700000001', null)]);
+        $second = $this->trip([$this->dr('4700000002', null), $this->dr('4700000002', null)]);
 
         $import = $this->upload([
             ['4700000001', '80000001', 'CVAA1'],
@@ -149,15 +139,40 @@ class SapImportTest extends TestCase
             ['4700000002', '80000003', 'CVAA2'],
         ]);
 
-        $this->assertResults(array_fill(0, 3, SapMatchResult::MultipleMatch), $import);
         $this->assertSame([
-            'SAP has 2 new DRs for this STO. Choose the one for the DR to follow.',
-            'This STO has 2 DRs to follow. Choose which one gets this number.',
-        ], $import->rows->pluck('reason')->unique()->values()->all());
-        $this->assertSame([null, null, null], $import->rows->pluck('sto_dr_id')->all());
+            [SapMatchResult::Matched, $first->id, 'The DR is to follow in the system, and SAP has 80000001.'],
+            [SapMatchResult::Matched, $first->id, 'The DR is to follow in the system, and SAP has 80000002.'],
+            [SapMatchResult::Matched, $second->id, 'The DR is to follow in the system, and SAP has 80000003.'],
+        ], $import->rows->map(fn (SapImportRow $row): array => [$row->result, $row->shipment_id, $row->reason])->all());
+        $this->assertSame(3, $import->rows()->clear()->count());
     }
 
-    public function test_a_dr_that_is_not_under_the_sto_is_never_saved_on_it()
+    public function test_several_cvs_for_drs_to_follow_need_the_dr_or_a_container()
+    {
+        $this->trip([$this->dr('4700000001', null)]);
+        $this->trip([$this->dr('4700000001', null)]);
+
+        $import = $this->upload([['4700000001', '80000001', 'CVAA1'], ['4700000001', '80000002', 'CVAA2']]);
+
+        $this->assertResults(array_fill(0, 2, SapMatchResult::MultipleMatch), $import);
+        $this->assertSame(
+            'The DR is to follow in the system, and SAP has 80000001. SAP has 2 CVs for this STO. Enter the DR # on the STO first, or choose the container here.',
+            $import->rows[0]->reason,
+        );
+    }
+
+    public function test_the_only_dr_to_follow_gets_the_cv_of_the_only_new_dr()
+    {
+        $known = $this->trip([$this->dr('4700000001', '80000001')]);
+        $toFollow = $this->trip([$this->dr('4700000001', null)]);
+
+        $import = $this->upload([['4700000001', '80000001', 'CVAA1'], ['4700000001', '80000002', 'CVAA2']]);
+
+        $this->assertResults(array_fill(0, 2, SapMatchResult::Matched), $import);
+        $this->assertSame([$known->id, $toFollow->id], $import->rows->pluck('shipment_id')->all());
+    }
+
+    public function test_a_dr_that_is_not_under_the_sto_is_matched_by_sto_only_when_there_is_one_cv()
     {
         $this->trip([$this->dr('4700000001', null)]);
         $this->dr('4700000002', '80000002');
@@ -171,7 +186,6 @@ class SapImportTest extends TestCase
 
         $this->assertResults([SapMatchResult::Matched, SapMatchResult::Unmatched, SapMatchResult::Matched], $import);
         $this->assertSame('Matched by STO # only, because DR 80000002 is not under this STO in the system.', $import->rows[0]->reason);
-        $this->assertSame([null, null, null], $import->rows->pluck('new_values.dr_number')->all());
     }
 
     public function test_one_cv_for_an_sto_on_two_trips_is_left_to_the_user()
@@ -294,6 +308,21 @@ class SapImportTest extends TestCase
         $this->assertSame([SapImportStatus::Ready, 'CVAA2'], [$next->status, $next->rows()->sole()->cv_ref]);
     }
 
+    public function test_the_shipment_doc_of_sap_is_the_sd_ref_of_the_first_leg()
+    {
+        $trip = $this->trip([$this->dr('4700000001', '80000001')], ['sd_ref' => 'SECOND-LEG']);
+        SapColumnTitle::create(['title' => 'cont van plate no', 'field' => SapField::Cv]);
+
+        $import = $this->upload([['4700000001', '80000001', '5500001', 'CVAA1']], titles: ['STO No', 'DR #', 'Shipment Doc', 'Cont. Van/ Plate No.']);
+
+        // The one of the second leg is another number, so it is not a conflict.
+        $this->assertResults([SapMatchResult::Matched], $import);
+        $this->assertSame([null, '5500001'], [$import->rows()->sole()->old_values['sd_ref'], $import->rows()->sole()->new_values['sd_ref']]);
+
+        $this->post(route('sap.confirm', $import))->assertSessionHasNoErrors();
+        $this->assertSame(['CVAA1', '5500001', 'SECOND-LEG'], array_values($trip->fresh()->only(['cv_ref', 'first_leg_sd_ref', 'sd_ref'])));
+    }
+
     public function test_two_columns_for_the_same_field_are_not_guessed()
     {
         $import = $this->upload([['1', '2', 'CV1', 'CV2']], titles: ['STO #', 'DR', 'CV Ref.', 'Container No.']);
@@ -399,7 +428,7 @@ class SapImportTest extends TestCase
         $page = $this->get(route('sap.show', $import))->assertOk();
 
         $this->assertSame(
-            ['MATCHED' => 0, 'TO_FOLLOW_RESOLVED' => 0, 'MULTIPLE_MATCH' => 0, 'CONFLICT' => 1, 'NO_CHANGE' => 0, 'UNMATCHED' => 1],
+            ['MATCHED' => 0, 'MULTIPLE_MATCH' => 0, 'CONFLICT' => 1, 'NO_CHANGE' => 0, 'UNMATCHED' => 1],
             array_column($page->inertiaProps('counts'), 'total', 'result'),
         );
         $this->assertSame(['CVOLD', 'CVNEW', ['id' => $trip->id, 'month' => 'December 2026']], [

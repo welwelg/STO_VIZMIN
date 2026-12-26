@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Shipments\BuildMonthlyReport;
 use App\Actions\Stos\CountStos;
 use App\Actions\Stos\ListStoMonths;
+use App\Enums\MonthStatus;
 use App\Enums\PermissionName;
 use App\Http\Requests\ShowDashboardRequest;
 use App\Models\MonitoringPeriod;
@@ -33,6 +34,7 @@ class DashboardController extends Controller
         return Inertia::render('dashboard', [
             'report' => [
                 'month' => $month,
+                'isClosed' => MonitoringPeriod::statusOf($month) === MonthStatus::Closed,
                 'months' => MonitoringPeriod::options(array_values($stoMonths)),
                 ...$buildReport->handle($user, $month),
                 'stos' => $countStos->handle($user, $month),

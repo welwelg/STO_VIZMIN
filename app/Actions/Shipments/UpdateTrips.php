@@ -23,7 +23,7 @@ class UpdateTrips
     public function handle(array $versions, array $attributes, User $user): void
     {
         DB::transaction(function () use ($versions, $attributes, $user): void {
-            $trips = Shipment::query()->visibleTo($user)->whereKey(array_keys($versions))->orderBy('id')->get();
+            $trips = Shipment::query()->visibleTo($user)->whereKey(array_keys($versions))->with('period')->orderBy('id')->get();
 
             if ($trips->count() !== count($versions)) {
                 throw ValidationException::withMessages([

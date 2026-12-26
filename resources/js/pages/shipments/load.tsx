@@ -33,6 +33,8 @@ type Props = {
     | {
           shipment: null;
           today: string;
+          /** The open month to work in. */
+          month: string;
           months: FilterOption[];
           shippingLines: Choice[];
       }
@@ -48,7 +50,7 @@ export default function ShipmentLoad(props: Props) {
     const [loads, setLoads] = useState<Load[]>([]);
     const [monthChosen, setMonthChosen] = useState(false);
     const form = useForm({
-        month: shipment ? '' : props.today.slice(0, 7),
+        month: shipment ? '' : props.month,
         booking_date: shipment ? '' : props.today,
         shipping_line_id: '',
         cv_ref: '',

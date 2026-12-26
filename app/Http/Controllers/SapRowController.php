@@ -13,7 +13,6 @@ use App\Models\SapImport;
 use App\Models\SapImportRow;
 use App\Models\Shipment;
 use App\Models\ShipmentAllocation;
-use App\Models\StoDr;
 use App\Models\StoItem;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
@@ -41,6 +40,10 @@ class SapRowController extends Controller
         }
 
         $case = $readCase->handle($row);
+        $months = MonitoringPeriod::openOptions(array_map(
+            fn (int $offset): string => now()->startOfMonth()->addMonths($offset)->format('Y-m'),
+            [-2, -1, 1, 2],
+        ));
 
         return Inertia::render('sap/decide', [
             'upload' => ['id' => $sapImport->id, 'fileName' => $sapImport->file_name],
@@ -55,21 +58,13 @@ class SapRowController extends Controller
                 'reason' => $row->reason,
                 'token' => $case['token'],
             ],
-            'drs' => $row->asksDr() ? $case['sto']->drs->whereNull('dr_number')->values()->map(fn (StoDr $dr): array => [
-                'id' => $dr->id,
-                'items' => $dr->items->map(fn (StoItem $item): array => [
-                    'code' => $item->product?->item_code,
-                    'quantity' => $item->quantity,
-                ]),
-                'trips' => $dr->items->flatMap->allocations->pluck('shipment_id')->unique()->sort()->values(),
-            ]) : null,
             'trips' => $case['trips']->map(fn (Shipment $trip): array => [
                 'id' => $trip->id,
                 'month' => $trip->period === null ? null : MonitoringPeriod::label($trip->period->month),
                 'cvRef' => $trip->cv_ref,
-                'sdRef' => $trip->sd_ref,
+                'sdRef' => $trip->first_leg_sd_ref,
                 'replacesCv' => $trip->cv_ref_clean !== null && $trip->cv_ref_clean !== $row->cv_ref_clean,
-                'replacesSd' => $trip->sd_ref !== null && $row->sd_ref !== null && mb_strtoupper($trip->sd_ref) !== mb_strtoupper($row->sd_ref),
+                'replacesSd' => $trip->first_leg_sd_ref !== null && $row->sd_ref !== null && mb_strtoupper($trip->first_leg_sd_ref) !== mb_strtoupper($row->sd_ref),
                 'otherStos' => $trip->allocations->pluck('item.dr.sto')
                     ->where('id', '!=', $row->sto_id)
                     ->pluck('sto_number')->unique()->values(),
@@ -86,11 +81,8 @@ class SapRowController extends Controller
                     'quantity' => $load->quantity,
                 ]),
             ]),
-            'month' => now()->format('Y-m'),
-            'months' => MonitoringPeriod::options(array_map(
-                fn (int $offset): string => now()->startOfMonth()->addMonths($offset)->format('Y-m'),
-                [-2, -1, 1, 2],
-            )),
+            'month' => MonitoringPeriod::working(),
+            'months' => $months,
         ]);
     }
 
@@ -100,10 +92,7 @@ class SapRowController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Saved.')]);
 
-        // With the DR known, the same row can still need a container.
-        return $row->refresh()->needsDecision()
-            ? to_route('sap.rows.edit', [$sapImport, $row])
-            : $this->toList($sapImport);
+        return $this->toList($sapImport);
     }
 
     private function toList(SapImport $sapImport): RedirectResponse

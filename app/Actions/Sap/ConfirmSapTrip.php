@@ -50,7 +50,7 @@ class ConfirmSapTrip
                 return 0;
             }
 
-            foreach ($rows->unique(fn (SapImportRow $row): string => json_encode([$row->new_values, $row->sto_dr_id], JSON_THROW_ON_ERROR)) as $row) {
+            foreach ($rows->unique(fn (SapImportRow $row): string => json_encode($row->new_values, JSON_THROW_ON_ERROR)) as $row) {
                 $this->saveValues->handle($sapImport, $row, $shipment, $user);
             }
 
