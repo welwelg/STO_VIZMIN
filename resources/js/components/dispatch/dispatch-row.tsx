@@ -103,6 +103,9 @@ export function DispatchRow({
                                 Trip {trip.id}, {trip.plants.join(', ')} to{' '}
                                 {trip.destinations.join(', ')}
                             </p>
+                            {trip.fields.date_dispatched.value && (
+                                <p className="text-xs">Now: {trip.status}</p>
+                            )}
                             {unsaved && (
                                 <p className="text-xs font-medium">
                                     Not saved yet
@@ -203,7 +206,7 @@ function TripDetails({ trip, choices }: Props) {
                         'call_time_from',
                         'call_time_to',
                         'booking_date',
-                        'shipment_mode',
+                        'shipment_mode_id',
                         'remarks',
                     ]}
                     stoFields={['sto_date', 'critical_rdd']}

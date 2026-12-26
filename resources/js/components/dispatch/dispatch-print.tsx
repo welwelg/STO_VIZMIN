@@ -70,7 +70,7 @@ function PrintedTrip({ trip }: { trip: DispatchTrip }) {
                     {trip.plants.join(', ')} to {trip.destinations.join(', ')}
                 </td>
                 <td>{text('vessel')}</td>
-                <td>{text('shipment_mode')}</td>
+                <td>{text('shipment_mode_id')}</td>
                 <td>{text('booking_date')}</td>
                 <td>{text('warehouse_status_id')}</td>
                 <td className="whitespace-pre-line">{text('remarks')}</td>

@@ -84,15 +84,23 @@ All STOs in one container must go to the same branch.
 3. Set the status to **ONSITE** when the truck is at the warehouse.
 4. When it leaves, click **Date dispatched** and choose the day in the calendar. The status then changes to **DISPATCHED** by itself.
 5. Press **Save changes** at the bottom. Nothing is saved before that, and the container stays in the list. **Cancel changes** brings back the saved values.
-6. After the save, a dispatched container leaves **To dispatch**. Follow it in **STO monitoring**.
+6. After the save, a dispatched container moves from **To dispatch** to **Dispatched**.
 7. Check **Late** and **No schedule yet** every day.
 8. Press **Print** for a paper copy.
 
+**Track what was dispatched**
+
+1. In **Dispatch plan**, open **Dispatched**. It has one line for each day that containers left, the latest day first, with where they are now.
+2. Press **Open** to see the containers of that day, or choose the **Tracking date**. **Back** shows the days again.
+3. Filter by plant or destination as usual. **Now** is the overall status of the container today.
+4. If the date is wrong, correct it here and press **Save changes**. A container without a date goes back to **To dispatch**.
+
 **Update several containers at once**
 
-1. In **Dispatch plan**, tick the containers, or tick the box at the top to select all on the page.
-2. Press **Update selected** and fill in only what they have in common, such as the trucker, schedule or vessel. Blank fields stay as they are.
-3. Press **Update**. If one container cannot be saved, none are, and the message names it. **Update** saves at once, without **Save changes**.
+1. In **Dispatch plan**, choose the filters, then tick the containers, or tick the box at the top to select all on the page.
+2. Change the trucker, status, schedule or date dispatched in one of them. All the ticked ones get the same. Press **Save changes**.
+3. For other details, such as the vessel, press **Update selected** and fill in only what they have in common. Blank fields stay as they are.
+4. Press **Update**. If one container cannot be saved, none are, and the message names it. **Update** saves at once, without **Save changes**.
 
 The plate #, CV Ref., booking no. and remarks are changed one by one.
 
@@ -174,7 +182,7 @@ Two permissions need care:
 
 **Master data**
 
-1. Open **Master data** and choose a list, such as Truckers or Destinations.
+1. Open **Master data** and choose a list, such as Truckers, Shipment modes or Destinations. It is then a choice on the containers.
 2. Add, edit or deactivate a record. One that is in use cannot be deleted.
 3. A destination that already has STOs cannot move to another branch. Add a new destination instead.
 

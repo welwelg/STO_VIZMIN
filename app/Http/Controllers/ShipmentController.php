@@ -105,7 +105,7 @@ class ShipmentController extends Controller
         $user = $request->user();
 
         $shipment->load([
-            'period', 'branch:id,name', 'overallStatus', 'pierStatus', 'warehouseStatus', 'shippingLine', 'trucker',
+            'period', 'branch:id,name', 'overallStatus', 'pierStatus', 'warehouseStatus', 'shippingLine', 'trucker', 'shipmentMode',
             'events', 'allocations.item.product', 'allocations.item.dr.sto.sourcePlant',
             'allocations.item.dr.sto.destination',
             'allocations.item.allocations.shipment:id,cv_ref',

@@ -46,7 +46,7 @@ const groups: { title: string; fields: ShipmentFieldName[] }[] = [
             'latest_etd',
             'latest_eta_port',
             'booking_date',
-            'shipment_mode',
+            'shipment_mode_id',
         ],
     },
 ];

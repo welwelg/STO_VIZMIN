@@ -177,6 +177,7 @@ The dispatch plan shows one line per trip, and opening it shows its details and 
 - The vessel, booking and STO details can also be changed here. The ATD and the branch dates are entered elsewhere.
 - Selected trips can get the same truck, status, dates and vessel in one save. All of them are saved, or none.
 - Late trips and trips without a schedule have their own lists, so they are not forgotten.
+- Dispatched trips have their own list of the days they left. Each day opens to show its trips.
 - The plan of a day can be printed.
 
 ### Branch updates
@@ -242,7 +243,7 @@ Screen design is on hold, so build plain working screens first. The rules, data 
 | Dispatch plan   | Show trips by dispatch date, with their items                                                                                                       |
 | SAP upload      | Upload, preview, decide and confirm                                                                                                                 |
 | Branch arrivals | List what needs a date, and save it                                                                                                                 |
-| Admin           | Manage users, roles, branches, plants, destinations, products, shipping lines, truckers and statuses                                                |
+| Admin           | Manage users, roles, branches, plants, destinations, products, shipping lines, truckers, shipment modes and statuses                                |
 | History         | Read-only list of changes, with filters for user, date and type                                                                                     |
 
 ### Dashboard report
@@ -434,7 +435,7 @@ Sources: Laravel Cloud documentation, Laravel starter kits, Laravel broadcasting
 Build the data and rules first, and finish each phase with passing tests before starting the next.
 
 - [x] **Phase 1: Login and roles.** Done when an admin can create a Planner role on screen and give a user two roles.
-- [x] **Phase 2: Master data.** Done when plants, destinations, branches, shipping lines, truckers and statuses can be added without code.
+- [x] **Phase 2: Master data.** Done when plants, destinations, branches, shipping lines, truckers, shipment modes and statuses can be added without code.
 - [x] **Phase 3: STOs, DRs and items.** Done when an STO can be saved with a to-follow DR and with repeated items.
 - [x] **Phase 4: Trips and allocations.** Done when one CV holds two STOs, and one item is split 600 and 400 across two containers.
 - [x] **Phase 5: Dispatch plan.** Done when changing a truck or status on a trip updates every STO inside.
@@ -511,7 +512,7 @@ The old monthly Excel files are imported once, with a command. It uses the same 
 
 - **An STO and all its containers are added together, or not at all.** One wrong row holds back only the group it belongs to.
 - **STOs already in the system are skipped**, so running it again adds only what was corrected.
-- **Plants, destinations, shipping lines, truckers and statuses** must be active in Master data. New products are added.
+- **Plants, destinations, shipping lines, truckers, shipment modes and statuses** must be active in Master data. New products are added.
 - **Dates saved as text** are read only when they can mean one date. 12/05/2026 is unclear.
 - **Status at Pier comes from the dates.** DELIVERED needs a date, so add a “Delivered Date” column. Without it, an old trip stays open and is carried over every month.
 - **Hidden rows are included**, and hidden sheets are not. The report says so.

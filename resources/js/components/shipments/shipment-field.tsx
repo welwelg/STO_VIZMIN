@@ -29,7 +29,7 @@ const configs = {
     cv_ref: { label: 'CV Ref.' },
     booking_no: { label: 'Booking no.' },
     sd_ref: { label: 'SD Ref. (2nd leg)' },
-    shipment_mode: { label: 'Shipment mode' },
+    shipment_mode_id: { label: 'Shipment mode' },
     etd: { label: 'ETD', type: 'date' },
     eta_port: { label: 'ETA port', type: 'date' },
     latest_etd: { label: 'Latest ETD', type: 'date' },

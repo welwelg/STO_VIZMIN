@@ -126,7 +126,7 @@ enum TableColumn: string
             self::StoDate => 'stos.sto_date',
             self::Booking => 'shipments.booking_date',
             self::Dispatched => 'shipments.date_dispatched',
-            self::Mode => 'shipments.shipment_mode',
+            self::Mode => 'shipment_modes.name',
             self::Area => 'stos.source_area',
             self::Plan => 'stos.plan_to_dispatch_transmittal',
             self::WeeksCover => 'coalesce(sto_items.weeks_cover, stos.weeks_cover)',

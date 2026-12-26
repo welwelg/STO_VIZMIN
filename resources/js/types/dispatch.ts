@@ -4,9 +4,18 @@ export type DispatchFilters = {
     /** Such as 2026-12-24. */
     date: string;
     tab: string;
+    /** The day of the dispatched tab. Blank shows the list of days. */
+    dispatched: string;
     plant: string;
     destination: string;
     status: string;
+};
+
+export type DispatchedDay = {
+    date: string;
+    trips: number;
+    /** Where those containers are now. */
+    statuses: { name: string; total: number }[];
 };
 
 export type DispatchTrip = Omit<EditableTrip, 'stos'> & {

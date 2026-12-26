@@ -53,10 +53,46 @@ const changesOf = (
         }),
     );
 
+/** What changes in every selected container at once. A plate # is of one truck. */
+const sharedFields = rowFields.filter((name) => name !== 'plate_number');
+
+/**
+ * The drafts for one new value in a trip. The server matches the status and the
+ * date dispatched in the same way, so this shows it before the save.
+ */
+const tripChange = (
+    { id, editable }: DispatchTrip,
+    field: string,
+    value: string,
+    saved: Record<string, string>,
+    dispatchedStatus: string,
+): Record<string, string> => {
+    const keyOf = (name: string) => `trips.${id}.details.${name}`;
+    const status = keyOf('warehouse_status_id');
+    const next = { [keyOf(field)]: value };
+
+    if (
+        field === 'date_dispatched' &&
+        editable.includes('warehouse_status_id')
+    ) {
+        next[status] = value ? dispatchedStatus : saved[status];
+    }
+
+    if (
+        field === 'warehouse_status_id' &&
+        value !== dispatchedStatus &&
+        editable.includes('date_dispatched')
+    ) {
+        next[keyOf('date_dispatched')] = '';
+    }
+
+    return next;
+};
+
 /**
  * One line for each container. What is typed here waits for Save changes, so a
- * container does not leave the list before that. The ticked ones can be updated
- * together.
+ * container does not leave the list before that. A change in a ticked one goes to
+ * all the ticked ones.
  */
 export function DispatchList({
     trips,
@@ -101,31 +137,30 @@ export function DispatchList({
     useHoldUpdates(unsaved.length > 0);
     useUnsavedWarning(unsaved.length > 0);
 
+    /** The containers that change with this one. */
+    const groupOf = (trip: DispatchTrip, field: string) =>
+        sharedFields.some((name) => name === field) && selected.includes(trip)
+            ? selected.filter((other) => other.editable.includes(field))
+            : [trip];
+
     const change = (key: string, value: string) => {
-        const next = { [key]: value };
         const [list, id, , field] = key.split('.');
         const trip = trips.find((trip) => trip.id === Number(id));
-
-        // The server matches these two in the same way, so show it now.
-        if (list === 'trips' && trip) {
-            const status = `trips.${id}.details.warehouse_status_id`;
-            const date = `trips.${id}.details.date_dispatched`;
-
-            if (
-                field === 'date_dispatched' &&
-                trip.editable.includes('warehouse_status_id')
-            ) {
-                next[status] = value ? dispatchedStatus : saved[status];
-            }
-
-            if (
-                field === 'warehouse_status_id' &&
-                value !== dispatchedStatus &&
-                trip.editable.includes('date_dispatched')
-            ) {
-                next[date] = '';
-            }
-        }
+        const next =
+            list === 'trips' && trip
+                ? Object.assign(
+                      {},
+                      ...groupOf(trip, field).map((other) =>
+                          tripChange(
+                              other,
+                              field,
+                              value,
+                              saved,
+                              dispatchedStatus,
+                          ),
+                      ),
+                  )
+                : { [key]: value };
 
         setDrafts((current) => ({ ...current, ...next }));
         setErrors((current) =>
@@ -155,6 +190,8 @@ export function DispatchList({
                 onStart: () => setSaving(true),
                 onSuccess: () => {
                     setErrors({});
+                    // The next change is for one container again.
+                    setTicked([]);
                     // What was typed during the save is not saved yet.
                     setDrafts((current) =>
                         Object.fromEntries(
@@ -246,9 +283,18 @@ export function DispatchList({
             <div className="sticky bottom-0 z-10 -mx-4 divide-y bg-background not-empty:border-t">
                 {selected.length > 0 && (
                     <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-                        <p role="status" className="text-sm font-medium">
-                            {selected.length} of {trips.length} selected
-                        </p>
+                        <div role="status" className="text-sm">
+                            <p className="font-medium">
+                                {selected.length} of {trips.length} selected
+                            </p>
+                            {selected.length > 1 && (
+                                <p className="text-muted-foreground">
+                                    Change the trucker, status, schedule or date
+                                    dispatched of one, and all {selected.length}{' '}
+                                    get the same.
+                                </p>
+                            )}
+                        </div>
                         <div className="flex gap-2">
                             <Button
                                 variant="outline"

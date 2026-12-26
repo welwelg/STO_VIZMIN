@@ -101,6 +101,7 @@ class MasterDataTest extends TestCase
             'products' => ['products', ['item_code' => '000123', 'description' => 'Brand new']],
             'shipping lines' => ['shipping-lines', ['name' => 'Brand new']],
             'truckers' => ['truckers', ['name' => 'Brand new']],
+            'shipment modes' => ['shipment-modes', ['name' => 'Brand new']],
             'warehouse statuses' => ['warehouse-statuses', ['name' => 'Brand new', 'code' => null, 'sort_order' => 4]],
             'pier statuses' => ['pier-statuses', ['name' => 'Brand new', 'code' => null, 'sort_order' => 6]],
             'overall statuses' => ['overall-statuses', ['name' => 'Brand new', 'code' => null, 'sort_order' => 11]],
@@ -113,7 +114,7 @@ class MasterDataTest extends TestCase
 
         $this->get(route('admin.master-data.index'))->assertInertia(fn (Assert $page) => $page
             ->where('list.key', 'source-plants')
-            ->has('lists', 9)
+            ->has('lists', 10)
             ->has('records.data', 6)
             ->where('records.data.1.values', ['name' => 'Innopack', 'code' => '', 'plant_group' => 'toller'])
             ->where('records.data.2.values', ['name' => 'Kalawaan', 'code' => 'DM01', 'plant_group' => 'kalawaan_marilao']));

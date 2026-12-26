@@ -68,6 +68,7 @@ All three were fixed in phase 9B.
 ### Phase 2: master data (done)
 
 - [x] Branches, source plants, destinations, shipping lines, truckers, products and the three status lists
+- [x] Shipment modes: Door to Door, Door to Pier, Pier to Door and Pier to Pier. An existing database needs `php artisan migrate`
 - [x] Records in use cannot be deleted, only deactivated
 - [x] Built-in statuses can be renamed and moved, but not deleted
 - [ ] Encode the real truckers. The list is still empty
@@ -98,8 +99,10 @@ All three were fixed in phase 9B.
 - [x] Edit truck, plate, schedule, call time, status and remarks
 - [x] One line per trip that opens for the vessel, booking and STO details, up to 100 on a page
 - [x] Changes wait for Save changes, which saves all of them or none
+- [x] Changing the trucker, status, schedule or date dispatched of a selected trip changes all the selected ones
 - [x] Select several trips, or all on the page, and update them in one save
 - [x] Lists of trips to dispatch, late trips and trips without a schedule
+- [x] Dispatched trips by the day they left, with a tracking date
 - [x] Filters for date, plant, destination and status, and a print layout
 
 ### Phase 6A: vessel dates and statuses (done)

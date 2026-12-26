@@ -9,6 +9,7 @@ use App\Enums\WarehouseStatusCode;
 use App\Http\Requests\ChangeStoDetailRequest;
 use App\Http\Requests\FilterDispatchRequest;
 use App\Models\Destination;
+use App\Models\OverallStatus;
 use App\Models\Shipment;
 use App\Models\ShipmentAllocation;
 use App\Models\SourcePlant;
@@ -17,14 +18,18 @@ use App\Models\StoDr;
 use App\Models\User;
 use App\Models\WarehouseStatus;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use stdClass;
 
 /**
- * The trips by dispatch date, first those that did not leave yet. These are the
+ * The trips by dispatch date, first those that did not leave yet. Those that
+ * left are in a tab of their own, by the day they left. These are the
  * same trips as on the STO monitoring page, so the containers of a replen file
  * are here at once. DispatchPlanSaveController saves the changed lines, and
  * DispatchPlanUpdateController gives several trips the same details.
@@ -64,29 +69,23 @@ class DispatchPlanController extends Controller
             '' => $matching()->dispatchOn($filters['date']),
             'late' => $matching()->lateToDispatch(),
             'unscheduled' => $matching()->whereNull('dispatch_schedule')->whereNull('date_dispatched'),
+            'dispatched' => $matching()->whereNotNull('date_dispatched'),
         ];
         $counts = array_map(fn (Builder $query): int => $query->count(), $tabs);
 
-        $trips = $tabs[$filters['tab']]
-            ->with([
-                'period', 'overallStatus', 'warehouseStatus', 'shippingLine', 'trucker', 'allocations.item.product',
-                'allocations.item.dr.sto.sourcePlant', 'allocations.item.dr.sto.destination',
-            ])
-            ->when(in_array($filters['tab'], ['waiting', 'late'], true), fn (Builder $query) => $query
-                ->orderByRaw('dispatch_schedule is null')
-                ->orderBy('dispatch_schedule'))
-            ->orderByRaw('call_time_from is null')
-            ->orderBy('call_time_from')
-            ->orderBy('id')
-            ->paginate(100)
-            ->withQueryString();
+        // The dispatched tab starts with the days, and shows the trips of one.
+        $isDayList = $filters['tab'] === 'dispatched' && $filters['dispatched'] === '';
+        $list = $isDayList
+            ? $this->dispatchedDays($tabs['dispatched'])
+            : $this->trips($tabs[$filters['tab']], $filters, $user);
 
-        if ($trips->currentPage() > $trips->lastPage()) {
-            return redirect($trips->url($trips->lastPage()));
+        if ($list->currentPage() > $list->lastPage()) {
+            return redirect($list->url($list->lastPage()));
         }
 
         return Inertia::render('dispatch/index', [
-            'trips' => $trips->through(fn (Shipment $shipment): array => $this->trip($shipment, $user)),
+            'trips' => $isDayList ? null : $list,
+            'days' => $isDayList ? $list : null,
             'counts' => $counts,
             'filters' => $filters,
             'today' => today()->toDateString(),
@@ -95,6 +94,69 @@ class DispatchPlanController extends Controller
             'choices' => $this->listChoices->handle(),
             // Entering the date dispatched also gives this status.
             'dispatchedStatus' => (string) WarehouseStatus::query()->where('code', WarehouseStatusCode::Dispatched)->value('id'),
+        ]);
+    }
+
+    /**
+     * @param  Builder<Shipment>  $query
+     * @param  array{tab: string, dispatched: string, ...}  $filters
+     * @return LengthAwarePaginator<int, array<string, mixed>>
+     */
+    private function trips(Builder $query, array $filters, User $user): LengthAwarePaginator
+    {
+        return $query
+            ->with([
+                'period', 'overallStatus', 'warehouseStatus', 'shippingLine', 'trucker', 'shipmentMode', 'allocations.item.product',
+                'allocations.item.dr.sto.sourcePlant', 'allocations.item.dr.sto.destination',
+            ])
+            ->when(in_array($filters['tab'], ['waiting', 'late'], true), fn (Builder $query) => $query
+                ->orderByRaw('dispatch_schedule is null')
+                ->orderBy('dispatch_schedule'))
+            ->when($filters['tab'] === 'dispatched', fn (Builder $query) => $query->whereDate('date_dispatched', $filters['dispatched']))
+            ->orderByRaw('call_time_from is null')
+            ->orderBy('call_time_from')
+            ->orderBy('id')
+            ->paginate(100)
+            ->withQueryString()
+            ->through(fn (Shipment $shipment): array => $this->trip($shipment, $user));
+    }
+
+    /**
+     * The days that trips left, the latest first, with where those trips are
+     * now.
+     *
+     * @param  Builder<Shipment>  $dispatched
+     * @return LengthAwarePaginator<array-key, array{date: string, trips: int, statuses: list<array{name: string, total: int}>}>
+     */
+    private function dispatchedDays(Builder $dispatched): LengthAwarePaginator
+    {
+        $days = $dispatched->clone()->toBase()
+            ->selectRaw('date(date_dispatched) as day, count(*) as trips')
+            ->groupByRaw('date(date_dispatched)')
+            ->orderByDesc('day')
+            ->paginate(31)
+            ->withQueryString();
+
+        $totals = $dispatched->clone()->toBase()
+            ->selectRaw('date(date_dispatched) as day, overall_status_id, count(*) as total')
+            ->when($days->isNotEmpty(), fn (QueryBuilder $query) => $query
+                ->whereDate('date_dispatched', '<=', $days->max('day'))
+                ->whereDate('date_dispatched', '>=', $days->min('day')))
+            ->groupByRaw('date(date_dispatched), overall_status_id')
+            ->get()
+            ->groupBy('day');
+        $statuses = OverallStatus::query()->orderBy('sort_order')->pluck('name', 'id');
+
+        return $days->through(fn (stdClass $day): array => [
+            'date' => (string) $day->day,
+            'trips' => (int) $day->trips,
+            'statuses' => array_values($statuses
+                ->map(fn (string $name, int $id): array => [
+                    'name' => $name,
+                    'total' => (int) $totals->get($day->day)?->firstWhere('overall_status_id', $id)?->total,
+                ])
+                ->where('total', '>', 0)
+                ->all()),
         ]);
     }
 

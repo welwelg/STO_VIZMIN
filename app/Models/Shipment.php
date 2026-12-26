@@ -29,6 +29,7 @@ use Illuminate\Support\Str;
  * @property int $branch_id The branch of its destinations.
  * @property int|null $shipping_line_id
  * @property int|null $trucker_id
+ * @property int|null $shipment_mode_id
  * @property int $warehouse_status_id
  * @property int|null $pier_status_id
  * @property int $overall_status_id
@@ -37,7 +38,6 @@ use Illuminate\Support\Str;
  * @property string|null $sd_ref
  * @property string|null $booking_no
  * @property string|null $vessel
- * @property string|null $shipment_mode
  * @property string|null $plate_number
  * @property Carbon|null $booking_date
  * @property Carbon|null $dispatch_schedule
@@ -58,7 +58,7 @@ use Illuminate\Support\Str;
  * @property int $version Goes up with every save, to catch two people saving at once.
  */
 #[Fillable([
-    'monitoring_period_id', 'shipping_line_id', 'cv_ref', 'sd_ref', 'booking_no', 'vessel', 'shipment_mode',
+    'monitoring_period_id', 'shipping_line_id', 'cv_ref', 'sd_ref', 'booking_no', 'vessel', 'shipment_mode_id',
     'booking_date', 'etd', 'eta_port', 'latest_etd', 'latest_eta_port', 'atd', 'notes',
     'trucker_id', 'plate_number', 'warehouse_status_id', 'dispatch_schedule', 'call_time_from', 'call_time_to',
     'date_dispatched', 'remarks', 'ata_port', 'discharged_date', 'delivered_date',
@@ -76,7 +76,7 @@ class Shipment extends Model
      * What Luzon enters with shipments.manage.
      */
     private const array SHIPMENT_FIELDS = [
-        'month', 'shipping_line_id', 'cv_ref', 'sd_ref', 'booking_no', 'vessel', 'shipment_mode',
+        'month', 'shipping_line_id', 'cv_ref', 'sd_ref', 'booking_no', 'vessel', 'shipment_mode_id',
         'booking_date', 'etd', 'eta_port', 'latest_etd', 'latest_eta_port', 'atd', 'notes',
     ];
 
@@ -98,8 +98,6 @@ class Shipment extends Model
      * Never change after the first save. Updates go to the latest dates.
      */
     private const array ORIGINAL_FIELDS = ['etd', 'eta_port'];
-
-    public const array MODES = ['Pier to Pier', 'Door to Door'];
 
     /**
      * Why a branch date is being corrected. Saved with the change in the history.
@@ -154,6 +152,14 @@ class Shipment extends Model
     public function trucker(): BelongsTo
     {
         return $this->belongsTo(Trucker::class);
+    }
+
+    /**
+     * @return BelongsTo<ShipmentMode, $this>
+     */
+    public function shipmentMode(): BelongsTo
+    {
+        return $this->belongsTo(ShipmentMode::class);
     }
 
     /**
@@ -467,7 +473,7 @@ class Shipment extends Model
     {
         return [
             'period.month', 'overallStatus.name', 'pierStatus.name', 'warehouseStatus.name', 'shippingLine.name',
-            'trucker.name', 'cv_approved_at',
+            'trucker.name', 'shipmentMode.name', 'cv_approved_at',
             ...array_values(array_filter(
                 $this->getFillable(),
                 fn (string $field): bool => ! str_ends_with($field, '_id'),

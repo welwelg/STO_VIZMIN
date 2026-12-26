@@ -19,7 +19,7 @@ class UpdateDispatchPlanRequest extends FormRequest
      */
     private const array FIELDS = [
         'trucker_id', 'warehouse_status_id', 'dispatch_schedule', 'date_dispatched', 'call_time_from', 'call_time_to',
-        'booking_date', 'shipment_mode', 'shipping_line_id', 'vessel', 'etd', 'eta_port', 'latest_etd', 'latest_eta_port',
+        'booking_date', 'shipment_mode_id', 'shipping_line_id', 'vessel', 'etd', 'eta_port', 'latest_etd', 'latest_eta_port',
     ];
 
     /**

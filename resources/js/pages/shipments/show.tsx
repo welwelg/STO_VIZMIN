@@ -120,7 +120,7 @@ export default function ShipmentShow({
                                         'trucker_id',
                                         'warehouse_status_id',
                                         'dispatch_schedule',
-                                        'shipment_mode',
+                                        'shipment_mode_id',
                                     ]}
                                     stoFields={['critical_rdd']}
                                     choices={choices}
