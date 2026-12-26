@@ -22,7 +22,7 @@ enum SapField: string
             self::Sto => 'STO #',
             self::Dr => 'DR #',
             self::Cv => 'CV Ref.',
-            self::Sd => 'SD Ref.',
+            self::Sd => 'SD Ref. (1st leg)',
             self::Item => 'Item code',
             self::Quantity => 'Quantity',
         };
@@ -48,7 +48,7 @@ enum SapField: string
             self::Sto => ['sto', 'sto no', 'sto number', 'stock transfer order', 'purchasing document', 'purchasing doc'],
             self::Dr => ['dr', 'dr no', 'dr number', 'delivery', 'delivery no', 'delivery number', 'delivery document', 'outbound delivery'],
             self::Cv => ['cv', 'cv no', 'cv number', 'cv ref', 'cv ref no', 'container', 'container no', 'container number', 'container van'],
-            self::Sd => ['sd ref', 'sd ref no', 'sd ref 2nd leg', 'sd no', 'sd number'],
+            self::Sd => ['shipment doc', 'shipment document', 'sd ref', 'sd ref no', 'sd ref 1st leg', 'sd no', 'sd number'],
             self::Item => ['item code', 'material', 'material no', 'material number', 'material code'],
             self::Quantity => ['quantity', 'qty', 'sto qty', 'sto quantity', 'dr qty', 'delivery quantity', 'delivered quantity'],
         };

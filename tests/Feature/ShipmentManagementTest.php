@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\LoadType;
+use App\Events\ShipmentChanged;
 use App\Models\Activity;
 use App\Models\Branch;
 use App\Models\Destination;
@@ -23,6 +24,7 @@ use Database\Seeders\MasterDataSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\TestWith;
 use Spatie\Permission\Models\Role;
@@ -142,6 +144,42 @@ class ShipmentManagementTest extends TestCase
         $this->assertSame(['Trip '.$shipment->id.", {$item->historyLabel()}", 'Trip '.$shipment->id], Activity::where('event', 'deleted')->orderBy('id')->pluck('subject_label')->all());
     }
 
+    public function test_adding_loading_changing_and_deleting_a_container_is_sent_to_the_open_screens()
+    {
+        $item = $this->item(10);
+        $later = $this->item(5);
+        $steps = [
+            'add' => fn (): Shipment => $this->createTrip([[$item, 6]]),
+            'load' => fn (Shipment $trip): TestResponse => $this->post(route('shipments.load.add', $trip), ['version' => 1, 'loads' => [['item_id' => $later->id, 'quantity' => 5]]]),
+            'change' => fn (Shipment $trip): TestResponse => $this->patch(route('shipments.load.update', $trip), ['version' => 2, 'quantities' => [$trip->allocations->first()->id => 4]]),
+            'delete' => fn (Shipment $trip): TestResponse => $this->delete(route('shipments.destroy', $trip)),
+        ];
+        $trip = null;
+
+        foreach ($steps as $step => $run) {
+            Event::fake([ShipmentChanged::class]);
+
+            $result = $run($trip);
+            $trip ??= $result;
+
+            $sent = Event::dispatched(ShipmentChanged::class)->flatten(1);
+            $this->assertSame([['ids' => [$trip->id]]], $sent->map->broadcastWith()->all(), $step);
+            $this->assertSame(['private-shipments', "private-shipments.branch.{$trip->branch_id}"], array_map(strval(...), $sent->sole()->broadcastOn()), $step);
+        }
+    }
+
+    public function test_nothing_is_sent_when_a_load_is_rejected()
+    {
+        $item = $this->item(10);
+        $trip = $this->createTrip([[$item, 10]]);
+        Event::fake([ShipmentChanged::class]);
+
+        $this->post(route('shipments.load.add', $trip), ['version' => 1, 'loads' => [['item_id' => $item->id, 'quantity' => 1]]])->assertSessionHasErrors('loads.0.quantity');
+        $this->patch(route('shipments.load.update', $trip), ['version' => 1, 'quantities' => [$trip->allocations->sole()->id => 11]])->assertSessionHasErrors();
+
+        Event::assertNotDispatched(ShipmentChanged::class);
+    }
+
     public function test_a_loaded_sto_cannot_lose_what_is_loaded()
     {
         $item = $this->item(100);
@@ -176,7 +214,7 @@ class ShipmentManagementTest extends TestCase
         $this->assertSame(['ONSITE', null, 'FOR_DISPATCH'], $this->statuses($shipment));
 
         foreach ([
-            'date_dispatched' => ['DISPATCHED', 'AT_PORT_OF_ORIGIN', 'DISPATCHED'],
+            'date_dispatched' => ['DISPATCHED', 'AT_PORT_OF_ORIGIN', 'AT_ORIGIN_PORT'],
             'atd' => ['DISPATCHED', 'IN_TRANSIT', 'IN_TRANSIT'],
             'ata_port' => ['DISPATCHED', 'AT_DESTINATION_PORT', 'AT_DESTINATION_PORT'],
             'discharged_date' => ['DISPATCHED', 'DISCHARGED', 'DISCHARGED'],
@@ -188,6 +226,22 @@ class ShipmentManagementTest extends TestCase
 
         $this->change($shipment, ['delivered_date' => null, 'reason' => 'Wrong container'], $admin);
         $this->assertSame(['DISPATCHED', 'DISCHARGED', 'DISCHARGED'], $this->statuses($shipment));
+    }
+
+    public function test_a_container_is_at_the_port_of_origin_only_after_it_is_dispatched()
+    {
+        $shipment = $this->createTrip([[$this->item(10), 10]]);
+        $name = fn (): ?string => $shipment->fresh()->overallStatus?->name;
+
+        // The dates of the vessel do not move the container.
+        $this->change($shipment, ['etd' => '2026-12-27', 'eta_port' => '2026-12-30', 'latest_etd' => '2026-12-28', 'latest_eta_port' => '2026-12-31']);
+        $this->assertSame('BOOKED', $name());
+
+        $this->change($shipment, ['date_dispatched' => '2026-12-24']);
+        $this->assertSame('AT PORT OF ORIGIN', $name());
+
+        $this->change($shipment, ['date_dispatched' => null]);
+        $this->assertSame('FOR DISPATCH', $name());
     }
 
     #[TestWith([['atd' => '2026-12-05'], 'atd', 'Enter the date dispatched first.', []])]

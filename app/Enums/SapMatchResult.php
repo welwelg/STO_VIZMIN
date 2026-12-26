@@ -9,7 +9,6 @@ namespace App\Enums;
 enum SapMatchResult: string
 {
     case Matched = 'MATCHED';
-    case ToFollowResolved = 'TO_FOLLOW_RESOLVED';
     case MultipleMatch = 'MULTIPLE_MATCH';
     case Conflict = 'CONFLICT';
     case NoChange = 'NO_CHANGE';
@@ -19,7 +18,6 @@ enum SapMatchResult: string
     {
         return match ($this) {
             self::Matched => 'Matched',
-            self::ToFollowResolved => 'DR found',
             self::MultipleMatch => 'Several matches',
             self::Conflict => 'Conflict',
             self::NoChange => 'No change',
@@ -34,7 +32,7 @@ enum SapMatchResult: string
      */
     public static function clear(): array
     {
-        return [self::Matched, self::ToFollowResolved, self::Conflict];
+        return [self::Matched, self::Conflict];
     }
 
     /**

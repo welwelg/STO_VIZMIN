@@ -2,7 +2,7 @@
 
 What is already built, what is missing, and what to fix. The rules are in [sto-vizmin-workflow.md](sto-vizmin-workflow.md) and the steps are in [implementation-prompts.md](implementation-prompts.md).
 
-Last audit: December 25, 2026, with the go-live check of phase 9B.
+Last audit: December 26, 2026. The workflow was compared with the code again.
 
 ## How to update
 
@@ -71,7 +71,7 @@ All three were fixed in phase 9B.
 - [x] Shipment modes: Door to Door, Door to Pier, Pier to Door and Pier to Pier. An existing database needs `php artisan migrate`
 - [x] Records in use cannot be deleted, only deactivated
 - [x] Built-in statuses can be renamed and moved, but not deleted
-- [ ] Encode the real truckers. The list is still empty
+- [ ] Encode the real truckers. The development database has 7. Check that the list is complete, and add them on the real server too, because a new system starts without truckers
 
 ### Phase 3: STOs, DRs and items (done)
 
@@ -91,7 +91,7 @@ All three were fixed in phase 9B.
 - [x] Timeline and change history on each trip
 - [x] The container page has its progress across the top, its STOs with their dates on the left, and the truck and vessel on the right
 - [x] If two people edit the same trip, the second save is stopped
-- [ ] Upcoming, active or closed on monitoring periods, as in section 8 of the workflow
+- [x] Months are upcoming, active or closed. Monitoring closes and reopens a month by choice, and a closed one keeps its trips and quantities
 - [x] Warning on containers with the same CV Ref. in one month, until someone reviews and approves it
 - [x] A ship in the list that moves from the port of origin to the destination, by status
 - [x] The DR beside each STO in the list, "to follow" when it has none yet
@@ -107,6 +107,7 @@ All three were fixed in phase 9B.
 - [x] Changes wait for Save changes, which saves all of them or none
 - [x] Changing the trucker, status, schedule or date dispatched of a selected trip changes all the selected ones
 - [x] Select several trips, or all on the page, and update them in one save
+- [x] The same month as STO monitoring. After closing a month, both open with the next one, and a new replen goes there
 - [x] Lists of trips to dispatch, late trips and trips without a schedule
 - [x] Dispatched trips by the day they left, with a tracking date
 - [x] Cards with the trips and quantity at each status at warehouse, by source plant
@@ -119,7 +120,7 @@ All three were fixed in phase 9B.
 - [x] Pier and overall status follow the dates
 - [x] A saved branch date is corrected with a reason, by its own branch or an admin
 
-NEW, FOR BOOKING and AT ORIGIN PORT exist as overall statuses, but the system never sets them. A new trip starts at BOOKED, even without a shipping line or vessel. See [To confirm](#to-confirm).
+A trip starts at BOOKED, even without a shipping line or vessel. It is AT PORT OF ORIGIN from the date dispatched until the ATD, whatever its ETD and ETA are. An STO that is not in a container yet is NEW on the STOs page. FOR BOOKING and DISPATCHED are in the list, but they are never set. DISPATCHED is shown as the status at warehouse. An existing database needs `php artisan migrate`.
 
 ### Phase 6B: branch arrivals and live updates (done)
 
@@ -132,14 +133,14 @@ NEW, FOR BOOKING and AT ORIGIN PORT exist as overall statuses, but the system ne
 - [x] Private channels per branch. A message carries only the trip number
 - [x] A page where someone is typing is not reloaded. It says that the trip changed
 - [x] Saving still works when Reverb is down, and pages catch up when it is back
-
-Live updates are sent when the details or dates of a trip change. Loading items, adding a container and deleting one still need a refresh on other screens.
+- [x] Adding a container, changing its load and deleting it are sent too. A replen import sends one message for each branch
+- [ ] Try the message on an open container that someone else deletes, in a browser
 
 On the real server, `php artisan reverb:start` must always run, next to the web server and the queue worker. It needs its own `REVERB_` settings, and the assets must be built after these are set.
 
 ### Phase 7A: SAP upload and matching (partial)
 
-Everything is built, but without a real SAP file. It becomes done when the results of a real file are checked.
+Everything was built without a real SAP file. On December 26, 2026, two SAP exports were uploaded, the larger one with 183 rows. It becomes done when their results are compared with the VLOOKUP.
 
 - [x] Upload an .xlsx file of up to 10 MB. It records who uploaded it and when, and needs `sap.import` and `branches.view_all`
 - [x] The queue reads the file. The page shows the progress and any failure
@@ -149,25 +150,30 @@ Everything is built, but without a real SAP file. It becomes done when the resul
 - [x] A CV that is already on another open trip is marked, so the user decides
 - [x] The same file twice is compared again, not added twice
 - [x] Comparing changes nothing in the STOs and containers. Only phase 7B saves
-- [ ] Try a real SAP file, and compare 10 rows with the VLOOKUP
+- [x] A SAP export is read. Its CV column, “Cont. Van/ Plate No.”, was chosen once and is remembered
+- [ ] Compare 10 rows of it with the VLOOKUP
+- [x] “Shipment Doc” is read as the SD Ref. of the first leg. The one of the second leg is only entered by hand
+- [ ] Upload a new export to fill in the first leg SD Ref. of the containers. An upload that already saved rows cannot change its columns
 
 The queue worker must run. `composer dev` starts it. On the real server, `php artisan queue:work` must always run.
 
 ### Phase 7B: SAP preview and confirm (partial)
 
-Everything is built, but without a real SAP file. It becomes done together with phase 7A.
+It becomes done together with phase 7A.
 
 - [x] The preview filters the rows by result, and by what is left to do, 50 on a page
 - [x] One button saves all clear matches in the queue, with the progress on the page
-- [x] Unclear rows are decided one by one: the quantity per container, the DR, and same trip or new trip. Nothing is chosen beforehand
-- [x] The CV Ref., SD Ref. and DR numbers are saved with the timeline of the container and the change history
-- [x] SAP always wins over a different saved CV Ref. or SD Ref. The page says how many values are replaced, and the timeline keeps the old one
+- [x] Unclear rows are decided one by one: the quantity per container, and same trip or new trip. Nothing is chosen beforehand
+- [x] The CV Ref. and first leg SD Ref. are saved with the timeline of the container and the change history
+- [x] A DR # is never filled in from SAP. A DR to follow is entered by hand, and does not stop the CV Ref.
+- [x] SAP always wins over a different saved CV Ref. or first leg SD Ref. The page says how many values are replaced, and the timeline keeps the old one
 - [x] A row is compared again right before saving. If something changed after the preview, it is shown again first
 - [x] Confirming or deciding twice saves once
 - [x] Quantities and splits use the actions of phase 4
 - [x] Past uploads are listed with the user, the time and the counts
 - [x] Needs `shipments.manage` and `stos.manage` too, because it changes trips and STOs
-- [ ] Try a real SAP file, from upload to saved containers
+- [x] A SAP export was tried from upload to saved containers: 21 rows of the two files were saved. All were clear matches
+- [ ] Decide an unclear row of a real file. The two files had none
 - [ ] Two people confirming at the same time on MySQL. The tests use SQLite and one request after the other
 
 ### Phase 8A: dashboard (partial)
@@ -240,25 +246,23 @@ An existing database needs `php artisan migrate`. It adds the new permission to 
 
 Still different from the workflow:
 
-- Months have no upcoming, active or closed status yet.
-- NEW, FOR BOOKING and AT ORIGIN PORT are never set.
-- Adding, loading and deleting a container still need a refresh on other screens.
+- Nothing known now.
 
 ## To confirm
 
 These are new questions from the audit. The older ones are in section 11 of the workflow.
 
 - [ ] Is a container with a dispatch schedule, but not yet ONSITE, still newly booked in the monthly report? The dashboard assumes yes. The replen file gives most containers a schedule.
-- [ ] Should a trip without a shipping line and vessel be FOR BOOKING instead of BOOKED?
-- [ ] Is AT ORIGIN PORT still needed? A dispatched trip stays at DISPATCHED until it has an ATD.
+- [x] Should a trip without a shipping line and vessel be FOR BOOKING instead of BOOKED? No, it stays BOOKED.
+- [x] Are NEW and AT PORT OF ORIGIN still needed? Yes. A container must be dispatched first, and the ETD and ETA do not matter.
 - [ ] Should Planners upload the replen file themselves? They cannot now, because it needs `shipments.manage`.
-- [ ] Do Weeks Cover and STR Ref. belong to the item? The replen file gives them per item, but the workflow puts them on the STO.
+- [ ] Do Weeks Cover and STR Ref. belong to the item? The replen file gives them per item. The system keeps both, and the item wins over the STO in the full table.
 
-## Checks on December 25, 2026
+## Checks on December 26, 2026
 
 | Check                              | Result     |
 | ---------------------------------- | ---------- |
-| Tests                              | 432 passed |
+| Tests                              | 488 passed |
 | PHPStan                            | No errors  |
 | TypeScript (`npm run types:check`) | No errors  |
 | `npm run check`                    | No errors  |
@@ -277,19 +281,29 @@ Phase 9A was tried on a separate copy of the MySQL database with 132 made-up con
 
 Phase 9B was tried in Chrome with the production build as Monitoring, Admin and Cebu, on a phone size and in dark mode. Two people saving the same container at the same time was tried on MySQL: the second one is stopped.
 
-Not checked: a real SAP file; the real old Excel files; two people confirming the same SAP file at the same time; and anything on Laravel Cloud, such as HTTPS, email, the bucket, the queue and Reverb.
+Closing a month, NEW and the two SD Refs. were tried in Chrome as Monitoring on a separate database, also on a phone size.
+
+PHPStan must run from a folder path with a capital drive letter, `C:\`. With `c:\` it reports `env()` errors in `config/` that are not real.
+
+Not checked: the SAP results against the VLOOKUP; the real old Excel files; two people confirming the same SAP file at the same time; and anything on Laravel Cloud, such as HTTPS, email, the bucket, the queue and Reverb.
 
 ## Change log
 
-| Date         | Change                                                                                                 |
-| ------------ | ------------------------------------------------------------------------------------------------------ |
-| Dec 25, 2026 | First audit. Phases 1 to 6A done; 6B, 8A and 8B partial                                                |
-| Dec 25, 2026 | Phase 6B done: branch arrivals page and live updates                                                   |
-| Dec 25, 2026 | Phases 2 to 8B committed. Replen upload and other built rules added to the workflow                    |
-| Dec 25, 2026 | Phase 7A built: SAP upload and matching. Still needs a check with a real SAP file                      |
-| Dec 25, 2026 | Phase 7B built: SAP preview and confirm. Still needs a check with a real SAP file                      |
-| Dec 25, 2026 | Phase 8A: the dashboard numbers open the trips behind them                                             |
-| Dec 25, 2026 | Warning to review and approve the same CV on two containers of one month                               |
-| Dec 25, 2026 | Phase 8B: sorting, Excel export, and the full table opens with `reports.view`                          |
-| Dec 25, 2026 | Phase 9A built: import of the old Excel files. Still needs the real files                              |
-| Dec 25, 2026 | Phase 9B: go-live check. Delivered trips locked, branches correct their own dates, guide and checklist |
+| Date         | Change                                                                                                                    |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Dec 25, 2026 | First audit. Phases 1 to 6A done; 6B, 8A and 8B partial                                                                   |
+| Dec 25, 2026 | Phase 6B done: branch arrivals page and live updates                                                                      |
+| Dec 25, 2026 | Phases 2 to 8B committed. Replen upload and other built rules added to the workflow                                       |
+| Dec 25, 2026 | Phase 7A built: SAP upload and matching. Still needs a check with a real SAP file                                         |
+| Dec 25, 2026 | Phase 7B built: SAP preview and confirm. Still needs a check with a real SAP file                                         |
+| Dec 25, 2026 | Phase 8A: the dashboard numbers open the trips behind them                                                                |
+| Dec 25, 2026 | Warning to review and approve the same CV on two containers of one month                                                  |
+| Dec 25, 2026 | Phase 8B: sorting, Excel export, and the full table opens with `reports.view`                                             |
+| Dec 25, 2026 | Phase 9A built: import of the old Excel files. Still needs the real files                                                 |
+| Dec 25, 2026 | Phase 9B: go-live check. Delivered trips locked, branches correct their own dates, guide and checklist                    |
+| Dec 26, 2026 | Dispatch plan: Save changes, updates of several trips, dispatched days and cards by status. Shipment modes in Master data |
+| Dec 26, 2026 | Loading plans of the tollers. Destination, DR and vessel in the lists, and the ship that moves by status                  |
+| Dec 26, 2026 | SAP no longer fills in a DR #. A DR to follow is entered by hand                                                          |
+| Dec 26, 2026 | Second audit. Adding, loading and deleting a container update the other screens. SAP exports tried                        |
+| Dec 26, 2026 | Months can be closed and reopened. NEW and AT PORT OF ORIGIN are set. SAP fills in the SD Ref. of the first leg only      |
+| Dec 26, 2026 | The dispatch plan has a month filter and goes to the next month together with STO monitoring when a month is closed       |

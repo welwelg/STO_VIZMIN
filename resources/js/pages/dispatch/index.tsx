@@ -5,6 +5,7 @@ import { DispatchList } from '@/components/dispatch/dispatch-list';
 import { DispatchedDays } from '@/components/dispatch/dispatched-days';
 import { DispatchPrint } from '@/components/dispatch/dispatch-print';
 import { DispatchSummary } from '@/components/dispatch/dispatch-summary';
+import type { FilterOption } from '@/components/filter-select';
 import { FilterSelect } from '@/components/filter-select';
 import Heading from '@/components/heading';
 import { Pagination } from '@/components/pagination';
@@ -31,6 +32,9 @@ type Props = {
     counts: Record<string, number>;
     summary: Summary;
     filters: DispatchFilters;
+    /** Containers still to dispatch that are not in the chosen month. */
+    otherMonths: number;
+    months: FilterOption[];
     today: string;
     plants: Choice[];
     destinations: Choice[];
@@ -38,7 +42,14 @@ type Props = {
     dispatchedStatus: string;
 };
 
-const reloaded = ['trips', 'days', 'counts', 'summary', 'filters'];
+const reloaded = [
+    'trips',
+    'days',
+    'counts',
+    'summary',
+    'filters',
+    'otherMonths',
+];
 
 export default function DispatchIndex({
     trips,
@@ -46,13 +57,16 @@ export default function DispatchIndex({
     counts,
     summary,
     filters,
+    otherMonths,
+    months,
     today,
     plants,
     destinations,
     choices,
     dispatchedStatus,
 }: Props) {
-    const { date, tab, dispatched, plant, destination, status } = filters;
+    const { month, date, tab, dispatched, plant, destination, status } =
+        filters;
     const isDispatched = tab === 'dispatched';
     const list = trips ?? days;
     const statuses = choices.warehouse_status_id;
@@ -82,6 +96,12 @@ export default function DispatchIndex({
     ];
 
     const selects = [
+        {
+            id: 'month',
+            label: 'Month',
+            options: months,
+            value: month,
+        },
         {
             id: 'plant',
             label: 'Source plant',
@@ -149,7 +169,7 @@ export default function DispatchIndex({
 
                 <DispatchSummary summary={summary} />
 
-                <div className="grid items-end gap-3 @md:grid-cols-2 @5xl:grid-cols-[auto_repeat(3,minmax(0,14rem))]">
+                <div className="grid items-end gap-3 @md:grid-cols-2 @5xl:grid-cols-[max-content_repeat(4,minmax(0,1fr))]">
                     {isDispatched ? (
                         <DateFilter
                             key="dispatched"
@@ -185,6 +205,22 @@ export default function DispatchIndex({
                     url={(next) => urlFor({ tab: next, dispatched: '' })}
                     only={reloaded}
                 />
+
+                {otherMonths > 0 && !isDispatched && (
+                    <p className="text-sm text-muted-foreground">
+                        {otherMonths}{' '}
+                        {otherMonths === 1 ? 'container' : 'containers'} to
+                        dispatch in another month.{' '}
+                        <Link
+                            href={urlFor({ month: 'all' })}
+                            only={reloaded}
+                            preserveState
+                            className="font-medium text-foreground underline underline-offset-4"
+                        >
+                            Show all months
+                        </Link>
+                    </p>
+                )}
 
                 {isDispatched && trips && (
                     <div className="flex flex-wrap items-center gap-3">

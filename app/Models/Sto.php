@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Concerns\LimitedToBranch;
 use App\Concerns\RecordsHistory;
+use App\Enums\OverallStatusCode;
 use App\Enums\PermissionName;
 use Carbon\CarbonImmutable;
 use Database\Factories\StoFactory;
@@ -131,6 +132,22 @@ class Sto extends Model
     public function allocations(): Builder
     {
         return ShipmentAllocation::query()->whereRelation('item.dr', 'sto_id', $this->id);
+    }
+
+    /**
+     * Where the STO is: the overall status of each container it is in, or New
+     * when nothing is loaded yet. Needs the containers of the items to be loaded.
+     *
+     * @param  Collection<int, StoItem>  $items
+     * @return list<string>
+     */
+    public static function statusesOf(Collection $items): array
+    {
+        $statuses = $items->flatMap->allocations->map(fn (ShipmentAllocation $allocation) => $allocation->shipment?->overallStatus)->filter();
+
+        return array_values($statuses->isEmpty()
+            ? once(fn (): array => OverallStatus::query()->where('code', OverallStatusCode::New)->pluck('name')->all())
+            : $statuses->unique('id')->sortBy('sort_order')->pluck('name')->all());
     }
 
     /**

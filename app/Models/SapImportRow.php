@@ -20,13 +20,13 @@ use Illuminate\Support\Carbon;
  * @property string|null $dr_number
  * @property string|null $cv_ref
  * @property string|null $cv_ref_clean
- * @property string|null $sd_ref
+ * @property string|null $sd_ref Of the first leg, like those in the old and new values.
  * @property string|null $item_code
  * @property string|null $quantity
  * @property SapMatchResult $result
  * @property string|null $reason
- * @property array{cv_ref: string|null, sd_ref: string|null, dr_number: string|null} $old_values
- * @property array{cv_ref: string|null, sd_ref: string|null, dr_number: string|null} $new_values
+ * @property array{cv_ref: string|null, sd_ref: string|null} $old_values
+ * @property array{cv_ref: string|null, sd_ref: string|null} $new_values
  * @property bool $asks_trip Whether the user must say which trip it is, or that it is a new one.
  * @property int|null $sto_id
  * @property int|null $sto_dr_id
@@ -98,14 +98,6 @@ class SapImportRow extends Model
     public function needsDecision(): bool
     {
         return $this->decision === null && $this->result->hasChange() && ! $this->isClear();
-    }
-
-    /**
-     * A number SAP has for a DR to follow, while more than one could be meant.
-     */
-    public function asksDr(): bool
-    {
-        return $this->new_values['dr_number'] !== null && $this->sto_dr_id === null;
     }
 
     /**

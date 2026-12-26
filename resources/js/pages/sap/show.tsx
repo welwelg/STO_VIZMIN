@@ -189,7 +189,7 @@ export default function SapShow({
                         />
 
                         <nav aria-label="Rows by result">
-                            <ul className="grid grid-cols-2 gap-3 @xl:grid-cols-3 @4xl:grid-cols-6">
+                            <ul className="grid grid-cols-2 gap-3 @xl:grid-cols-3 @4xl:grid-cols-5">
                                 {counts.map(({ result, label, total }) => (
                                     <li key={result} className="grid">
                                         <Link

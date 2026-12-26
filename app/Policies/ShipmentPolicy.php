@@ -46,11 +46,13 @@ class ShipmentPolicy
     }
 
     /**
-     * Change what is loaded, or delete the trip.
+     * Change what is loaded, or delete the trip. Not in a closed month.
      */
     public function manage(User $user, Shipment $shipment): Response
     {
-        return $this->whenVisible($user, $shipment, $user->can(PermissionName::ManageShipments) && ! $shipment->isLockedFor($user));
+        return $this->whenVisible($user, $shipment, $user->can(PermissionName::ManageShipments)
+            && ! $shipment->isLockedFor($user)
+            && ! $shipment->isInClosedMonth());
     }
 
     /**

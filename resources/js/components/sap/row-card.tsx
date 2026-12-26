@@ -10,7 +10,6 @@ const variants: Record<
     'default' | 'secondary' | 'destructive' | 'outline'
 > = {
     MATCHED: 'default',
-    TO_FOLLOW_RESOLVED: 'default',
     MULTIPLE_MATCH: 'destructive',
     CONFLICT: 'destructive',
     NO_CHANGE: 'secondary',
@@ -19,8 +18,7 @@ const variants: Record<
 
 const valueLabels: [keyof SapValues, string][] = [
     ['cv_ref', 'CV Ref.'],
-    ['sd_ref', 'SD Ref.'],
-    ['dr_number', 'DR #'],
+    ['sd_ref', 'SD Ref. (1st leg)'],
 ];
 
 type Props = {
@@ -57,7 +55,6 @@ export function RowCard({ row, uploadId, canDecide }: Props) {
                                 `${row.new[name]} in SAP`
                             ) : (
                                 <Change
-                                    name={name}
                                     before={row.old[name]}
                                     after={row.new[name]}
                                 />
@@ -110,11 +107,9 @@ export function RowCard({ row, uploadId, canDecide }: Props) {
 }
 
 function Change({
-    name,
     before,
     after,
 }: {
-    name: keyof SapValues;
     before: string | null;
     after: string | null;
 }) {
@@ -125,9 +120,7 @@ function Change({
 
     return (
         <>
-            <span className="text-muted-foreground">
-                {before ?? (name === 'dr_number' ? 'To follow' : 'Blank')}
-            </span>
+            <span className="text-muted-foreground">{before ?? 'Blank'}</span>
             <span aria-hidden="true"> → </span>
             <span className="sr-only"> in the system, in SAP </span>
             <span className="font-medium">{after}</span>

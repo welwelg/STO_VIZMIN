@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Events\ShipmentChanged;
 use App\Models\Activity;
+use App\Models\MonitoringPeriod;
 use App\Models\Product;
 use App\Models\ReplenImport;
 use App\Models\Shipment;
@@ -18,6 +20,7 @@ use Database\Seeders\MasterDataSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
@@ -52,6 +55,27 @@ class ReplenImportTest extends TestCase
         $this->seed([BranchSeeder::class, MasterDataSeeder::class, RolesAndPermissionsSeeder::class]);
         ShippingLine::create(['name' => '2GO']);
         $this->actingAs(User::factory()->create()->assignRole('Monitoring'));
+    }
+
+    public function test_a_new_file_goes_to_the_next_month_after_closing()
+    {
+        $replen = $this->upload([$this->row(['item' => '9FSE56117', 'quantity' => 54, 'sto' => 4700423678, 'dr' => 82551768, 'cv' => 1])]);
+        $month = $this->get(route('replens.show', $replen))->assertOk()->inertiaProps('month');
+        MonitoringPeriod::forMonth($month)->forceFill(['closed_at' => now()])->save();
+
+        $page = $this->get(route('replens.show', $replen))->assertOk();
+        $next = $page->inertiaProps('month');
+        $this->assertGreaterThan($month, $next);
+        $this->assertNotContains($month, array_column($page->inertiaProps('months'), 'value'));
+
+        $this->post(route('replens.import', $replen), ['month' => $month])->assertSessionHasErrors('month');
+        $this->assertSame([0, 0, null], [Sto::count(), Shipment::count(), $replen->fresh()->imported_at]);
+
+        // The next month takes it, and both pages open with its container.
+        $this->post(route('replens.import', $replen), ['month' => $next])->assertSessionHasNoErrors();
+        $id = Shipment::query()->sole()->id;
+        $this->assertSame([$id], array_column($this->get(route('shipments.index'))->inertiaProps('shipments.data'), 'id'));
+        $this->assertSame([$id], array_column($this->get(route('dispatch.index'))->inertiaProps('trips.data'), 'id'));
     }
 
     public function test_each_cv_cell_becomes_one_container_without_a_cv_number()
@@ -97,6 +121,24 @@ class ReplenImportTest extends TestCase
         $this->assertSame('Name in the system', Product::where('item_code', '9FSE56117')->sole()->description);
         $this->assertSame([3, 3], [$replen->fresh()->stos_added, $replen->fresh()->containers_added]);
         $this->assertTrue(Activity::query()->where('subject_label', '4700423683')->where('causer_id', auth()->id())->exists());
+    }
+
+    public function test_an_import_sends_one_message_for_each_branch()
+    {
+        $replen = $this->upload([
+            $this->row(['sto' => 4700000001, 'dr' => 80000001, 'cv' => 1]),
+            $this->row(['sto' => 4700000002, 'dr' => 80000002, 'cv' => 1]),
+            $this->row(['sto' => 4700000003, 'dr' => 80000003, 'cv' => 1, 'destination' => 'ILOILO']),
+        ]);
+        Event::fake([ShipmentChanged::class]);
+
+        $this->post(route('replens.import', $replen), ['month' => '2026-09'])->assertSessionHasNoErrors();
+
+        $this->assertSame(
+            Shipment::query()->orderBy('id')->get()->groupBy('branch_id')->map(fn ($trips): array => ['ids' => $trips->modelKeys()])->values()->all(),
+            Event::dispatched(ShipmentChanged::class)->flatten(1)->map->broadcastWith()->all(),
+        );
+        Event::assertDispatchedTimes(ShipmentChanged::class, 2);
     }
 
     public function test_the_containers_are_booked_on_the_day_of_the_upload_and_wait_on_the_dispatch_plan()

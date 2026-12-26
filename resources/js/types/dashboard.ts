@@ -18,6 +18,8 @@ export type TripCount = {
 export type MonthlyReport = {
     /** Such as 2026-12. */
     month: string;
+    /** Its number of trips and quantity stay the same. */
+    isClosed: boolean;
     months: { value: string; label: string }[];
     plants: {
         id: number;

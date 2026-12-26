@@ -11,8 +11,8 @@ use App\Models\WarehouseStatus;
 class ListShipmentChoices
 {
     /**
-     * The options of every select field of a trip. A trip can move to any month
-     * in use, or to the next one.
+     * The options of every select field of a trip. A trip can move to any open
+     * month in use, or to the next one.
      *
      * @return array<string, list<array{value: string, label: string, active: bool}>>
      */
@@ -21,7 +21,7 @@ class ListShipmentChoices
         return [
             'month' => array_map(
                 fn (array $month): array => [...$month, 'active' => true],
-                MonitoringPeriod::options([now()->startOfMonth()->addMonth()->format('Y-m')]),
+                MonitoringPeriod::openOptions([now()->startOfMonth()->addMonth()->format('Y-m')]),
             ),
             'shipping_line_id' => ShippingLine::choices(ShippingLine::query()),
             'trucker_id' => Trucker::choices(Trucker::query()),

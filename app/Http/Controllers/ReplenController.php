@@ -83,6 +83,8 @@ class ReplenController extends Controller
             ?: array_filter(array_column(array_column($plan['containers'], 'details'), 'booking_date'));
         $month = substr((string) max(['', ...$dates]), 0, 7) ?: now()->format('Y-m');
 
+        $months = MonitoringPeriod::openOptions([$month, now()->startOfMonth()->addMonth()->format('Y-m')]);
+
         return Inertia::render('replens/show', [
             'replen' => ['id' => $replen->id, 'fileName' => $replen->file_name, 'sheets' => $plan['sheets'], 'bookingDate' => $replen->created_at?->format('M j, Y')],
             'errorNotes' => $plan['errors'],
@@ -96,8 +98,9 @@ class ReplenController extends Controller
             ],
             'containers' => $this->containers($plan),
             'waiting' => $plan['waiting'] === [] ? null : $this->group($plan['waiting'], $plan),
-            'month' => $month,
-            'months' => MonitoringPeriod::options([$month, now()->startOfMonth()->addMonth()->format('Y-m')]),
+            // A new file goes to the next month when its own is closed.
+            'month' => in_array($month, array_column($months, 'value'), true) ? $month : MonitoringPeriod::working(),
+            'months' => $months,
         ]);
     }
 

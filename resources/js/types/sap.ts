@@ -8,7 +8,6 @@ export type SapImportStatus =
 
 export type SapMatchResult =
     | 'MATCHED'
-    | 'TO_FOLLOW_RESOLVED'
     | 'MULTIPLE_MATCH'
     | 'CONFLICT'
     | 'NO_CHANGE'
@@ -17,7 +16,6 @@ export type SapMatchResult =
 export type SapValues = {
     cv_ref: string | null;
     sd_ref: string | null;
-    dr_number: string | null;
 };
 
 export type SapTrip = { id: number; month: string | null };

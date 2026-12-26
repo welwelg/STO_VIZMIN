@@ -3,10 +3,12 @@
 namespace App\Actions\Replens;
 
 use App\Actions\Shipments\LoadShipment;
+use App\Actions\Shipments\UpdateShipment;
 use App\Actions\Stos\SaveSto;
 use App\Enums\PermissionName;
 use App\Models\Product;
 use App\Models\ReplenImport;
+use App\Models\Shipment;
 use App\Models\Sto;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +30,7 @@ class ImportReplen
         private PlanReplen $planReplen,
         private SaveSto $saveSto,
         private LoadShipment $loadShipment,
+        private UpdateShipment $updateShipment,
     ) {}
 
     /**
@@ -56,9 +59,9 @@ class ImportReplen
             $this->addProducts($plan['newProducts']);
             $itemIds = $this->addStos($plan['stos'], $replen, $user);
 
-            foreach ($plan['containers'] as $container) {
-                $this->addContainer($container, $itemIds, $month, $replen, $user);
-            }
+            $this->updateShipment->announce(collect($plan['containers'])->map(
+                fn (array $container): Shipment => $this->addContainer($container, $itemIds, $month, $replen, $user),
+            ));
 
             $replen->forceFill([
                 'imported_at' => now(),
@@ -139,11 +142,11 @@ class ImportReplen
      * @param  PlannedContainer  $container
      * @param  array<int|string, int>  $itemIds
      */
-    private function addContainer(array $container, array $itemIds, string $month, ReplenImport $replen, User $user): void
+    private function addContainer(array $container, array $itemIds, string $month, ReplenImport $replen, User $user): Shipment
     {
         $requested = $container['requestedLine'];
 
-        $this->loadShipment->create([
+        return $this->loadShipment->create([
             'month' => $month,
             'shipping_line_id' => $container['shippingLineId'],
             'booking_date' => $replen->created_at?->toDateString(),

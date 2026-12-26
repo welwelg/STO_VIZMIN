@@ -173,7 +173,11 @@ class MoveLoad
 
             foreach ($exception->errors() as $key => $messages) {
                 $isItem = preg_match('/^loads\.(\d+)\.quantity$/', $key, $found) === 1;
-                $errors[$isItem ? "quantities.{$loads[(int) $found[1]]['item_id']}" : 'quantities'] = $messages;
+                $errors[match (true) {
+                    $isItem => "quantities.{$loads[(int) $found[1]]['item_id']}",
+                    $key === 'month' => 'month',
+                    default => 'quantities',
+                }] = $messages;
             }
 
             throw ValidationException::withMessages($errors);

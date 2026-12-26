@@ -46,7 +46,9 @@ class MasterDataSeeder extends Seeder
             if ($model->newQuery()->where('code', $code->value)->doesntExist()) {
                 $model->newInstance()->forceFill([
                     'code' => $code->value,
-                    'name' => str_replace('_', ' ', (string) $code->value),
+                    'name' => $code === OverallStatusCode::AtOriginPort
+                        ? 'AT PORT OF ORIGIN'
+                        : str_replace('_', ' ', (string) $code->value),
                     'sort_order' => (int) $model->newQuery()->max('sort_order') + 1,
                 ])->save();
             }

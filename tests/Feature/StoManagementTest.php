@@ -6,6 +6,7 @@ use App\Enums\DrStatus;
 use App\Models\Activity;
 use App\Models\Branch;
 use App\Models\Destination;
+use App\Models\OverallStatus;
 use App\Models\Product;
 use App\Models\Role;
 use App\Models\Shipment;
@@ -236,6 +237,29 @@ class StoManagementTest extends TestCase
         $this->assertSame(['STO-A'], $this->listed('DR-7'));
         $this->assertSame(['STO-B'], $this->listed('xyz'));
         $this->assertSame([], $this->listed('nothing'));
+    }
+
+    public function test_an_sto_is_new_until_it_is_in_a_container()
+    {
+        $this->seed(MasterDataSeeder::class);
+        $sto = $this->existingSto(quantities: [100, 50]);
+        $this->actingAs($this->planner);
+        $statuses = fn (): array => [
+            $this->get(route('stos.index'))->assertOk()->inertiaProps('stos.data.0.statuses'),
+            $this->get(route('stos.show', $sto))->assertOk()->inertiaProps('sto.statuses'),
+        ];
+
+        $this->assertSame([['NEW'], ['NEW']], $statuses());
+
+        foreach (['IN_TRANSIT', 'BOOKED', 'BOOKED'] as $code) {
+            ShipmentAllocation::factory()
+                ->for($sto->drs->first()->items->first(), 'item')
+                ->for(Shipment::factory()->create(['branch_id' => $this->cebu->branch_id, 'overall_status_id' => OverallStatus::where('code', $code)->sole()->id]))
+                ->create(['quantity' => 10]);
+        }
+
+        $names = OverallStatus::whereIn('code', ['BOOKED', 'IN_TRANSIT'])->orderBy('sort_order')->pluck('name')->all();
+        $this->assertSame([$names, $names], $statuses());
     }
 
     public function test_the_list_does_not_need_more_queries_for_more_rows()

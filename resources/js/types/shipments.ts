@@ -15,6 +15,17 @@ export type ShipmentSummary = {
     carriedFrom: string | null;
 };
 
+/** One month, and whether its trips and quantities can still change. */
+export type MonthPeriod = {
+    /** Such as 2026-12. */
+    month: string;
+    label: string;
+    status: string;
+    isClosed: boolean;
+    /** Whether this user may close or reopen it. */
+    canClose: boolean;
+};
+
 /** The other containers of the month with the same CV. */
 export type SameCv = {
     /** False after someone approved it. */

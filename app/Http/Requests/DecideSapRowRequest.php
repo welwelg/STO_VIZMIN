@@ -7,7 +7,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * Either the DR that gets the number, or the container with its quantities.
+ * The container that gets the CV Ref., with its quantities.
  * DecideSapRow checks that the choice is one the row really has.
  *
  * @phpstan-import-type SapChoice from DecideSapRow
@@ -26,15 +26,12 @@ class DecideSapRowRequest extends FormRequest
      */
     public function rules(): array
     {
-        $loads = $this->filled('choice');
-
         return [
             'token' => ['required', 'string', 'size:64'],
-            'dr_id' => ['nullable', 'integer'],
-            'choice' => ['required_without:dr_id', 'nullable', 'string', 'regex:/^(new|[1-9]\d{0,17})$/'],
+            'choice' => ['required', 'string', 'regex:/^(new|[1-9]\d{0,17})$/'],
             'month' => $this->input('choice') === DecideSapRow::NEW_TRIP ? ['required', 'date_format:Y-m'] : ['nullable'],
-            'quantities' => $loads ? ['required', 'array', 'max:500'] : ['nullable', 'array'],
-            'quantities.*' => $loads ? ['required', 'integer', 'min:0', 'max:99999999'] : ['nullable'],
+            'quantities' => ['required', 'array', 'max:500'],
+            'quantities.*' => ['required', 'integer', 'min:0', 'max:99999999'],
         ];
     }
 
@@ -44,7 +41,7 @@ class DecideSapRowRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'choice.required_without' => __('Choose one of these.'),
+            'choice.required' => __('Choose one of these.'),
             'month.required' => __('Choose the month.'),
             'quantities.required' => __('Enter the quantity of at least one item.'),
             'quantities.*.required' => __('Enter a quantity. Use 0 for an item that is not inside.'),
@@ -61,9 +58,8 @@ class DecideSapRowRequest extends FormRequest
         return [
             'token' => $this->validated('token'),
             'choice' => $this->validated('choice'),
-            'dr_id' => $this->filled('dr_id') ? $this->integer('dr_id') : null,
             'month' => (string) $this->validated('month'),
-            'quantities' => array_map(intval(...), $this->validated('quantities') ?? []),
+            'quantities' => array_map(intval(...), $this->validated('quantities')),
         ];
     }
 }

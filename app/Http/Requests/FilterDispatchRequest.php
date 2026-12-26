@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests;
 
+use App\Models\MonitoringPeriod;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class FilterDispatchRequest extends FormRequest
 {
@@ -15,6 +17,7 @@ class FilterDispatchRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'month' => ['nullable', Rule::when($this->input('month') !== FilterShipmentsRequest::ALL_MONTHS, ['date_format:Y-m'])],
             'date' => ['nullable', 'date_format:Y-m-d'],
             'tab' => ['nullable', 'in:waiting,late,unscheduled,dispatched'],
             'dispatched' => ['nullable', 'date_format:Y-m-d'],
@@ -28,13 +31,15 @@ class FilterDispatchRequest extends FormRequest
      * Every filter as text, blank when it is not used. The date is today by
      * default. The blank tab is the plan of the date, and without a date or tab
      * the page opens with every trip that did not leave yet. The dispatched tab
-     * has a date of its own, and lists the days without it.
+     * has a date of its own, and lists the days without it. The month is the same
+     * as on STO monitoring.
      *
-     * @return array{date: string, tab: string, dispatched: string, plant: string, destination: string, status: string}
+     * @return array{month: string, date: string, tab: string, dispatched: string, plant: string, destination: string, status: string}
      */
     public function filters(): array
     {
         return [
+            'month' => $this->validated('month') ?? MonitoringPeriod::working(),
             'date' => $this->validated('date') ?? today()->toDateString(),
             'tab' => $this->validated('tab') ?? ($this->validated('date') === null ? 'waiting' : ''),
             'dispatched' => (string) $this->validated('dispatched'),

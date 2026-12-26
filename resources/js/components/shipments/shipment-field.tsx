@@ -28,6 +28,7 @@ const configs = {
     vessel: { label: 'Vessel' },
     cv_ref: { label: 'CV Ref.' },
     booking_no: { label: 'Booking no.' },
+    first_leg_sd_ref: { label: 'SD Ref. (1st leg)' },
     sd_ref: { label: 'SD Ref. (2nd leg)' },
     shipment_mode_id: { label: 'Shipment mode' },
     etd: { label: 'ETD', type: 'date' },

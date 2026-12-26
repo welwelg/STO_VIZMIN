@@ -17,7 +17,7 @@ type Trip = {
     month: string | null;
     cvRef: string | null;
     sdRef: string | null;
-    /** It has another CV Ref. or SD Ref. now. */
+    /** It has another CV Ref. or SD Ref. of the first leg now. */
     replacesCv: boolean;
     replacesSd: boolean;
     otherStos: string[];
@@ -48,14 +48,6 @@ type Props = {
         /** Tells the server which version of everything the user looked at. */
         token: string;
     };
-    /** Only when the user must choose which DR gets the number. */
-    drs:
-        | {
-              id: number;
-              items: { code: string; quantity: number }[];
-              trips: number[];
-          }[]
-        | null;
     trips: Trip[];
     items: Item[];
     month: string;
@@ -67,9 +59,8 @@ const NEW_TRIP = 'new';
 const formatNumber = (value: number) => value.toLocaleString('en-US');
 
 export default function SapDecide(props: Props) {
-    const { upload, row, drs, trips, items, months } = props;
+    const { upload, row, trips, items, months } = props;
     const form = useForm({
-        dr_id: '',
         choice: '',
         month: props.month,
         quantities: Object.fromEntries(
@@ -86,13 +77,7 @@ export default function SapDecide(props: Props) {
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
-        form.transform(
-            ({ dr_id, ...data }) =>
-                ({
-                    token: row.token,
-                    ...(drs ? { dr_id } : data),
-                }) as never,
-        );
+        form.transform((data) => ({ token: row.token, ...data }) as never);
         form.submit(
             SapRowController.update({ sapImport: upload.id, row: row.id }),
             { preserveScroll: 'errors' },
@@ -126,86 +111,56 @@ export default function SapDecide(props: Props) {
                     <dl className="flex flex-wrap gap-x-6 gap-y-1">
                         <Detail label="CV Ref. in SAP" value={row.cvRef} />
                         <Detail
-                            label="SD Ref. in SAP"
+                            label="SD Ref. (1st leg) in SAP"
                             value={row.sdRef ?? 'Blank'}
                         />
                     </dl>
                 </section>
 
-                {drs ? (
-                    <Choices
-                        name="dr_id"
-                        legend={`Which DR to follow gets number ${row.dr}?`}
-                        error={errors.dr_id}
-                    >
-                        {drs.map((dr) => (
-                            <Choice
-                                key={dr.id}
-                                name="dr_id"
-                                value={String(dr.id)}
-                                chosen={form.data.dr_id}
-                                onChoose={(id) => form.setData('dr_id', id)}
-                                title={
-                                    dr.items
-                                        .map(
-                                            ({ code, quantity }) =>
-                                                `${code}, qty ${formatNumber(quantity)}`,
-                                        )
-                                        .join('; ') || 'No items'
-                                }
-                            >
-                                {dr.trips.length === 0
-                                    ? 'Not loaded yet'
-                                    : `In container ${dr.trips.join(', ')}`}
-                            </Choice>
-                        ))}
-                    </Choices>
-                ) : (
-                    <Choices
-                        name="choice"
-                        legend={`Which container is ${row.cvRef}?`}
-                        error={errors.choice}
-                    >
-                        {trips.map((trip) => (
-                            <Choice
-                                key={trip.id}
-                                name="choice"
-                                value={String(trip.id)}
-                                chosen={choice}
-                                onChoose={choose}
-                                title={`Container ${trip.id}, ${trip.month}`}
-                            >
-                                CV Ref. {trip.cvRef ?? 'blank'}, SD Ref.{' '}
-                                {trip.sdRef ?? 'blank'}
-                                {trip.otherStos.length > 0 &&
-                                    `. Also inside: STO ${trip.otherStos.join(', ')}`}
-                                {(trip.replacesCv || trip.replacesSd) && (
-                                    <strong className="block font-medium text-foreground">
-                                        {[
-                                            trip.replacesCv &&
-                                                `CV Ref. ${trip.cvRef} is replaced by ${row.cvRef}.`,
-                                            trip.replacesSd &&
-                                                `SD Ref. ${trip.sdRef} is replaced by ${row.sdRef}.`,
-                                        ]
-                                            .filter(Boolean)
-                                            .join(' ')}
-                                    </strong>
-                                )}
-                            </Choice>
-                        ))}
+                <Choices
+                    name="choice"
+                    legend={`Which container is ${row.cvRef}?`}
+                    error={errors.choice}
+                >
+                    {trips.map((trip) => (
                         <Choice
+                            key={trip.id}
                             name="choice"
-                            value={NEW_TRIP}
+                            value={String(trip.id)}
                             chosen={choice}
                             onChoose={choose}
-                            title="A new container"
+                            title={`Container ${trip.id}, ${trip.month}`}
                         >
-                            Adds a trip with this CV Ref.
+                            CV Ref. {trip.cvRef ?? 'blank'}, SD Ref. (1st leg){' '}
+                            {trip.sdRef ?? 'blank'}
+                            {trip.otherStos.length > 0 &&
+                                `. Also inside: STO ${trip.otherStos.join(', ')}`}
+                            {(trip.replacesCv || trip.replacesSd) && (
+                                <strong className="block font-medium text-foreground">
+                                    {[
+                                        trip.replacesCv &&
+                                            `CV Ref. ${trip.cvRef} is replaced by ${row.cvRef}.`,
+                                        trip.replacesSd &&
+                                            `SD Ref. (1st leg) ${trip.sdRef} is replaced by ${row.sdRef}.`,
+                                    ]
+                                        .filter(Boolean)
+                                        .join(' ')}
+                                </strong>
+                            )}
                         </Choice>
-                    </Choices>
-                )}
+                    ))}
+                    <Choice
+                        name="choice"
+                        value={NEW_TRIP}
+                        chosen={choice}
+                        onChoose={choose}
+                        title="A new container"
+                    >
+                        Adds a trip with this CV Ref.
+                    </Choice>
+                </Choices>
 
-                {!drs && choice === NEW_TRIP && (
+                {choice === NEW_TRIP && (
                     <div className="grid max-w-xs gap-2">
                         <Label htmlFor="month">Month in the report</Label>
                         <ChoiceSelect
@@ -229,7 +184,7 @@ export default function SapDecide(props: Props) {
                     </div>
                 )}
 
-                {!drs && choice !== '' && (
+                {choice !== '' && (
                     <Quantities
                         items={items}
                         target={choice}
@@ -248,10 +203,7 @@ export default function SapDecide(props: Props) {
                 <div className="flex flex-wrap gap-2">
                     <Button
                         type="submit"
-                        disabled={
-                            form.processing ||
-                            (drs ? form.data.dr_id === '' : choice === '')
-                        }
+                        disabled={form.processing || choice === ''}
                     >
                         {form.processing && <Spinner />}
                         Save

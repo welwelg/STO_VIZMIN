@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\TripFigure;
+use App\Models\MonitoringPeriod;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -46,7 +47,7 @@ class FilterShipmentsRequest extends FormRequest
 
     /**
      * Every filter as text, blank when it is not used. The month is the
-     * current one by default.
+     * one to work in by default.
      *
      * @return array{search: string, month: string, tab: string, destination: string, line: string, pier: string}
      */
@@ -54,7 +55,7 @@ class FilterShipmentsRequest extends FormRequest
     {
         return [
             'search' => trim((string) $this->validated('search')),
-            'month' => $this->validated('month') ?? now()->format('Y-m'),
+            'month' => $this->validated('month') ?? MonitoringPeriod::working(),
             'tab' => (string) $this->validated('tab'),
             'destination' => (string) $this->validated('destination'),
             'line' => (string) $this->validated('line'),
