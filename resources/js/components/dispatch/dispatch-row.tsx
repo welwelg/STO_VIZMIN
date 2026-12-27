@@ -30,7 +30,7 @@ export const rowFields: ShipmentFieldName[] = [
 
 /** The columns of the lines and of their titles, when the page is wide. */
 export const rowColumns =
-    'min-w-0 flex-1 items-center gap-x-2 @4xl:grid-cols-[minmax(0,1fr)_5.5rem_7rem_11rem_8.5rem_8.5rem] @5xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem_8rem_11rem_8.5rem_8.5rem]';
+    'min-w-0 flex-1 items-center gap-x-2 @4xl:grid-cols-[minmax(0,1fr)_5.5rem_7rem_11rem_8.5rem_8.5rem] @5xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem_9rem_10rem_8.5rem_8.5rem] @7xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem_18rem_11rem_9rem_9rem]';
 
 /** The planned dates of the vessel, the latest ones first. */
 const plannedDates: ShipmentFieldName[][] = [
@@ -72,7 +72,7 @@ export function DispatchRow({
         <li className={cn(selected && 'bg-accent/50')}>
             <div className="flex items-start @4xl:items-center">
                 {canSelect && (
-                    <label className="flex shrink-0 cursor-pointer p-3">
+                    <label className="flex shrink-0 cursor-pointer p-3 pointer-coarse:p-3.5">
                         <Checkbox
                             aria-label={`Select ${name}`}
                             className="bg-background"

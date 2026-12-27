@@ -8,15 +8,26 @@ type Plant = Summary['plants'][number];
 
 /**
  * The containers of the filters by status at warehouse, with the quantity of
- * each plant. The tollers are one line.
+ * each plant. The tollers are one line. On a narrow page the plants stay closed,
+ * so that the containers below are not pushed off the screen.
  */
-export function DispatchSummary({ summary }: { summary: Summary }) {
+export function DispatchSummary({
+    id,
+    summary,
+    showPlants,
+}: {
+    id: string;
+    summary: Summary;
+    /** Opens the plants on a narrow page. A wide page always shows them. */
+    showPlants: boolean;
+}) {
     const cards = [{ ...summary, name: 'All containers' }, ...summary.statuses];
 
     return (
         <section
+            id={id}
             aria-label="Summary"
-            className="grid grid-cols-2 gap-3 @4xl:grid-cols-4"
+            className="grid grid-cols-2 gap-3 @2xl:grid-cols-4"
         >
             {cards.map(({ name, total, quantity, plants }) => {
                 const tollers = plants.filter(
@@ -26,18 +37,28 @@ export function DispatchSummary({ summary }: { summary: Summary }) {
                 return (
                     <div
                         key={name}
-                        className="relative flex min-w-0 flex-col gap-1 rounded-xl border bg-card p-3 @2xl:p-4"
+                        className="relative flex min-w-0 flex-col gap-1 rounded-xl border bg-card p-3 @4xl:p-4"
                     >
                         <h2 className="text-sm wrap-anywhere text-muted-foreground">
                             {name}
                         </h2>
-                        <p className="text-2xl font-semibold">
-                            {formatNumber(total)}
-                        </p>
-                        <p className="text-sm font-medium wrap-anywhere">
-                            total qty {formatNumber(quantity)}
-                        </p>
-                        <ul className="mt-1 border-t pt-1 text-xs @xs:text-sm">
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-2 @4xl:block @4xl:space-y-1">
+                            <p className="text-2xl font-semibold">
+                                {formatNumber(total)}
+                            </p>
+                            <p className="text-sm font-medium">
+                                <span className="sr-only @4xl:not-sr-only">
+                                    total{' '}
+                                </span>
+                                qty {formatNumber(quantity)}
+                            </p>
+                        </div>
+                        <ul
+                            className={cn(
+                                'mt-1 border-t pt-1 text-xs @xs:text-sm @4xl:block',
+                                !showPlants && 'hidden',
+                            )}
+                        >
                             {plants
                                 .filter(({ group }) => group !== 'toller')
                                 .map((plant) => (
@@ -95,7 +116,7 @@ function TollersLine({ tollers }: { tollers: Plant[] }) {
                 aria-expanded={open}
                 aria-controls={panelId}
                 onClick={() => setOpen(!open)}
-                className="flex w-full flex-wrap items-center justify-between gap-x-2 rounded-sm py-1 text-left hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                className="flex w-full flex-wrap items-center justify-between gap-x-2 rounded-sm py-1 text-left hover:underline focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
             >
                 <span className="flex items-center gap-1">
                     Tollers

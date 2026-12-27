@@ -28,7 +28,7 @@ export function CountTabs({ label, tabs, counts, current, url, only }: Props) {
                     preserveScroll
                     aria-current={tab.value === current ? 'page' : undefined}
                     className={cn(
-                        'rounded-md px-3 py-1.5 text-sm font-medium',
+                        'rounded-md px-3 py-1.5 text-sm font-medium pointer-coarse:py-3',
                         tab.value === current
                             ? 'bg-background shadow-sm'
                             : 'text-muted-foreground hover:text-foreground',
