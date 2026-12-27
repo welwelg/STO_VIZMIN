@@ -143,6 +143,8 @@ function ChoiceSelect({
         >
             <SelectTrigger
                 aria-label={label}
+                // A long name can be cut off in a narrow column.
+                title={choices.find((choice) => choice.value === value)?.label}
                 aria-invalid={invalid}
                 aria-describedby={errorId}
                 className={cn(

@@ -88,7 +88,7 @@ All STOs in one container must go to the same branch.
 
 **Dispatch plan of the day**
 
-1. Open **Dispatch plan**. The cards at the top show the containers and quantity at each status at warehouse: NEWLY BOOKED, ONSITE and DISPATCHED, with the quantity of each plant. Press **Tollers** to see Pet Plant, TFAC, Innopack and IPIC one by one. The cards follow the filters, but not the date.
+1. Open **Dispatch plan**. The cards at the top show the containers and quantity at each status at warehouse: NEWLY BOOKED, ONSITE and DISPATCHED, with the quantity of each plant. Press **Tollers** to see Pet Plant, TFAC, Innopack and IPIC one by one. On a phone or tablet, press **Show quantity by plant** first. The cards follow the filters, but not the date.
 2. **To dispatch** lists every container of the **Month** that did not leave yet, also those carried over. The page says when more are waiting in another month. For the plan of one day, choose the date.
 3. Fill in the plate # and trucker on the line of the container. Each STO # is shown with its DR #. Press the arrow at the end of the line for the call time, dispatch remarks, remarks, vessel, booking and other details.
 4. Set the status to **ONSITE** when the truck is at the warehouse.

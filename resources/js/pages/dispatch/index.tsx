@@ -1,5 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, Printer } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Printer } from 'lucide-react';
+import { useId, useState } from 'react';
 import { DateFilter } from '@/components/dispatch/date-filter';
 import { DispatchList } from '@/components/dispatch/dispatch-list';
 import { DispatchedDays } from '@/components/dispatch/dispatched-days';
@@ -13,6 +14,7 @@ import { CountTabs } from '@/components/shipments/count-tabs';
 import { LiveUpdates } from '@/components/shipments/live-updates';
 import { Button } from '@/components/ui/button';
 import { formatDay } from '@/lib/format-day';
+import { cn } from '@/lib/utils';
 import { index } from '@/routes/dispatch';
 import type {
     Choice,
@@ -65,6 +67,8 @@ export default function DispatchIndex({
     choices,
     dispatchedStatus,
 }: Props) {
+    const [showPlants, setShowPlants] = useState(false);
+    const summaryId = useId();
     const { month, date, tab, dispatched, plant, destination, status } =
         filters;
     const isDispatched = tab === 'dispatched';
@@ -155,21 +159,39 @@ export default function DispatchIndex({
                         title="Dispatch plan"
                         description="Trips by dispatch date, with the containers of each replen upload. A change here applies to every STO inside. Nothing is saved until you press Save changes."
                     />
-                    {trips && (
+                    <div className="flex flex-wrap gap-3">
+                        {trips && (
+                            <Button
+                                variant="outline"
+                                disabled={trips.data.length === 0}
+                                onClick={() => window.print()}
+                            >
+                                <Printer />
+                                Print
+                            </Button>
+                        )}
                         <Button
                             variant="outline"
-                            disabled={trips.data.length === 0}
-                            onClick={() => window.print()}
+                            aria-expanded={showPlants}
+                            aria-controls={summaryId}
+                            onClick={() => setShowPlants(!showPlants)}
+                            className="@4xl:hidden"
                         >
-                            <Printer />
-                            Print
+                            {showPlants ? 'Hide' : 'Show'} quantity by plant
+                            <ChevronDown
+                                className={cn(showPlants && 'rotate-180')}
+                            />
                         </Button>
-                    )}
+                    </div>
                 </div>
 
-                <DispatchSummary summary={summary} />
+                <DispatchSummary
+                    id={summaryId}
+                    summary={summary}
+                    showPlants={showPlants}
+                />
 
-                <div className="grid items-end gap-3 @md:grid-cols-2 @5xl:grid-cols-[max-content_repeat(4,minmax(0,1fr))]">
+                <div className="grid grid-cols-2 items-end gap-3 @2xl:grid-cols-4 @5xl:grid-cols-[max-content_repeat(4,minmax(0,1fr))]">
                     {isDispatched ? (
                         <DateFilter
                             key="dispatched"

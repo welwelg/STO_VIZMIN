@@ -228,7 +228,7 @@ export function DispatchList({
             <div className="rounded-xl border bg-card">
                 <div className="sticky top-0 z-10 flex min-h-11 items-center rounded-t-xl border-b bg-muted text-sm text-muted-foreground">
                     {selectable.length > 0 && (
-                        <label className="flex shrink-0 cursor-pointer items-center gap-3 p-3">
+                        <label className="flex shrink-0 cursor-pointer items-center gap-3 p-3 pointer-coarse:p-3.5">
                             <Checkbox
                                 aria-label="Select all"
                                 className="bg-background"
