@@ -3,11 +3,12 @@ import {
     fieldLabel,
     ShipmentField,
 } from '@/components/shipments/shipment-field';
-import { cn } from '@/lib/utils';
+import type { StepName } from '@/components/shipments/step-icons';
+import { StepIcon } from '@/components/shipments/step-icons';
 import type { Choice, ShipmentDetails } from '@/types';
 
 type Step = {
-    name: ShipmentFieldName;
+    name: StepName;
     label: string;
     /** The planned date to show under it. */
     planned?: ShipmentFieldName[];
@@ -41,16 +42,17 @@ export function ShipmentProgress({
     choices: Record<string, Choice[]>;
 }) {
     return (
-        <section className="grid gap-3 rounded-xl border bg-card p-4">
+        <section className="grid gap-3 rounded-xl border bg-card p-4 @min-[60rem]:gap-1.5">
             <div className="flex flex-wrap items-baseline gap-x-3">
                 <h3 className="font-semibold">Shipment progress</h3>
                 <p className="text-sm text-muted-foreground">
                     One date applies to every STO in this container.
                 </p>
             </div>
-            {/* From top to bottom on a narrow page, from left to right on a
-                wide one. There the steps share their rows, so the dates align. */}
-            <ol className="@min-[60rem]:grid @min-[60rem]:grid-cols-6 @min-[60rem]:grid-rows-[auto_auto_auto] @min-[60rem]:gap-x-3">
+            {/* The icons are always one line from left to right. On a wide page
+                each date is under its icon. On a narrow one the dates do not fit
+                there, so they follow in rows of two or three. */}
+            <ol className="grid grid-cols-6 gap-x-2 @min-[60rem]:grid-rows-[auto_auto_auto] @min-[60rem]:gap-x-3">
                 {steps.map(
                     ({ name, label, planned = [], plannedLabel }, position) => {
                         // A container in the system is always booked.
@@ -64,22 +66,21 @@ export function ShipmentProgress({
                         return (
                             <li
                                 key={name}
-                                className="group grid min-w-0 grid-cols-[1rem_minmax(0,1fr)] gap-x-3 @min-[60rem]:row-span-3 @min-[60rem]:grid-cols-1 @min-[60rem]:grid-rows-subgrid @min-[60rem]:gap-y-1.5"
+                                className="group contents min-w-0 @min-[60rem]:row-span-3 @min-[60rem]:grid @min-[60rem]:grid-rows-subgrid @min-[60rem]:gap-y-1.5"
                             >
                                 <div
                                     aria-hidden="true"
-                                    className="flex flex-col items-center @min-[60rem]:flex-row"
+                                    className="row-start-1 flex min-w-0 items-center gap-1 @md:gap-2"
                                 >
-                                    <span
-                                        className={cn(
-                                            'mt-2.5 size-4 shrink-0 rounded-full border-3 @min-[60rem]:mt-0',
-                                            done && 'border-vessel bg-vessel',
-                                        )}
+                                    <StepIcon
+                                        step={name}
+                                        done={done}
+                                        className="h-5 @md:h-7"
                                     />
-                                    <span className="w-0.5 grow bg-border group-last:hidden @min-[60rem]:-mr-3 @min-[60rem]:h-0.5 @min-[60rem]:w-auto" />
+                                    <span className="-mr-1 h-0.5 grow bg-border group-last:hidden @md:mr-0 @min-[60rem]:-mr-1" />
                                 </div>
-                                <div className="grid min-w-0 gap-x-3 pb-3 @md:grid-cols-[minmax(0,1fr)_12rem] @min-[60rem]:row-span-2 @min-[60rem]:grid-cols-1 @min-[60rem]:grid-rows-subgrid @min-[60rem]:pb-0">
-                                    <div className="py-1.5 text-sm @min-[60rem]:py-0">
+                                <div className="col-span-3 row-span-2 grid min-w-0 grid-rows-subgrid items-start gap-y-1.5 pt-3 @md:col-span-2 @min-[60rem]:col-span-1 @min-[60rem]:p-0">
+                                    <div className="text-sm">
                                         <p className="font-medium">
                                             {label}
                                             <span className="sr-only">
@@ -87,10 +88,12 @@ export function ShipmentProgress({
                                             </span>
                                         </p>
                                         {plan && (
-                                            <p className="text-muted-foreground">
+                                            <p className="text-xs text-muted-foreground @min-[60rem]:text-sm">
                                                 {plannedLabel ??
                                                     fieldLabel(plan)}{' '}
-                                                {shipment.fields[plan].text}
+                                                <span className="whitespace-nowrap">
+                                                    {shipment.fields[plan].text}
+                                                </span>
                                             </p>
                                         )}
                                     </div>
