@@ -319,3 +319,5 @@ Not checked: the SAP results against the VLOOKUP; the real old Excel files; two 
 | Dec 28, 2026 | The dispatch plan has a search. A dispatched day opens in the list, with the other days still there                       |
 | Dec 28, 2026 | Searches, the full table, dashboard and history made faster, tried with 24,800 containers of ten years                    |
 | Dec 28, 2026 | A page that takes long to open shows grey shapes of it while it loads. So does a dispatched day                           |
+| Dec 28, 2026 | The Excel file of the dashboard has the layout and colors of the monthly Excel file of the team                           |
+| Dec 28, 2026 | The dispatch plan is exported as the loading plan file: one for Kalawaan and Marilao, one for each toller                 |

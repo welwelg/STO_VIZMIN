@@ -44,7 +44,7 @@ Press the **moon** or **sun** at the top right. This browser remembers your choi
 
 1. Open **Dashboard** and choose the month.
 2. Press a number to see the containers behind it.
-3. Press **Export to Excel** for the monthly report.
+3. Press **Export to Excel** for the monthly report. The file has the same layout as your monthly Excel file.
 4. For all the columns of the Excel file, open **STO monitoring**, then **Full table**. Its **Export to Excel** uses the filters on the screen. A large file takes about a minute.
 
 Without **STO monitoring** in your menu, open **Full table** from the menu instead.
@@ -108,6 +108,7 @@ All STOs in one container must go to the same branch.
 8. Check **Late** and **No schedule yet** every day.
 9. To find a container, type its STO #, DR #, CV Ref. or item code in the search beside the lists. If it is in another list, the page says which one. **Search all months** looks in the other months too.
 10. Press **Print** for a paper copy.
+11. Press **Export loading plan** for the Excel file of the list on the screen. Kalawaan and Marilao are in one file, and each toller has its own. Choose which one if the page asks. For a day that already left, open the day in **Dispatched** first. Save your changes before you export.
 
 **Track what was dispatched**
 

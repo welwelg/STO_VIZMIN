@@ -6,6 +6,7 @@ import { DispatchList } from '@/components/dispatch/dispatch-list';
 import { DispatchedDays } from '@/components/dispatch/dispatched-days';
 import { DispatchPrint } from '@/components/dispatch/dispatch-print';
 import { DispatchSummary } from '@/components/dispatch/dispatch-summary';
+import { LoadingPlanExport } from '@/components/dispatch/loading-plan-export';
 import type { FilterOption } from '@/components/filter-select';
 import { FilterSelect } from '@/components/filter-select';
 import Heading from '@/components/heading';
@@ -17,13 +18,14 @@ import { LiveUpdates } from '@/components/shipments/live-updates';
 import { Button } from '@/components/ui/button';
 import { formatDay } from '@/lib/format-day';
 import { cn } from '@/lib/utils';
-import { index } from '@/routes/dispatch';
+import { index, loadingPlan } from '@/routes/dispatch';
 import type {
     Choice,
     DispatchedDay,
     DispatchFilters,
     DispatchSummary as Summary,
     DispatchTrip,
+    LoadingPlan,
     Paginated,
 } from '@/types';
 
@@ -36,6 +38,8 @@ type Props = {
     counts: Record<string, number>;
     summary: Summary;
     filters: DispatchFilters;
+    /** The Excel files of the list. Null when the user may not export. */
+    loadingPlans: LoadingPlan[] | null;
     /** Containers still to dispatch that are not in the chosen month. */
     otherMonths: number;
     months: FilterOption[];
@@ -54,6 +58,7 @@ const reloaded = [
     'counts',
     'summary',
     'filters',
+    'loadingPlans',
     'otherMonths',
     'months',
     'closedMonth',
@@ -65,6 +70,7 @@ export default function DispatchIndex({
     counts,
     summary,
     filters,
+    loadingPlans,
     otherMonths,
     months,
     closedMonth,
@@ -82,14 +88,14 @@ export default function DispatchIndex({
     const list = trips ?? days;
     const statuses = choices.warehouse_status_id;
 
-    const urlFor = (change: Partial<DispatchFilters>) =>
-        index.url({
-            query: Object.fromEntries(
-                Object.entries({ ...filters, ...change }).filter(
-                    ([, value]) => value !== '',
-                ),
+    const queryFor = (change: Partial<DispatchFilters>) =>
+        Object.fromEntries(
+            Object.entries({ ...filters, ...change }).filter(
+                ([, value]) => value !== '',
             ),
-        });
+        );
+    const urlFor = (change: Partial<DispatchFilters>) =>
+        index.url({ query: queryFor(change) });
 
     const visit = (change: Partial<DispatchFilters>) =>
         router.get(
@@ -187,6 +193,16 @@ export default function DispatchIndex({
                         description="Trips by dispatch date, with the containers of each replen upload. A change here applies to every STO inside. Nothing is saved until you press Save changes."
                     />
                     <div className="flex flex-wrap gap-3">
+                        {trips && loadingPlans && (
+                            <LoadingPlanExport
+                                plans={loadingPlans}
+                                url={(plan) =>
+                                    loadingPlan.url({
+                                        query: { ...queryFor({}), plan },
+                                    })
+                                }
+                            />
+                        )}
                         {trips && (
                             <Button
                                 variant="outline"

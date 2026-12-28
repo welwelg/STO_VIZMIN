@@ -38,6 +38,20 @@ class SourcePlant extends MasterRecord
         return $this->code === null ? $this->name : "{$this->name} ({$this->code})";
     }
 
+    /**
+     * What the team calls it in the name of a file, such as "PTC".
+     */
+    public function fileName(): string
+    {
+        foreach (self::FILE_NAMES as $fileName => $names) {
+            if (in_array($this->code, $names, true) || in_array($this->name, $names, true)) {
+                return $fileName;
+            }
+        }
+
+        return $this->name;
+    }
+
     protected function casts(): array
     {
         return [...parent::casts(), 'plant_group' => PlantGroup::class];

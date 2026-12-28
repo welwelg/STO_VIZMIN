@@ -34,6 +34,15 @@ export type DispatchSummary = DispatchTotals & {
 /** The number of containers, such as those of one source plant. */
 export type NamedTotal = { name: string; total: number };
 
+/** One Excel file with containers of the list. */
+export type LoadingPlan = {
+    /** Which plants are in it. */
+    key: string;
+    name: string;
+    /** The number of containers. */
+    trips: number;
+};
+
 export type DispatchedDay = {
     date: string;
     trips: number;

@@ -307,7 +307,7 @@ The full table is read-only. It has one row for each item loaded on a trip, plus
 - **Remarks:** the last column, after the 35. It has the remarks of the container on each of its rows, such as late loading, vessel down, truck breakdown and co-load. Only users with `remarks.view` have it.
 - **Export:** writes the filtered and sorted rows with all the columns the user may see, even when the screen shows fewer. Dates are real Excel dates. STO #, DR # and CV Ref. are text.
 - **Large files:** up to 1,000 rows download at once. More rows are prepared in the background, up to 20,000 in one file. Each user has one prepared file, which only they can download, for one day.
-- **Monthly report:** the dashboard has its own export with the same tables and totals.
+- **Monthly report:** the dashboard has its own export with the same tables and totals. It is one sheet in the layout and colors of the monthly Excel file: warehouse status on the left, vessel status on the right.
 
 ## 8. Database
 
@@ -532,6 +532,16 @@ The files of IPIC, TFAC, Innopack (MAIN-INNO) and Pet Plant (PTC), such as “ST
 - **Rows with only an item code**, such as the CV references below the table, are not added. The preview shows their rows. Enter the CV Ref. on the Dispatch plan.
 - **An unclear detail**, such as an unknown trucker, does not stop the import. The preview shows a warning.
 - **DISPATCHED** needs a date the file does not have, so the container starts as NEWLY BOOKED.
+
+### Export of a loading plan
+
+**Export loading plan** on the dispatch plan makes the same file from the list on the screen, with its tab, search and filters.
+
+- **One file for Kalawaan and Marilao**, such as “STO LOADING PLAN DECEMBER 26, 2026.xlsx”, and one for each toller, such as “STO LOADING PLAN DECEMBER 26, 2026 - IPIC.xlsx”. A co-load is in the file of the plant of its primary STO.
+- **The date in the name** is the date of the plan, or the open day in **Dispatched**. In the other tabs it is the dispatch schedules of the containers, such as “DECEMBER 27&28”.
+- **The columns and colors** are those of the team's file, with one merged “# of trips” cell for each container. The product description is hidden. A DR to follow is “TF”.
+- **Up to 200 containers** are in one file.
+- It needs `reports.view` and `reports.export`. A branch user gets only their own branch, and the remarks need `remarks.view`.
 
 ### Rules
 

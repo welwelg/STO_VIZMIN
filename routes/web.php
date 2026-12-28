@@ -7,6 +7,7 @@ use App\Http\Controllers\DashboardExportController;
 use App\Http\Controllers\DispatchPlanController;
 use App\Http\Controllers\DispatchPlanSaveController;
 use App\Http\Controllers\DispatchPlanUpdateController;
+use App\Http\Controllers\LoadingPlanExportController;
 use App\Http\Controllers\MonthController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ReplenController;
@@ -54,6 +55,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('closed-months/{month}', [ClosedMonthController::class, 'show'])->where('month', '\d{4}-(0[1-9]|1[0-2])')->name('closed-months.show');
 
     Route::get('dispatch-plan', DispatchPlanController::class)->name('dispatch.index');
+    Route::get('dispatch-plan/loading-plan', LoadingPlanExportController::class)->name('dispatch.loading-plan');
     Route::patch('dispatch-plan', DispatchPlanUpdateController::class)->name('dispatch.update');
     Route::patch('dispatch-plan/changes', DispatchPlanSaveController::class)->name('dispatch.save');
     Route::get('arrivals', ArrivalController::class)->name('arrivals.index');

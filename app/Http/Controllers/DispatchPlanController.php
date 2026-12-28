@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Shipments\FilterDispatchTrips;
 use App\Actions\Shipments\ListShipmentChoices;
 use App\Actions\Shipments\ListShipmentFields;
+use App\Actions\Shipments\SplitLoadingPlans;
 use App\Actions\Shipments\SummarizeDispatch;
 use App\Actions\Stos\ListStoFields;
 use App\Enums\MonthStatus;
@@ -13,6 +15,7 @@ use App\Http\Requests\FilterDispatchRequest;
 use App\Http\Requests\FilterShipmentsRequest;
 use App\Models\Destination;
 use App\Models\MonitoringPeriod;
+use App\Models\ReportExport;
 use App\Models\Shipment;
 use App\Models\ShipmentAllocation;
 use App\Models\SourcePlant;
@@ -52,6 +55,8 @@ class DispatchPlanController extends Controller
         private ListShipmentChoices $listChoices,
         private ListStoFields $listStoFields,
         private SummarizeDispatch $summarize,
+        private FilterDispatchTrips $filterTrips,
+        private SplitLoadingPlans $splitPlans,
     ) {}
 
     public function __invoke(FilterDispatchRequest $request): Response|RedirectResponse
@@ -64,40 +69,14 @@ class DispatchPlanController extends Controller
 
         $isAllMonths = $filters['month'] === FilterShipmentsRequest::ALL_MONTHS;
 
-        // Searched once, because each tab below counts the same trips again.
-        // Of another month, only what did not leave yet is counted.
-        $found = $filters['search'] === '' ? null : Shipment::query()
-            ->visibleTo($user)
-            ->unless($isAllMonths, fn (Builder $query) => $query
-                ->where(fn (Builder $query) => $query->inMonth($filters['month'])->orWhereNull('date_dispatched')))
-            ->search($filters['search'])
-            ->pluck('id');
-
-        $anyMonth = fn (): Builder => Shipment::query()
-            ->visibleTo($user)
-            ->when($found !== null, fn (Builder $query) => $query->whereIntegerInRaw('shipments.id', $found ?? []))
-            ->when($filters['status'] !== '', fn (Builder $query) => $query->where('warehouse_status_id', $filters['status']))
-            ->when($filters['plant'] !== '' || $filters['destination'] !== '', fn (Builder $query) => $query
-                ->whereHas('allocations.item.dr.sto', fn (Builder $query) => $query
-                    ->when($filters['plant'] !== '', fn (Builder $query) => $query->where('source_plant_id', $filters['plant']))
-                    ->when($filters['destination'] !== '', fn (Builder $query) => $query->where('destination_id', $filters['destination']))));
-        $matching = fn (): Builder => $anyMonth()->when(! $isAllMonths, fn (Builder $query) => $query->inMonth($filters['month']));
-
-        $tabs = [
-            'waiting' => $matching()->whereNull('date_dispatched'),
-            '' => $matching()->dispatchOn($filters['date']),
-            'late' => $matching()->lateToDispatch(),
-            'unscheduled' => $matching()->whereNull('dispatch_schedule')->whereNull('date_dispatched'),
-            'dispatched' => $matching()->whereNotNull('date_dispatched'),
-        ];
-        $counts = array_map(fn (Builder $query): int => $query->count(), $tabs);
+        ['anyMonth' => $anyMonth, 'month' => $matching, 'tabs' => $tabs] = $this->filterTrips->handle($user, $filters);
+        $counts = array_map(fn (Builder $query): int => $query->clone()->count(), $tabs);
 
         // The dispatched tab always lists the days, with the trips of the one that is open.
         $isDispatched = $filters['tab'] === 'dispatched';
         $days = $isDispatched ? $this->dispatchedDays($tabs['dispatched'], $filters['dispatched']) : null;
-        $trips = $isDispatched && $filters['dispatched'] === ''
-            ? null
-            : $this->trips($tabs[$filters['tab']], $filters, $user);
+        $listed = $this->filterTrips->listed($tabs, $filters);
+        $trips = $listed === null ? null : $this->trips($listed->clone(), $user);
 
         foreach (array_filter([$days, $trips]) as $list) {
             if ($list->currentPage() > $list->lastPage()) {
@@ -109,10 +88,18 @@ class DispatchPlanController extends Controller
             'trips' => $trips,
             'days' => $days,
             'counts' => $counts,
-            'summary' => $this->summarize->handle($matching()),
+            'summary' => $this->summarize->handle($matching),
             // What still has to leave in another month is not in this one, so the page says so.
-            'otherMonths' => $anyMonth()->whereNull('date_dispatched')->count() - $counts['waiting'],
+            'otherMonths' => $anyMonth->whereNull('date_dispatched')->count() - $counts['waiting'],
             'filters' => $filters,
+            // The Excel files of this list. Null when the user may not export.
+            'loadingPlans' => $user->can('create', ReportExport::class)
+                ? array_map(fn (array $plan): array => [
+                    'key' => $plan['key'],
+                    'name' => $plan['name'],
+                    'trips' => count($plan['trips']),
+                ], $listed === null ? [] : $this->splitPlans->handle($listed))
+                : null,
             'months' => [
                 ...MonitoringPeriod::filterOptions($isAllMonths ? null : $filters['month']),
                 ['value' => FilterShipmentsRequest::ALL_MONTHS, 'label' => __('All months')],
@@ -131,23 +118,15 @@ class DispatchPlanController extends Controller
 
     /**
      * @param  Builder<Shipment>  $query
-     * @param  array{tab: string, dispatched: string, ...}  $filters
      * @return LengthAwarePaginator<int, stdClass>
      */
-    private function trips(Builder $query, array $filters, User $user): LengthAwarePaginator
+    private function trips(Builder $query, User $user): LengthAwarePaginator
     {
         return $query
             ->with([
                 'period', 'warehouseStatus', 'shippingLine', 'trucker', 'shipmentMode', 'allocations.item.product',
                 'allocations.item.dr.sto.sourcePlant', 'allocations.item.dr.sto.destination',
             ])
-            ->when(in_array($filters['tab'], ['waiting', 'late'], true), fn (Builder $query) => $query
-                ->orderByRaw('dispatch_schedule is null')
-                ->orderBy('dispatch_schedule'))
-            ->when($filters['tab'] === 'dispatched', fn (Builder $query) => $query->whereDate('date_dispatched', $filters['dispatched']))
-            ->orderByRaw('call_time_from is null')
-            ->orderBy('call_time_from')
-            ->orderBy('id')
             ->paginate(100)
             ->withQueryString()
             // As an object, because Inertia looks for props in every value of an
