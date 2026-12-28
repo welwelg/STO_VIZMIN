@@ -106,12 +106,13 @@ All STOs in one container must go to the same branch.
 6. Press **Save changes** at the bottom. Nothing is saved before that, and the container stays in the list. **Cancel changes** brings back the saved values.
 7. After the save, a dispatched container moves from **To dispatch** to **Dispatched**.
 8. Check **Late** and **No schedule yet** every day.
-9. Press **Print** for a paper copy.
+9. To find a container, type its STO #, DR #, CV Ref. or item code in the search beside the lists. If it is in another list, the page says which one. **Search all months** looks in the other months too.
+10. Press **Print** for a paper copy.
 
 **Track what was dispatched**
 
 1. In **Dispatch plan**, open **Dispatched**. It has one line for each day that containers left, the latest day first, with their source plants.
-2. Press **Open** to see the containers of that day, or choose the **Tracking date**. **Back** shows the days again.
+2. Click a day to see its containers under it, or choose the **Tracking date**. The other days stay in the list. Click the day again to close it.
 3. Filter by plant or destination as usual. The plan ends when the container is dispatched. To see if it is in transit, at port or delivered, open **STO monitoring**.
 4. If the date is wrong, correct it here and press **Save changes**. A container without a date goes back to **To dispatch**.
 

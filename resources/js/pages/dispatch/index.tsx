@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, ChevronDown, Printer } from 'lucide-react';
+import { ChevronDown, Printer } from 'lucide-react';
 import { useId, useState } from 'react';
 import { DateFilter } from '@/components/dispatch/date-filter';
 import { DispatchList } from '@/components/dispatch/dispatch-list';
@@ -10,6 +10,7 @@ import type { FilterOption } from '@/components/filter-select';
 import { FilterSelect } from '@/components/filter-select';
 import Heading from '@/components/heading';
 import { Pagination } from '@/components/pagination';
+import { SearchInput } from '@/components/search-input';
 import { ClosedMonthNotice } from '@/components/shipments/closed-month-notice';
 import { CountTabs } from '@/components/shipments/count-tabs';
 import { LiveUpdates } from '@/components/shipments/live-updates';
@@ -27,9 +28,9 @@ import type {
 } from '@/types';
 
 type Props = {
-    /** Left out while the list of days is shown. */
+    /** Left out in the dispatched tab, until a day is opened. */
     trips: Paginated<DispatchTrip> | null;
-    /** The days of the dispatched tab, until one is opened. */
+    /** Only in the dispatched tab. */
     days: Paginated<DispatchedDay> | null;
     /** The number of trips in each tab. */
     counts: Record<string, number>;
@@ -75,7 +76,7 @@ export default function DispatchIndex({
 }: Props) {
     const [showPlants, setShowPlants] = useState(false);
     const summaryId = useId();
-    const { month, date, tab, dispatched, plant, destination, status } =
+    const { search, month, date, tab, dispatched, plant, destination, status } =
         filters;
     const isDispatched = tab === 'dispatched';
     const list = trips ?? days;
@@ -135,7 +136,11 @@ export default function DispatchIndex({
         },
     ];
 
-    const hasFilters = [plant, destination, status].some(Boolean);
+    const hasFilters = [search, plant, destination, status].some(Boolean);
+    /** A search can find a container that is in another tab. */
+    const foundIn = search
+        ? tabs.filter(({ value }) => value !== tab && counts[value] > 0)
+        : [];
     const emptyText: Record<string, string> = {
         waiting:
             summary.total === 0
@@ -155,6 +160,19 @@ export default function DispatchIndex({
         unscheduled: `Trips without a dispatch schedule, as of ${formatDay(today)}`,
         dispatched: `Dispatched containers, ${dispatched && formatDay(dispatched)}`,
     };
+
+    const tripList = trips && trips.data.length > 0 && (
+        <>
+            <DispatchList
+                // Another list starts with nothing selected.
+                key={`${urlFor({})} ${trips.current_page}`}
+                trips={trips.data}
+                choices={choices}
+                dispatchedStatus={dispatchedStatus}
+            />
+            <Pagination page={trips} only={reloaded} />
+        </>
+    );
 
     return (
         <>
@@ -236,14 +254,31 @@ export default function DispatchIndex({
                     ))}
                 </div>
 
-                <CountTabs
-                    label="Trips to show"
-                    tabs={tabs}
-                    counts={counts}
-                    current={tab}
-                    url={(next) => urlFor({ tab: next, dispatched: '' })}
-                    only={reloaded}
-                />
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <CountTabs
+                        label="Trips to show"
+                        tabs={tabs}
+                        counts={counts}
+                        current={tab}
+                        url={(next) => urlFor({ tab: next, dispatched: '' })}
+                        only={reloaded}
+                    />
+                    <div className="w-full @2xl:w-72">
+                        <SearchInput
+                            label="Search containers"
+                            placeholder="Search STO, DR, CV or item"
+                            initialValue={search}
+                            // The days with a match are listed, so none is open.
+                            url={(options) =>
+                                urlFor({
+                                    search: options?.query.search ?? '',
+                                    dispatched: '',
+                                })
+                            }
+                            only={reloaded}
+                        />
+                    </div>
+                </div>
 
                 {otherMonths > 0 && !isDispatched && !closedMonth && (
                     <p className="text-sm text-muted-foreground">
@@ -261,52 +296,64 @@ export default function DispatchIndex({
                     </p>
                 )}
 
-                {isDispatched && trips && (
-                    <div className="flex flex-wrap items-center gap-3">
-                        <Button variant="outline" size="sm" asChild>
-                            <Link
-                                href={urlFor({ dispatched: '' })}
-                                only={reloaded}
-                                preserveState
-                            >
-                                <ArrowLeft />
-                                Back
-                                <span className="sr-only">to all days</span>
-                            </Link>
-                        </Button>
-                        <h3 className="font-semibold">
-                            {formatDay(dispatched)}, {trips.total}{' '}
-                            {trips.total === 1 ? 'container' : 'containers'}
-                        </h3>
+                {list?.data.length === 0 && (
+                    <div className="grid justify-items-center gap-3 rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+                        <p>
+                            {search
+                                ? `No containers here match “${search}”${foundIn.length > 0 ? ', but another list has it.' : '.'}`
+                                : hasFilters
+                                  ? 'No trips here match these filters.'
+                                  : emptyText[tab]}
+                        </p>
+                        {search && (foundIn.length > 0 || month !== 'all') && (
+                            <div className="flex flex-wrap justify-center gap-2">
+                                {foundIn.map(({ value, label }) => (
+                                    <Button
+                                        key={value}
+                                        variant="outline"
+                                        size="sm"
+                                        asChild
+                                    >
+                                        <Link
+                                            href={urlFor({
+                                                tab: value,
+                                                dispatched: '',
+                                            })}
+                                            only={reloaded}
+                                            preserveState
+                                            preserveScroll
+                                        >
+                                            {label} {counts[value]}
+                                        </Link>
+                                    </Button>
+                                ))}
+                                {month !== 'all' && (
+                                    <Button variant="outline" size="sm" asChild>
+                                        <Link
+                                            href={urlFor({ month: 'all' })}
+                                            only={reloaded}
+                                            preserveState
+                                            preserveScroll
+                                        >
+                                            Search all months
+                                        </Link>
+                                    </Button>
+                                )}
+                            </div>
+                        )}
                     </div>
                 )}
-
-                {list?.data.length === 0 && (
-                    <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-                        {hasFilters
-                            ? 'No trips here match these filters.'
-                            : emptyText[tab]}
-                    </p>
-                )}
-                {trips && trips.data.length > 0 && (
-                    <>
-                        <DispatchList
-                            // Another list starts with nothing selected.
-                            key={`${urlFor({})} ${trips.current_page}`}
-                            trips={trips.data}
-                            choices={choices}
-                            dispatchedStatus={dispatchedStatus}
-                        />
-                        <Pagination page={trips} only={reloaded} />
-                    </>
-                )}
+                {!isDispatched && tripList}
                 {days && days.data.length > 0 && (
                     <>
                         <DispatchedDays
                             days={days.data}
+                            openDay={dispatched}
                             url={(day) => urlFor({ dispatched: day })}
                             only={reloaded}
-                        />
+                        >
+                            {tripList}
+                        </DispatchedDays>
                         {days.last_page > 1 && (
                             <Pagination page={days} only={reloaded} />
                         )}
@@ -323,6 +370,7 @@ export default function DispatchIndex({
                                 options.find((option) => option.value === value)
                                     ?.label ?? everything,
                         ),
+                        ...(search ? [`Search: ${search}`] : []),
                         `Trips ${trips.from ?? 0} to ${trips.to ?? 0} of ${trips.total}`,
                     ].join(', ')}
                     trips={trips.data}

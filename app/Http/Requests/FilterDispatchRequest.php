@@ -17,6 +17,7 @@ class FilterDispatchRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'search' => ['nullable', 'string', 'max:255'],
             'month' => ['nullable', Rule::when($this->input('month') !== FilterShipmentsRequest::ALL_MONTHS, ['date_format:Y-m'])],
             'date' => ['nullable', 'date_format:Y-m-d'],
             'tab' => ['nullable', 'in:waiting,late,unscheduled,dispatched'],
@@ -34,11 +35,12 @@ class FilterDispatchRequest extends FormRequest
      * has a date of its own, and lists the days without it. The month is the same
      * as on STO monitoring.
      *
-     * @return array{month: string, date: string, tab: string, dispatched: string, plant: string, destination: string, status: string}
+     * @return array{search: string, month: string, date: string, tab: string, dispatched: string, plant: string, destination: string, status: string}
      */
     public function filters(): array
     {
         return [
+            'search' => trim((string) $this->validated('search')),
             'month' => $this->validated('month') ?? MonitoringPeriod::working(),
             'date' => $this->validated('date') ?? today()->toDateString(),
             'tab' => $this->validated('tab') ?? ($this->validated('date') === null ? 'waiting' : ''),

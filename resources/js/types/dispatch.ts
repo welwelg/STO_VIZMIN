@@ -1,6 +1,7 @@
 import type { EditableTrip, LoadedSto, ShipmentDetails } from './shipments';
 
 export type DispatchFilters = {
+    search: string;
     /** Such as 2026-12, or "all". */
     month: string;
     /** Such as 2026-12-24. */

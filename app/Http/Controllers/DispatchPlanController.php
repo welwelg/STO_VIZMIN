@@ -25,6 +25,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -63,8 +64,12 @@ class DispatchPlanController extends Controller
 
         $isAllMonths = $filters['month'] === FilterShipmentsRequest::ALL_MONTHS;
 
+        // Searched once, because each tab below counts the same trips again.
+        $found = $filters['search'] === '' ? null : Shipment::query()->visibleTo($user)->search($filters['search'])->pluck('id');
+
         $anyMonth = fn (): Builder => Shipment::query()
             ->visibleTo($user)
+            ->when($found !== null, fn (Builder $query) => $query->whereIntegerInRaw('shipments.id', $found ?? []))
             ->when($filters['status'] !== '', fn (Builder $query) => $query->where('warehouse_status_id', $filters['status']))
             ->when($filters['plant'] !== '' || $filters['destination'] !== '', fn (Builder $query) => $query
                 ->whereHas('allocations.item.dr.sto', fn (Builder $query) => $query
@@ -81,19 +86,22 @@ class DispatchPlanController extends Controller
         ];
         $counts = array_map(fn (Builder $query): int => $query->count(), $tabs);
 
-        // The dispatched tab starts with the days, and shows the trips of one.
-        $isDayList = $filters['tab'] === 'dispatched' && $filters['dispatched'] === '';
-        $list = $isDayList
-            ? $this->dispatchedDays($tabs['dispatched'])
+        // The dispatched tab always lists the days, with the trips of the one that is open.
+        $isDispatched = $filters['tab'] === 'dispatched';
+        $days = $isDispatched ? $this->dispatchedDays($tabs['dispatched'], $filters['dispatched']) : null;
+        $trips = $isDispatched && $filters['dispatched'] === ''
+            ? null
             : $this->trips($tabs[$filters['tab']], $filters, $user);
 
-        if ($list->currentPage() > $list->lastPage()) {
-            return redirect($list->url($list->lastPage()));
+        foreach (array_filter([$days, $trips]) as $list) {
+            if ($list->currentPage() > $list->lastPage()) {
+                return redirect($list->url($list->lastPage()));
+            }
         }
 
         return Inertia::render('dispatch/index', [
-            'trips' => $isDayList ? null : $list,
-            'days' => $isDayList ? $list : null,
+            'trips' => $trips,
+            'days' => $days,
             'counts' => $counts,
             'summary' => $this->summarize->handle($matching()),
             // What still has to leave in another month is not in this one, so the page says so.
@@ -161,19 +169,26 @@ class DispatchPlanController extends Controller
     }
 
     /**
-     * The days that trips left, the latest first, with their source plants.
+     * The days that trips left, the latest first, with their source plants. When
+     * a day is open, it is the page with that day. Another page closes it.
      *
      * @param  Builder<Shipment>  $dispatched
      * @return LengthAwarePaginator<array-key, array{date: string, trips: int, plants: list<array{name: string, total: int}>}>
      */
-    private function dispatchedDays(Builder $dispatched): LengthAwarePaginator
+    private function dispatchedDays(Builder $dispatched, string $openDay): LengthAwarePaginator
     {
+        $perPage = 31;
+        $page = $openDay === '' ? null : max(1, (int) ceil(
+            $dispatched->clone()->whereDate('date_dispatched', '>=', $openDay)->toBase()->distinct()->count(DB::raw('date(date_dispatched)')) / $perPage,
+        ));
+
         $days = $dispatched->clone()->toBase()
             ->selectRaw('date(date_dispatched) as day, count(*) as trips')
             ->groupByRaw('date(date_dispatched)')
             ->orderByDesc('day')
-            ->paginate(31)
-            ->withQueryString();
+            ->paginate($perPage, pageName: 'days', page: $page)
+            ->withQueryString()
+            ->appends(['dispatched' => null, 'page' => null]);
 
         $plantTotals = $this->plantTotals($dispatched)->groupBy('day');
         $plants = SourcePlant::query()->orderBy('id')->get();

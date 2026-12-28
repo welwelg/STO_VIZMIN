@@ -197,6 +197,7 @@ The dispatch plan shows one line per trip, and opening it shows its details and 
 - Dispatched trips have their own list of the days they left. Each day opens to show its trips.
 - The dispatch plan ends at dispatched. In transit, at port and delivered are only in STO monitoring.
 - Every trip shows its source plant, and every dispatched day its number of trips by source plant. A trip with STOs of two plants counts for both.
+- The search finds trips by STO #, DR #, CV Ref. or item, in the list that is open. It says when the trip is in another list.
 - The plan of a day can be printed.
 
 ### Branch updates

@@ -415,13 +415,55 @@ class DispatchPlanTest extends TestCase
         $opened = $page(['dispatched' => '2026-12-23']);
         $this->assertSame([$early->id, $late->id], array_column($opened->inertiaProps('trips.data'), 'id'));
         $this->assertArrayNotHasKey('status', $opened->inertiaProps('trips.data.1'));
-        $this->assertSame([null, 4], [$opened->inertiaProps('days'), $opened->inertiaProps('counts.dispatched')]);
+        $this->assertSame(4, $opened->inertiaProps('counts.dispatched'));
+        // The other days stay in the list.
+        $this->assertSame($days(), $days(['dispatched' => '2026-12-23']));
+        $this->assertNull($page(['tab' => 'waiting'])->inertiaProps('days'));
         $this->assertSame([], $page(['dispatched' => '2026-12-21'])->inertiaProps('trips.data'));
         $this->get(route('dispatch.index', ['dispatched' => 'yesterday']))->assertSessionHasErrors('dispatched');
 
         $this->actingAs(User::factory()->create(['branch_id' => $iloilo->branch_id])->assignRole('Branch'));
         $this->assertSame([self::TODAY => 1], $days());
         $this->assertSame([], $page(['dispatched' => '2026-12-23'])->inertiaProps('trips.data'));
+    }
+
+    public function test_the_plan_can_be_searched_by_sto_and_dr_in_every_tab()
+    {
+        $waiting = $this->trip([]);
+        $left = $this->trip(['date_dispatched' => '2026-12-22']);
+        $this->trip(['date_dispatched' => '2026-12-23']);
+        $iloilo = $this->trip([], destination: 'ILOILO');
+        $dr = fn (Shipment $trip): StoDr => $trip->allocations->sole()->item->dr;
+        $page = fn (array $filters): TestResponse => $this->get(route('dispatch.index', $filters))->assertOk();
+
+        $bySto = $page(['search' => " {$dr($waiting)->sto->sto_number} "]);
+        $this->assertSame([$waiting->id], array_column($bySto->inertiaProps('trips.data'), 'id'));
+        $this->assertSame([1, 0, 1], [$bySto->inertiaProps('counts.waiting'), $bySto->inertiaProps('counts.dispatched'), $bySto->inertiaProps('summary.total')]);
+
+        $byDr = $page(['search' => $dr($left)->dr_number, 'tab' => 'dispatched']);
+        $this->assertSame(['2026-12-22'], array_column($byDr->inertiaProps('days.data'), 'date'));
+        // On another tab, the counts tell where it is.
+        $this->assertSame([[], 1], [$page(['search' => $dr($left)->dr_number])->inertiaProps('trips.data'), $byDr->inertiaProps('counts.dispatched')]);
+
+        $this->actingAs(User::factory()->create(['branch_id' => $iloilo->branch_id])->assignRole('Branch'));
+        $this->assertSame([], $page(['search' => $dr($waiting)->sto->sto_number])->inertiaProps('trips.data'));
+    }
+
+    public function test_an_open_day_is_on_its_own_page_of_days_and_another_page_closes_it()
+    {
+        for ($day = 0; $day < 33; $day++) {
+            $this->trip(['date_dispatched' => today()->subDays($day)->toDateString()]);
+        }
+        $page = fn (array $filters): TestResponse => $this->get(route('dispatch.index', ['tab' => 'dispatched', ...$filters]))->assertOk();
+        $oldest = today()->subDays(32)->toDateString();
+
+        $opened = $page(['dispatched' => $oldest]);
+        $this->assertSame([2, $oldest], [$opened->inertiaProps('days.current_page'), $opened->inertiaProps('days.data.1.date')]);
+        $this->assertCount(1, $opened->inertiaProps('trips.data'));
+        $this->assertSame(1, $page(['dispatched' => today()->subDays(30)->toDateString()])->inertiaProps('days.current_page'));
+
+        $first = $this->get($opened->inertiaProps('days.prev_page_url'))->assertOk();
+        $this->assertSame([1, null], [$first->inertiaProps('days.current_page'), $first->inertiaProps('trips')]);
     }
 
     public function test_each_dispatched_day_counts_its_containers_by_source_plant()
