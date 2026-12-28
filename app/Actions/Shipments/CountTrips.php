@@ -25,6 +25,8 @@ class CountTrips
     {
         $loads = ShipmentAllocation::query()
             ->selectRaw('shipment_id, sum(quantity) as quantity, min(case when load_type = ? then id end) as primary_id', [LoadType::Primary->value])
+            // Only of this month, so the older months do not make it slower.
+            ->whereIn('shipment_id', Shipment::query()->inMonth($month)->select('id'))
             ->groupBy('shipment_id');
 
         return array_values(Shipment::query()

@@ -6,10 +6,14 @@ use App\Enums\LoadType;
 use App\Enums\TableColumn;
 use App\Http\Requests\FilterShipmentsRequest;
 use App\Models\Shipment;
+use App\Models\ShipmentAllocation;
+use App\Models\Sto;
+use App\Models\StoDr;
 use App\Models\StoItem;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The rows of the full table: one for each item on a trip, and one for each
@@ -137,7 +141,21 @@ class ListTableRows
         $month = $filters['month'] === FilterShipmentsRequest::ALL_MONTHS ? null : $filters['month'];
         $trips = $this->trips($filters['show'], $month);
 
+        $ofMonth = fn (): Builder => Sto::query()->select('id')
+            ->where(fn (Builder $query) => $query->inMonth((string) $month)->orWhereNull('sto_date'));
+
         return StoItem::query()
+            // Every row of a month is one of these. Without this list, the
+            // database reads the items of all the months first.
+            ->when($filters['show'] === '' && $month !== null, fn (Builder $query) => $query
+                ->whereIn('sto_items.id', DB::query()->select('id')->fromSub(
+                    ShipmentAllocation::query()->select('sto_item_id as id')
+                        ->whereIn('shipment_id', Shipment::query()->inMonth((string) $month)->select('id'))
+                        ->union(StoItem::query()->select('id')
+                            ->whereIn('sto_dr_id', StoDr::query()->select('id')->whereIn('sto_id', $ofMonth()))
+                            ->whereDoesntHave('allocations')),
+                    'items_of_month',
+                )))
             ->leftJoin('shipment_allocations', 'shipment_allocations.sto_item_id', '=', 'sto_items.id')
             ->whereHas('dr.sto', fn (Builder $query) => $query
                 ->visibleTo($user)
@@ -149,9 +167,7 @@ class ListTableRows
                     ->orWhere(fn (Builder $query) => $query
                         ->whereNull('shipment_allocations.id')
                         ->when($month !== null, fn (Builder $query) => $query
-                            ->whereHas('dr.sto', fn (Builder $query) => $query->where(fn (Builder $query) => $query
-                                ->inMonth((string) $month)
-                                ->orWhereNull('sto_date')))))))
+                            ->whereIn('sto_items.sto_dr_id', StoDr::query()->select('id')->whereIn('sto_id', $ofMonth()))))))
             ->when($filters['line'] !== '', fn (Builder $query) => $query
                 ->whereIn('shipment_allocations.shipment_id', Shipment::query()->where('shipping_line_id', $filters['line'])->select('id')))
             ->when($filters['pier'] !== '', fn (Builder $query) => $query

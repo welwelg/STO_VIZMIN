@@ -7,6 +7,7 @@ use App\Models\ShipmentEvent;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * What other people did to the trips this user may see, for the bell. It reads
@@ -21,6 +22,9 @@ class ListNotifications
 
     /** Enough steps to find that many trips, without reading the whole timeline. */
     private const int MAX_EVENTS = 300;
+
+    /** The bell shows 99+ long before this, also for who never opened it. */
+    private const int MAX_UNREAD_EVENTS = 2000;
 
     /**
      * One line for each trip, with the latest save of it.
@@ -51,8 +55,12 @@ class ListNotifications
      */
     public function countUnread(User $user): int
     {
-        return $this->events($user)
-            ->where('id', '>', $user->seen_event_id)
+        return DB::query()
+            ->fromSub($this->events($user)
+                ->select('shipment_id')
+                ->where('id', '>', $user->seen_event_id)
+                ->orderByDesc('id')
+                ->limit(self::MAX_UNREAD_EVENTS), 'latest')
             ->distinct()
             ->count('shipment_id');
     }

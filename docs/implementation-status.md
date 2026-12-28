@@ -317,3 +317,4 @@ Not checked: the SAP results against the VLOOKUP; the real old Excel files; two 
 | Dec 28, 2026 | The dispatch plan ends at dispatched. In transit, at port and delivered are only in STO monitoring                        |
 | Dec 28, 2026 | A bell with what others changed, and a button for the light or dark screen                                                |
 | Dec 28, 2026 | The dispatch plan has a search. A dispatched day opens in the list, with the other days still there                       |
+| Dec 28, 2026 | Searches, the full table, dashboard and history made faster, tried with 24,800 containers of ten years                    |

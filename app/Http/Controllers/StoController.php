@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -44,10 +45,14 @@ class StoController extends Controller
             ->when($filters['plant'] !== '', fn (Builder $query) => $query->where('source_plant_id', $filters['plant']))
             ->when($filters['destination'] !== '', fn (Builder $query) => $query->where('destination_id', $filters['destination']))
             ->when($filters['dr'] !== '', fn (Builder $query) => $query->whereHas('drs', fn (Builder $query) => $query->whereNull('dr_number')))
-            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
-                ->whereLike('sto_number', $pattern)
-                ->orWhereHas('drs', fn (Builder $query) => $query->whereLike('dr_number', $pattern))
-                ->orWhereHas('items.product', fn (Builder $query) => $query->whereLike('item_code', $pattern))))
+            // Lists put together, because one OR looks into every STO. See Shipment::scopeSearch().
+            ->when($search !== '', fn (Builder $query) => $query->whereIn('id', DB::query()->select('id')->fromSub(
+                Sto::query()->select('id')->whereLike('sto_number', $pattern)
+                    ->union(StoDr::query()->select('sto_id')->whereLike('dr_number', $pattern))
+                    ->union(StoDr::query()->select('sto_id')->whereIn('id', StoItem::query()->select('sto_dr_id')
+                        ->whereIn('product_id', Product::query()->select('id')->whereLike('item_code', $pattern)))),
+                'found_stos',
+            )))
             ->orderByDesc('id')
             ->paginate(25)
             ->withQueryString();

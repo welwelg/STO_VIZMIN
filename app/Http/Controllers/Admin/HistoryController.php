@@ -90,7 +90,8 @@ class HistoryController extends Controller
     private function usersWithChanges(): Collection
     {
         return Activity::query()
-            ->whereIn('id', Activity::query()->selectRaw('max(id)')->whereNotNull('causer_id')->groupBy('causer_id'))
+            // Read first, because the database would compare every change with it.
+            ->whereKey(Activity::query()->selectRaw('max(id) as id')->whereNotNull('causer_id')->groupBy('causer_id')->pluck('id'))
             ->orderBy('causer_name')
             ->get(['causer_id', 'causer_name'])
             ->map(fn (Activity $entry): array => [

@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -378,9 +379,13 @@ class Shipment extends Model
      */
     public function scopeSearch(Builder $query, string $search): void
     {
-        $query->where(fn (Builder $query) => $query
-            ->searchDetails($search)
-            ->orWhereHas('allocations.item', fn (Builder $query) => $query->search($search)));
+        // Two lists put together. As one OR, the database looks into every trip
+        // apart, which is slow with many trips.
+        $found = self::query()->select('id')->searchDetails($search)
+            ->union(ShipmentAllocation::query()->select('shipment_id')
+                ->whereIn('sto_item_id', StoItem::query()->select('id')->search($search)));
+
+        $query->whereIn('shipments.id', DB::query()->select('id')->fromSub($found, 'found_trips'));
     }
 
     /**

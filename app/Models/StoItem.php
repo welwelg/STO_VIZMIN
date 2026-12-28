@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * One line of a DR. The same product may repeat, so the line number tells the
@@ -78,11 +79,14 @@ class StoItem extends Model
     {
         $pattern = '%'.addcslashes($search, '%_\\').'%';
 
-        $query->where(fn (Builder $query) => $query
-            ->whereIn('sto_items.product_id', Product::query()->select('id')->whereAny(['item_code', 'description'], 'like', $pattern))
-            ->orWhereIn('sto_items.sto_dr_id', StoDr::query()->select('id')
-                ->whereLike('dr_number', $pattern)
-                ->orWhereIn('sto_id', Sto::query()->select('id')->whereLike('sto_number', $pattern))));
+        // Lists put together, because one OR reads every item. See Shipment::scopeSearch().
+        $drs = StoDr::query()->select('id')->whereLike('dr_number', $pattern)
+            ->union(StoDr::query()->select('id')->whereIn('sto_id', Sto::query()->select('id')->whereLike('sto_number', $pattern)));
+        $found = self::query()->select('id')
+            ->whereIn('product_id', Product::query()->select('id')->whereAny(['item_code', 'description'], 'like', $pattern))
+            ->union(self::query()->select('id')->whereIn('sto_dr_id', DB::query()->select('id')->fromSub($drs, 'found_drs')));
+
+        $query->whereIn('sto_items.id', DB::query()->select('id')->fromSub($found, 'found_items'));
     }
 
     /**

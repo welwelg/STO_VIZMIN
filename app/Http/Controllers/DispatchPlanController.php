@@ -65,7 +65,13 @@ class DispatchPlanController extends Controller
         $isAllMonths = $filters['month'] === FilterShipmentsRequest::ALL_MONTHS;
 
         // Searched once, because each tab below counts the same trips again.
-        $found = $filters['search'] === '' ? null : Shipment::query()->visibleTo($user)->search($filters['search'])->pluck('id');
+        // Of another month, only what did not leave yet is counted.
+        $found = $filters['search'] === '' ? null : Shipment::query()
+            ->visibleTo($user)
+            ->unless($isAllMonths, fn (Builder $query) => $query
+                ->where(fn (Builder $query) => $query->inMonth($filters['month'])->orWhereNull('date_dispatched')))
+            ->search($filters['search'])
+            ->pluck('id');
 
         $anyMonth = fn (): Builder => Shipment::query()
             ->visibleTo($user)
@@ -126,7 +132,7 @@ class DispatchPlanController extends Controller
     /**
      * @param  Builder<Shipment>  $query
      * @param  array{tab: string, dispatched: string, ...}  $filters
-     * @return LengthAwarePaginator<int, array<string, mixed>>
+     * @return LengthAwarePaginator<int, stdClass>
      */
     private function trips(Builder $query, array $filters, User $user): LengthAwarePaginator
     {
@@ -144,7 +150,9 @@ class DispatchPlanController extends Controller
             ->orderBy('id')
             ->paginate(100)
             ->withQueryString()
-            ->through(fn (Shipment $shipment): array => $this->trip($shipment, $user));
+            // As an object, because Inertia looks for props in every value of an
+            // array, which takes longer than the rest of the page.
+            ->through(fn (Shipment $shipment): stdClass => (object) $this->trip($shipment, $user));
     }
 
     /**
