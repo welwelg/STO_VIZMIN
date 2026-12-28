@@ -185,8 +185,10 @@ class ExportTest extends TestCase
         $table = $this->sheet($this->get(route('shipments.table.export')));
         $this->assertSame([2, 'STO-ILOILO'], [$table->getHighestDataRow(), $table->getCell('C2')->getValue()]);
 
-        $report = $this->sheet($this->get(route('dashboard.export')))->rangeToArray('A1:H150');
-        $this->assertSame(['ILOILO'], array_values(array_unique(array_filter(array_column($report, 1), fn (?string $name): bool => ! in_array($name, [null, 'Destination'], true)))));
+        $report = $this->sheet($this->get(route('dashboard.export')))->rangeToArray('A1:P150');
+        foreach ([1, 10] as $column) {
+            $this->assertSame(['ILOILO'], array_values(array_unique(array_filter(array_column($report, $column), fn (?string $name): bool => ! in_array($name, [null, 'Destination'], true)))));
+        }
     }
 
     public function test_viewing_and_exporting_each_need_their_own_permission()
@@ -306,17 +308,30 @@ class ExportTest extends TestCase
         $this->trip([[$this->item(5), 5]], ['monitoring_period_id' => MonitoringPeriod::forMonth('2026-11')->id]);
 
         $response = $this->get(route('dashboard.export', ['month' => '2026-12']))->assertDownload('Monthly report 2026-12.xlsx');
-        $rows = $this->sheet($response)->rangeToArray('A1:H150', formatData: false);
+        $sheet = $this->sheet($response);
+        $rows = $sheet->rangeToArray('A1:P'.$sheet->getHighestRow(), formatData: false);
+        $left = array_map(fn (array $row): array => array_slice($row, 0, 8), $rows);
+        $right = array_map(fn (array $row): array => array_slice($row, 9), $rows);
 
-        $this->assertSame(['Monthly report, December 2026', 'As of Dec 24, 2026 9:00 AM', 'Not counted here: 1 trips carried over from earlier months'], array_column(array_slice($rows, 0, 3), 0));
-        $this->assertContains(['DM01 Kalawaan', 'ADSIA CEBU', 1, 100, 0, 0, 1, 30], $rows);
-        $this->assertContains(['TFAC', 'ILOILO', 1, 1200, 0, 0, 0, 0], $rows);
-        $this->assertContains(['Tollers', 'ILOILO', 1, 0, 0, 0, 1, null], $rows);
-        $this->assertSame([
-            [1, 100, 0, 0, 1, 30], [0, 1, 0, 0, 1, null],
-            [1, 1200, 0, 0, 0, 0], [1, 0, 0, 0, 1, null],
-            [2, 1300, 0, 0, 1, 30], [1, 1, 0, 0, 2, null],
-        ], array_values(array_map(fn (array $row): array => array_slice($row, 2), array_filter($rows, fn (array $row): bool => $row[0] === 'Total'))));
+        $this->assertSame("DECEMBER - '2026", $rows[0][0]);
+        $this->assertSame(['EX-KALAWAAN/MARILAO TO VISMIN', 'EX-LUZON TO VISMIN'], [$left[2][0], $right[2][0]]);
+
+        // The plant is only on its first row, and both tables have it on the same row.
+        $this->assertSame(['DM01', 'ADSIA CEBU', 1, 100, 0, 0, 1, 30], $left[5]);
+        $this->assertSame(['DM01', 'ADSIA CEBU', 0, 1, 0, 0, 1], $right[5]);
+        $this->assertSame([null, 'PFC CEBU', 0, 0, 0, 0, 0, 0], $left[6]);
+
+        $this->assertContains([null, 'ILOILO', 1, 1200, 0, 0, 0, 0], $left);
+        $this->assertContains('TFAC', array_column($left, 0));
+        $this->assertContains('TOLLERS/PET', array_column($right, 0));
+
+        $totals = fn (array $table): array => array_values(array_map(fn (array $row): array => array_slice($row, 2), array_filter($table, fn (array $row): bool => $row[0] === 'TOTAL')));
+        $this->assertSame([[1, 100, 0, 0, 1, 30], [1, 1200, 0, 0, 0, 0]], $totals($left));
+        $this->assertSame([[0, 1, 0, 0, 1], [1, 0, 0, 0, 1], [1, 1, 0, 0, 2]], $totals($right));
+
+        $this->assertContains(['ALL PLANTS', null, 2, 1300, 0, 0, 1, 30], $left);
+        $this->assertContains('As of Dec 24, 2026 9:00 AM', array_column($left, 0));
+        $this->assertContains('Not counted here: 1 trips carried over from earlier months', array_column($left, 0));
     }
 
     /**
