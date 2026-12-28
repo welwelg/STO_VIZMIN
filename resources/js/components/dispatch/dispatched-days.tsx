@@ -22,7 +22,7 @@ export function DispatchedDays({
 }) {
     return (
         <ul className="divide-y rounded-xl border bg-card text-sm">
-            {days.map(({ date, trips, plants, statuses }) => (
+            {days.map(({ date, trips, plants }) => (
                 <li
                     key={date}
                     className="flex items-center justify-between gap-3 p-4"
@@ -35,10 +35,6 @@ export function DispatchedDays({
                         </p>
                         <p className="font-bold wrap-anywhere tabular-nums">
                             {listTotals(plants)}
-                        </p>
-                        <p className="wrap-anywhere tabular-nums">
-                            <span className="text-muted-foreground">Now:</span>{' '}
-                            {listTotals(statuses)}
                         </p>
                     </div>
                     <Button variant="outline" size="sm" asChild>

@@ -57,7 +57,7 @@ function ChangeMonthDialog({
                     <DialogDescription>
                         {isClosed
                             ? 'Containers can be added, loaded, moved and deleted in this month again, so its totals can change.'
-                            : 'Containers can no longer be added, loaded, moved or deleted in this month, so its number of trips and quantity stay the same. Dates and details can still be saved, and unfinished containers still carry over. You can reopen it at any time.'}
+                            : 'Containers can no longer be added, loaded, moved or deleted in this month, so its number of trips and quantity stay the same. Dates and details can still be saved. The month moves to Closed months, where you can reopen it at any time, and stays in the Month filter until all its containers are delivered.'}
                     </DialogDescription>
                 </DialogHeader>
 

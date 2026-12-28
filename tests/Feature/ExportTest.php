@@ -87,13 +87,13 @@ class ExportTest extends TestCase
         $this->assertNull($sheet->getCell('M2')->getValue());
     }
 
-    #[TestWith([[], [['STO-A', 600], ['STO-B', 50], ['STO-A', 400], ['STO-OLD', 5], ['STO-WAIT', 7]], 3])]
+    #[TestWith([[], [['STO-A', 600], ['STO-B', 50], ['STO-A', 400], ['STO-WAIT', 7]], 2])]
     #[TestWith([['show' => 'month'], [['STO-A', 600], ['STO-B', 50], ['STO-A', 400]], 2])]
     #[TestWith([['show' => 'carried'], [['STO-OLD', 5]], 1])]
     #[TestWith([['show' => 'waiting'], [['STO-WAIT', 7]], 0])]
     #[TestWith([['search' => 'STO-B'], [['STO-B', 50]], 1])]
     #[TestWith([['month' => 'all', 'sort' => 'quantity'], [['STO-OLD', 5], ['STO-WAIT', 7], ['STO-B', 50], ['STO-A', 400], ['STO-A', 600]], 3])]
-    #[TestWith([['sort' => 'cv', 'direction' => 'desc'], [['STO-A', 400], ['STO-A', 600], ['STO-B', 50], ['STO-OLD', 5], ['STO-WAIT', 7]], 3])]
+    #[TestWith([['sort' => 'cv', 'direction' => 'desc'], [['STO-A', 400], ['STO-A', 600], ['STO-B', 50], ['STO-WAIT', 7]], 2])]
     public function test_the_file_has_the_same_rows_order_and_totals_as_the_page(array $filters, array $rows, int $trips)
     {
         $split = $this->item(1000, ['sto_number' => 'STO-A']);

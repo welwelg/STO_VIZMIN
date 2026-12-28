@@ -6,6 +6,7 @@ use App\Concerns\RecordsHistory;
 use App\Enums\MonthStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
@@ -67,6 +68,78 @@ class MonitoringPeriod extends Model
             $month > now()->format('Y-m') => MonthStatus::Upcoming,
             default => MonthStatus::Active,
         };
+    }
+
+    /**
+     * The status of a month, and whether this user may change it.
+     *
+     * @return array{month: string, label: string, status: string, isClosed: bool, canClose: bool}
+     */
+    public static function describe(string $month, User $user): array
+    {
+        $status = self::statusOf($month);
+
+        return [
+            'month' => $month,
+            'label' => self::label($month),
+            'status' => $status->label(),
+            'isClosed' => $status === MonthStatus::Closed,
+            'canClose' => $status !== MonthStatus::Upcoming && $user->can('close', self::class),
+        ];
+    }
+
+    /**
+     * The months that are over but still open, oldest first, to remind the one
+     * who may close them. A month without trips has nothing to close.
+     *
+     * @return list<array{value: string, label: string}>
+     */
+    public static function toClose(User $user): array
+    {
+        if (! $user->can('close', self::class)) {
+            return [];
+        }
+
+        return array_values(self::query()
+            ->whereNull('closed_at')
+            ->where('month', '<', now()->format('Y-m'))
+            ->whereHas('shipments')
+            ->orderBy('month')
+            ->pluck('month')
+            ->map(fn (string $month): array => ['value' => $month, 'label' => self::label($month)])
+            ->all());
+    }
+
+    /**
+     * The months for the filter of STO monitoring and the dispatch plan: those
+     * with trips, and the one in use. A closed one leaves the list when all its
+     * trips are delivered, and is then only in Closed months.
+     *
+     * @param  string|null  $shown  Always in the list. Null for all months.
+     * @return list<array{value: string, label: string}>
+     */
+    public static function filterOptions(?string $shown): array
+    {
+        $closed = self::query()->whereNotNull('closed_at')->pluck('month');
+
+        return array_values(self::query()
+            ->whereHas('shipments')
+            ->where(fn (Builder $query) => $query
+                ->whereNull('closed_at')
+                ->orWhereHas('shipments', fn (Builder $query) => $query->whereNull('delivered_date')))
+            ->pluck('month')
+            ->push(self::working(), $shown)
+            ->filter()
+            ->unique()
+            ->sortDesc()
+            ->map(fn (string $month): array => [
+                'value' => $month,
+                // The page itself says it when the month that is shown is closed.
+                'label' => $month !== $shown && $closed->contains($month)
+                    ? __(':month (closed)', ['month' => self::label($month)])
+                    : self::label($month),
+            ])
+            ->all());
     }
 
     /**

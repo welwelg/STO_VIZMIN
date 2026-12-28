@@ -21,7 +21,7 @@ class HoldOpenMonth
 
         if ($period->closed_at !== null) {
             throw ValidationException::withMessages([
-                $field => __(':month is closed. Reopen it in STO monitoring, or choose another month.', [
+                $field => __(':month is closed. Reopen it in Closed months, or choose another month.', [
                     'month' => MonitoringPeriod::label($period->month),
                 ]),
             ]);

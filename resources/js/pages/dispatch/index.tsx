@@ -10,6 +10,7 @@ import type { FilterOption } from '@/components/filter-select';
 import { FilterSelect } from '@/components/filter-select';
 import Heading from '@/components/heading';
 import { Pagination } from '@/components/pagination';
+import { ClosedMonthNotice } from '@/components/shipments/closed-month-notice';
 import { CountTabs } from '@/components/shipments/count-tabs';
 import { LiveUpdates } from '@/components/shipments/live-updates';
 import { Button } from '@/components/ui/button';
@@ -37,6 +38,8 @@ type Props = {
     /** Containers still to dispatch that are not in the chosen month. */
     otherMonths: number;
     months: FilterOption[];
+    /** The name of the chosen month when it is closed, or null. */
+    closedMonth: string | null;
     today: string;
     plants: Choice[];
     destinations: Choice[];
@@ -51,6 +54,8 @@ const reloaded = [
     'summary',
     'filters',
     'otherMonths',
+    'months',
+    'closedMonth',
 ];
 
 export default function DispatchIndex({
@@ -61,6 +66,7 @@ export default function DispatchIndex({
     filters,
     otherMonths,
     months,
+    closedMonth,
     today,
     plants,
     destinations,
@@ -131,7 +137,10 @@ export default function DispatchIndex({
 
     const hasFilters = [plant, destination, status].some(Boolean);
     const emptyText: Record<string, string> = {
-        waiting: 'Every trip already left.',
+        waiting:
+            summary.total === 0
+                ? 'No containers in this month yet.'
+                : 'Every trip already left.',
         '': `No trips are planned for ${formatDay(date)}.`,
         late: 'No trips are late.',
         unscheduled: 'Every trip has a dispatch schedule.',
@@ -185,6 +194,14 @@ export default function DispatchIndex({
                     </div>
                 </div>
 
+                {closedMonth && (
+                    <ClosedMonthNotice
+                        month={month}
+                        label={closedMonth}
+                        currentUrl={index.url()}
+                    />
+                )}
+
                 <DispatchSummary
                     id={summaryId}
                     summary={summary}
@@ -228,7 +245,7 @@ export default function DispatchIndex({
                     only={reloaded}
                 />
 
-                {otherMonths > 0 && !isDispatched && (
+                {otherMonths > 0 && !isDispatched && !closedMonth && (
                     <p className="text-sm text-muted-foreground">
                         {otherMonths}{' '}
                         {otherMonths === 1 ? 'container' : 'containers'} to

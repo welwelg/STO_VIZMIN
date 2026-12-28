@@ -67,7 +67,7 @@ class MonthTest extends TestCase
         $this->close();
 
         $this->post(route('shipments.store'), $this->payload($item, 10))
-            ->assertSessionHasErrors(['month' => 'December 2026 is closed. Reopen it in STO monitoring, or choose another month.']);
+            ->assertSessionHasErrors(['month' => 'December 2026 is closed. Reopen it in Closed months, or choose another month.']);
         $this->post(route('shipments.load.add', $trip), ['version' => 1, 'loads' => [['item_id' => $item->id, 'quantity' => 10]]])->assertForbidden();
         $this->patch(route('shipments.load.update', $trip), ['version' => 1, 'quantities' => [$load->id => 10]])->assertForbidden();
         $this->patch(route('shipments.update', $trip), ['version' => 1, 'month' => '2027-01'])->assertForbidden();
@@ -94,7 +94,7 @@ class MonthTest extends TestCase
         $this->assertNotContains('2026-11', array_column($this->get(route('shipments.show', $trip))->inertiaProps('choices.month'), 'value'));
     }
 
-    public function test_an_unfinished_trip_of_a_closed_month_goes_on_and_carries_over()
+    public function test_an_unfinished_trip_of_a_closed_month_goes_on_in_its_own_month()
     {
         $trip = $this->trip($this->item(5), 5, '2026-11');
         $this->close('2026-11');
@@ -103,7 +103,8 @@ class MonthTest extends TestCase
         $this->patch(route('shipments.update', $trip), ['version' => 2, 'cv_ref' => 'CVAA1', 'atd' => '2026-12-21'])->assertSessionHasNoErrors();
 
         $this->assertSame(['CVAA1', '2026-12-21'], [$trip->fresh()->cv_ref, $trip->fresh()->atd->toDateString()]);
-        $this->assertSame([$trip->id], array_column($this->get(route('shipments.index'))->inertiaProps('shipments.data'), 'id'));
+        $this->assertSame(['2026-11', [$trip->id]], $this->opened('shipments.index', 'shipments', ['month' => '2026-11']));
+        $this->assertSame(1, $this->get(route('shipments.index'))->inertiaProps('carriedOver'));
     }
 
     public function test_a_closed_month_is_not_a_choice_for_a_new_container()
@@ -129,10 +130,11 @@ class MonthTest extends TestCase
 
         $this->close();
 
-        // What did not leave yet in December is carried over on both.
-        $this->assertSame(['2027-01', [$next->id, $unfinished->id]], $this->opened('shipments.index', 'shipments'));
-        $this->assertSame(['2027-01', [$unfinished->id, $next->id]], $this->opened('dispatch.index', 'trips'));
-        $this->assertSame([0, 2], [
+        // What did not leave yet stays in December, and both pages tell about it.
+        $this->assertSame(['2027-01', [$next->id]], $this->opened('shipments.index', 'shipments'));
+        $this->assertSame(1, $this->get(route('shipments.index'))->inertiaProps('carriedOver'));
+        $this->assertSame(['2027-01', [$next->id]], $this->opened('dispatch.index', 'trips'));
+        $this->assertSame([1, 1], [
             $this->get(route('dispatch.index'))->inertiaProps('otherMonths'), $this->get(route('dispatch.index'))->inertiaProps('summary.total'),
         ]);
 

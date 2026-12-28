@@ -7,7 +7,6 @@ use App\Actions\Shipments\ListShipmentChoices;
 use App\Actions\Shipments\ListShipmentFields;
 use App\Actions\Shipments\UpdateShipment;
 use App\Actions\Stos\ListStoFields;
-use App\Enums\MonthStatus;
 use App\Enums\TripFigure;
 use App\Http\Requests\ChangeStoDetailRequest;
 use App\Http\Requests\FilterShipmentsRequest;
@@ -73,8 +72,6 @@ class ShipmentController extends Controller
         }
         $counts = array_map(fn (Builder $query): int => $query->count(), $tabs);
 
-        $monthStatus = MonitoringPeriod::statusOf($month ?? now()->format('Y-m'));
-
         $shipments = $tabs[$filters['tab']]
             ->with(['period', 'overallStatus', 'allocations.item.dr.sto:id,sto_number,source_plant_id,destination_id', 'allocations.item.dr.sto.sourcePlant:id,code,name', 'allocations.item.dr.sto.destination:id,name'])
             ->orderByDesc('id')
@@ -109,13 +106,10 @@ class ShipmentController extends Controller
             'filters' => [...$filters, ...$report],
             'report' => $report['figure'] === '' ? null : $this->describeReport($user, $month, $report, $listed()),
             'months' => $this->months($month),
-            'period' => $month === null ? null : [
-                'month' => $month,
-                'label' => MonitoringPeriod::label($month),
-                'status' => $monthStatus->label(),
-                'isClosed' => $monthStatus === MonthStatus::Closed,
-                'canClose' => $monthStatus !== MonthStatus::Upcoming && $user->can('close', MonitoringPeriod::class),
-            ],
+            'period' => $month === null ? null : MonitoringPeriod::describe($month, $user),
+            'monthsToClose' => MonitoringPeriod::toClose($user),
+            // They are not in this list, so the page says so. The same number opens them.
+            'carriedOver' => $month === null ? 0 : Shipment::query()->visibleTo($user)->carriedInto($month)->count(),
             'plants' => SourcePlant::choices(SourcePlant::query()),
             'destinations' => Destination::choices(Destination::query()->visibleTo($user)),
             'canCreate' => $user->can('create', Shipment::class),
@@ -277,7 +271,7 @@ class ShipmentController extends Controller
     private function months(?string $selected): array
     {
         return [
-            ...MonitoringPeriod::options($selected === null ? [] : [$selected]),
+            ...MonitoringPeriod::filterOptions($selected),
             ['value' => FilterShipmentsRequest::ALL_MONTHS, 'label' => __('All months')],
         ];
     }

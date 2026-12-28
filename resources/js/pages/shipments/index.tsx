@@ -5,9 +5,11 @@ import { FilterSelect } from '@/components/filter-select';
 import Heading from '@/components/heading';
 import { Pagination } from '@/components/pagination';
 import { SearchInput } from '@/components/search-input';
+import { ClosedMonthNotice } from '@/components/shipments/closed-month-notice';
 import { CountTabs } from '@/components/shipments/count-tabs';
 import { LiveUpdates } from '@/components/shipments/live-updates';
 import { MonthStatus } from '@/components/shipments/month-status';
+import { MonthsToClose } from '@/components/shipments/months-to-close';
 import { ShipmentRoute } from '@/components/shipments/shipment-route';
 import { VesselName } from '@/components/shipments/vessel-name';
 import { ViewSwitch } from '@/components/shipments/view-switch';
@@ -42,6 +44,10 @@ type Props = {
     months: FilterOption[];
     /** The chosen month, or null for all months. */
     period: MonthPeriod | null;
+    /** Months that are over but still open. Empty for who cannot close them. */
+    monthsToClose: FilterOption[];
+    /** Containers of earlier months that go on in the chosen one. */
+    carriedOver: number;
     plants: Choice[];
     destinations: Choice[];
     canCreate: boolean;
@@ -58,7 +64,16 @@ const tabs = [
     { value: 'delivered', label: 'Delivered' },
 ];
 
-const reloaded = ['shipments', 'counts', 'filters', 'report', 'period'];
+const reloaded = [
+    'shipments',
+    'counts',
+    'filters',
+    'report',
+    'months',
+    'period',
+    'monthsToClose',
+    'carriedOver',
+];
 
 export default function ShipmentsIndex({
     shipments,
@@ -67,6 +82,8 @@ export default function ShipmentsIndex({
     report,
     months,
     period,
+    monthsToClose,
+    carriedOver,
     plants,
     destinations,
     canCreate,
@@ -204,6 +221,41 @@ export default function ShipmentsIndex({
                         ))}
                     {period && <MonthStatus period={period} />}
                 </div>
+
+                {period?.isClosed && !report && (
+                    <ClosedMonthNotice
+                        month={period.month}
+                        label={period.label}
+                        currentUrl={index.url()}
+                    />
+                )}
+                {carriedOver > 0 && !report && !period?.isClosed && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 text-sm">
+                        <p className="min-w-0">
+                            <span className="font-semibold">
+                                {formatNumber(carriedOver)}{' '}
+                                {carriedOver === 1 ? 'container' : 'containers'}{' '}
+                                carried over from earlier months.
+                            </span>{' '}
+                            Not in this list, because each one stays in its own
+                            month.
+                        </p>
+                        <Button variant="outline" size="sm" asChild>
+                            <Link
+                                href={index({
+                                    query: { month, figure: 'carried_over' },
+                                })}
+                            >
+                                Show carried over
+                            </Link>
+                        </Button>
+                    </div>
+                )}
+                <MonthsToClose
+                    months={monthsToClose.filter(
+                        ({ value }) => value !== month,
+                    )}
+                />
 
                 {report && (
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-vessel-soft/30 p-4 text-sm">

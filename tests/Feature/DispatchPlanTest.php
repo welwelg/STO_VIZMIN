@@ -407,12 +407,14 @@ class DispatchPlanTest extends TestCase
         $days = fn (array $filters = []): array => array_column($page($filters)->inertiaProps('days.data'), 'trips', 'date');
 
         $this->assertSame([self::TODAY => 1, '2026-12-23' => 2, '2026-12-22' => 1], $days());
-        $this->assertSame([['name' => 'DISPATCHED', 'total' => 1], ['name' => 'IN TRANSIT', 'total' => 1]], $page()->inertiaProps('days.data.1.statuses'));
+        // Where a trip is after it left is only on STO monitoring.
+        $this->assertSame(['date', 'trips', 'plants'], array_keys($page()->inertiaProps('days.data.1')));
         $this->assertNull($page()->inertiaProps('trips'));
         $this->assertSame([self::TODAY => 1], $days(['destination' => Destination::where('name', 'ILOILO')->sole()->id]));
 
         $opened = $page(['dispatched' => '2026-12-23']);
         $this->assertSame([$early->id, $late->id], array_column($opened->inertiaProps('trips.data'), 'id'));
+        $this->assertArrayNotHasKey('status', $opened->inertiaProps('trips.data.1'));
         $this->assertSame([null, 4], [$opened->inertiaProps('days'), $opened->inertiaProps('counts.dispatched')]);
         $this->assertSame([], $page(['dispatched' => '2026-12-21'])->inertiaProps('trips.data'));
         $this->get(route('dispatch.index', ['dispatched' => 'yesterday']))->assertSessionHasErrors('dispatched');

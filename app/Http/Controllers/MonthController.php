@@ -19,7 +19,7 @@ class MonthController extends Controller
         $closeMonth->handle($month, $closed);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $closed
-            ? __(':month is closed.', ['month' => MonitoringPeriod::label($month)])
+            ? __(':month is closed, and is now in Closed months.', ['month' => MonitoringPeriod::label($month)])
             : __(':month is open again.', ['month' => MonitoringPeriod::label($month)])]);
 
         // The list opens with another month now, so stay on the one just changed.

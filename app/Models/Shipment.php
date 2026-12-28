@@ -209,19 +209,20 @@ class Shipment extends Model
     }
 
     /**
-     * The trips of one month, with the ones carried over: trips of an earlier
-     * month that were not delivered yet when this month started.
+     * The trips of one month, and no other. Those of an earlier month that go on
+     * are in scopeCarriedInto().
      *
      * @param  Builder<Shipment>  $query
      */
     public function scopeInMonth(Builder $query, string $month): void
     {
-        $query->where(fn (Builder $query) => $query
-            ->whereRelation('period', 'month', $month)
-            ->orWhere(fn (Builder $query) => $query->carriedInto($month)));
+        $query->whereRelation('period', 'month', $month);
     }
 
     /**
+     * Trips of an earlier month that were not delivered yet when this month
+     * started.
+     *
      * @param  Builder<Shipment>  $query
      */
     public function scopeCarriedInto(Builder $query, string $month): void

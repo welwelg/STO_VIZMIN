@@ -5,6 +5,7 @@ import { FilterSelect } from '@/components/filter-select';
 import Heading from '@/components/heading';
 import { Pagination } from '@/components/pagination';
 import { SearchInput } from '@/components/search-input';
+import { ClosedMonthNotice } from '@/components/shipments/closed-month-notice';
 import { LiveUpdates } from '@/components/shipments/live-updates';
 import { MonitoringRows } from '@/components/shipments/monitoring-rows';
 import {
@@ -27,6 +28,8 @@ type Props = {
     /** The titles of the columns by key, as in the Excel file. */
     labels: Record<string, string>;
     months: FilterOption[];
+    /** The name of the chosen month when it is closed, or null. */
+    closedMonth: string | null;
     plants: Choice[];
     destinations: Choice[];
     shippingLines: Choice[];
@@ -42,7 +45,14 @@ const views: FilterOption[] = [
     { value: 'vessel', label: 'Vessel and port' },
 ];
 
-const reloaded = ['rows', 'totals', 'filters', 'export'];
+const reloaded = [
+    'rows',
+    'totals',
+    'filters',
+    'months',
+    'closedMonth',
+    'export',
+];
 
 export default function ShipmentsTable({
     rows,
@@ -50,6 +60,7 @@ export default function ShipmentsTable({
     filters,
     labels,
     months,
+    closedMonth,
     plants,
     destinations,
     shippingLines,
@@ -188,6 +199,14 @@ export default function ShipmentsTable({
                         />
                     </div>
                 </div>
+
+                {closedMonth && (
+                    <ClosedMonthNotice
+                        month={filters.month}
+                        label={closedMonth}
+                        currentUrl={table.url()}
+                    />
+                )}
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className="text-sm">

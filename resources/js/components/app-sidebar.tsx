@@ -5,6 +5,7 @@ import {
     Container,
     Database,
     FileSpreadsheet,
+    FolderClosed,
     History,
     LayoutGrid,
     ShieldCheck,
@@ -30,6 +31,7 @@ import { index as masterDataIndex } from '@/routes/admin/master-data';
 import { index as rolesIndex } from '@/routes/admin/roles';
 import { index as usersIndex } from '@/routes/admin/users';
 import { index as arrivalsIndex } from '@/routes/arrivals';
+import { index as closedMonthsIndex } from '@/routes/closed-months';
 import { index as dispatchIndex } from '@/routes/dispatch';
 import { index as sapIndex } from '@/routes/sap';
 import {
@@ -42,6 +44,8 @@ import type { NavItem } from '@/types';
 /** Leave out the permissions for pages that everyone may open. */
 type GuardedNavItem = NavItem & {
     permission?: string;
+    /** For pages that this permission opens too. */
+    orPermission?: string;
     /** For pages that need one more. */
     alsoPermission?: string;
     /** For a page that this permission already reaches another way. */
@@ -72,6 +76,13 @@ const mainNavItems: GuardedNavItem[] = [
         href: dispatchIndex(),
         icon: Truck,
         permission: 'shipments.view',
+    },
+    {
+        title: 'Closed months',
+        href: closedMonthsIndex(),
+        icon: FolderClosed,
+        permission: 'shipments.view',
+        orPermission: 'reports.view',
     },
     {
         title: 'Branch arrivals',
@@ -138,8 +149,16 @@ export function AppSidebar() {
             <SidebarContent>
                 <NavMain
                     items={mainNavItems.filter(
-                        ({ permission, alsoPermission, withoutPermission }) =>
-                            (!permission || permissions.includes(permission)) &&
+                        ({
+                            permission,
+                            orPermission,
+                            alsoPermission,
+                            withoutPermission,
+                        }) =>
+                            (!permission ||
+                                permissions.includes(permission) ||
+                                (!!orPermission &&
+                                    permissions.includes(orPermission))) &&
                             (!alsoPermission ||
                                 permissions.includes(alsoPermission)) &&
                             (!withoutPermission ||

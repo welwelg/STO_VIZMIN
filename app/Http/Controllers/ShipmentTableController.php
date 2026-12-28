@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Shipments\ListTableRows;
+use App\Enums\MonthStatus;
 use App\Enums\PermissionName;
 use App\Enums\TableColumn;
 use App\Http\Requests\FilterShipmentsRequest;
@@ -54,9 +55,12 @@ class ShipmentTableController extends Controller
                 array_map(fn (TableColumn $column): string => $column->label(), $columns),
             ),
             'months' => [
-                ...MonitoringPeriod::options($month === null ? [] : [$month]),
+                ...MonitoringPeriod::filterOptions($month),
                 ['value' => FilterShipmentsRequest::ALL_MONTHS, 'label' => __('All months')],
             ],
+            'closedMonth' => $month !== null && MonitoringPeriod::statusOf($month) === MonthStatus::Closed
+                ? MonitoringPeriod::label($month)
+                : null,
             'plants' => SourcePlant::choices(SourcePlant::query()),
             'destinations' => Destination::choices(Destination::query()->visibleTo($user)),
             'shippingLines' => ShippingLine::choices(ShippingLine::query()),

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ArrivalController;
+use App\Http\Controllers\ClosedMonthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DashboardExportController;
 use App\Http\Controllers\DispatchPlanController;
@@ -45,6 +46,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     Route::patch('months/{month}', MonthController::class)->where('month', '\d{4}-(0[1-9]|1[0-2])')->name('months.update');
+    Route::get('closed-months', [ClosedMonthController::class, 'index'])->name('closed-months.index');
+    Route::get('closed-months/{month}', [ClosedMonthController::class, 'show'])->where('month', '\d{4}-(0[1-9]|1[0-2])')->name('closed-months.show');
 
     Route::get('dispatch-plan', DispatchPlanController::class)->name('dispatch.index');
     Route::patch('dispatch-plan', DispatchPlanUpdateController::class)->name('dispatch.update');

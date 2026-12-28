@@ -106,9 +106,6 @@ export function DispatchRow({
                             <p className="text-xs text-muted-foreground">
                                 Trip {trip.id} to {trip.destinations.join(', ')}
                             </p>
-                            {trip.fields.date_dispatched.value && (
-                                <p className="text-xs">Now: {trip.status}</p>
-                            )}
                             {unsaved && (
                                 <p className="text-xs font-medium">
                                     Not saved yet
@@ -193,9 +190,6 @@ function TripDetails({ trip, choices }: Props) {
     return (
         <div className="divide-y">
             <div className="grid gap-3 py-4">
-                <p className="text-sm text-muted-foreground">
-                    Overall status: {trip.status}
-                </p>
                 {/* On a wide page these are on the line itself. */}
                 <DetailFields
                     trip={trip}

@@ -38,13 +38,10 @@ export type DispatchedDay = {
     trips: number;
     /** A container with STOs of two plants is in both. */
     plants: NamedTotal[];
-    /** Where those containers are now. */
-    statuses: NamedTotal[];
 };
 
 export type DispatchTrip = Omit<EditableTrip, 'stos'> & {
     cvRef: ShipmentDetails['cvRef'];
-    status: ShipmentDetails['status'];
     /** The DRs are only those in this container. */
     stos: (EditableTrip['stos'][number] & Pick<LoadedSto, 'drs'>)[];
     plants: string[];

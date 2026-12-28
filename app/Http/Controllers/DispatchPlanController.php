@@ -6,13 +6,13 @@ use App\Actions\Shipments\ListShipmentChoices;
 use App\Actions\Shipments\ListShipmentFields;
 use App\Actions\Shipments\SummarizeDispatch;
 use App\Actions\Stos\ListStoFields;
+use App\Enums\MonthStatus;
 use App\Enums\WarehouseStatusCode;
 use App\Http\Requests\ChangeStoDetailRequest;
 use App\Http\Requests\FilterDispatchRequest;
 use App\Http\Requests\FilterShipmentsRequest;
 use App\Models\Destination;
 use App\Models\MonitoringPeriod;
-use App\Models\OverallStatus;
 use App\Models\Shipment;
 use App\Models\ShipmentAllocation;
 use App\Models\SourcePlant;
@@ -21,7 +21,6 @@ use App\Models\StoDr;
 use App\Models\User;
 use App\Models\WarehouseStatus;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
@@ -33,7 +32,8 @@ use stdClass;
 
 /**
  * The trips by dispatch date, first those that did not leave yet. Those that
- * left are in a tab of their own, by the day they left. These are the
+ * left are in a tab of their own, by the day they left. Where they are after
+ * that is on STO monitoring, and not here. These are the
  * same trips as on the STO monitoring page, by the same month, so the containers
  * of a replen file are here at once. DispatchPlanSaveController saves the changed lines, and
  * DispatchPlanUpdateController gives several trips the same details.
@@ -70,7 +70,6 @@ class DispatchPlanController extends Controller
                 ->whereHas('allocations.item.dr.sto', fn (Builder $query) => $query
                     ->when($filters['plant'] !== '', fn (Builder $query) => $query->where('source_plant_id', $filters['plant']))
                     ->when($filters['destination'] !== '', fn (Builder $query) => $query->where('destination_id', $filters['destination']))));
-        // With the ones carried over, so an unfinished trip is never left behind.
         $matching = fn (): Builder => $anyMonth()->when(! $isAllMonths, fn (Builder $query) => $query->inMonth($filters['month']));
 
         $tabs = [
@@ -97,13 +96,16 @@ class DispatchPlanController extends Controller
             'days' => $isDayList ? $list : null,
             'counts' => $counts,
             'summary' => $this->summarize->handle($matching()),
-            // A replen for a later month is not in this one, so the page says so.
+            // What still has to leave in another month is not in this one, so the page says so.
             'otherMonths' => $anyMonth()->whereNull('date_dispatched')->count() - $counts['waiting'],
             'filters' => $filters,
             'months' => [
-                ...MonitoringPeriod::options($isAllMonths ? [MonitoringPeriod::working()] : [$filters['month'], MonitoringPeriod::working()]),
+                ...MonitoringPeriod::filterOptions($isAllMonths ? null : $filters['month']),
                 ['value' => FilterShipmentsRequest::ALL_MONTHS, 'label' => __('All months')],
             ],
+            'closedMonth' => ! $isAllMonths && MonitoringPeriod::statusOf($filters['month']) === MonthStatus::Closed
+                ? MonitoringPeriod::label($filters['month'])
+                : null,
             'today' => today()->toDateString(),
             'plants' => SourcePlant::choices(SourcePlant::query()),
             'destinations' => Destination::choices(Destination::query()->visibleTo($user)),
@@ -122,7 +124,7 @@ class DispatchPlanController extends Controller
     {
         return $query
             ->with([
-                'period', 'overallStatus', 'warehouseStatus', 'shippingLine', 'trucker', 'shipmentMode', 'allocations.item.product',
+                'period', 'warehouseStatus', 'shippingLine', 'trucker', 'shipmentMode', 'allocations.item.product',
                 'allocations.item.dr.sto.sourcePlant', 'allocations.item.dr.sto.destination',
             ])
             ->when(in_array($filters['tab'], ['waiting', 'late'], true), fn (Builder $query) => $query
@@ -159,11 +161,10 @@ class DispatchPlanController extends Controller
     }
 
     /**
-     * The days that trips left, the latest first, with their source plants and
-     * where those trips are now.
+     * The days that trips left, the latest first, with their source plants.
      *
      * @param  Builder<Shipment>  $dispatched
-     * @return LengthAwarePaginator<array-key, array{date: string, trips: int, plants: list<array{name: string, total: int}>, statuses: list<array{name: string, total: int}>}>
+     * @return LengthAwarePaginator<array-key, array{date: string, trips: int, plants: list<array{name: string, total: int}>}>
      */
     private function dispatchedDays(Builder $dispatched): LengthAwarePaginator
     {
@@ -174,15 +175,6 @@ class DispatchPlanController extends Controller
             ->paginate(31)
             ->withQueryString();
 
-        $totals = $dispatched->clone()->toBase()
-            ->selectRaw('date(date_dispatched) as day, overall_status_id, count(*) as total')
-            ->when($days->isNotEmpty(), fn (QueryBuilder $query) => $query
-                ->whereDate('date_dispatched', '<=', $days->max('day'))
-                ->whereDate('date_dispatched', '>=', $days->min('day')))
-            ->groupByRaw('date(date_dispatched), overall_status_id')
-            ->get()
-            ->groupBy('day');
-        $statuses = OverallStatus::query()->orderBy('sort_order')->pluck('name', 'id');
         $plantTotals = $this->plantTotals($dispatched)->groupBy('day');
         $plants = SourcePlant::query()->orderBy('id')->get();
 
@@ -193,13 +185,6 @@ class DispatchPlanController extends Controller
                 ->map(fn (SourcePlant $plant): array => [
                     'name' => $plant->label(),
                     'total' => (int) $plantTotals->get($day->day)?->firstWhere('source_plant_id', $plant->id)?->total,
-                ])
-                ->where('total', '>', 0)
-                ->all()),
-            'statuses' => array_values($statuses
-                ->map(fn (string $name, int $id): array => [
-                    'name' => $name,
-                    'total' => (int) $totals->get($day->day)?->firstWhere('overall_status_id', $id)?->total,
                 ])
                 ->where('total', '>', 0)
                 ->all()),
@@ -218,7 +203,6 @@ class DispatchPlanController extends Controller
             'id' => $shipment->id,
             'version' => $shipment->version,
             'cvRef' => $shipment->cv_ref,
-            'status' => $shipment->overallStatus?->name,
             'plants' => $stos->map(fn (Sto $sto): ?string => $sto->sourcePlant?->label())->unique()->values(),
             'destinations' => $stos->pluck('destination.name')->unique()->values(),
             'quantity' => (int) $shipment->allocations->sum('quantity'),

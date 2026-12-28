@@ -613,7 +613,7 @@ class ShipmentManagementTest extends TestCase
         $this->assertSame([null, 'MCC Cebu'], array_column($this->get(route('shipments.index'))->inertiaProps('shipments.data'), 'vessel'));
     }
 
-    public function test_an_unfinished_trip_is_carried_over_until_it_is_delivered()
+    public function test_a_month_lists_only_its_own_trips_and_tells_which_are_carried_over()
     {
         $dates = ['date_dispatched' => '2026-10-20', 'atd' => '2026-10-21', 'ata_port' => '2026-10-25', 'discharged_date' => '2026-10-26'];
         $open = $this->createTrip([[$this->item(10), 10]], ['month' => '2026-10']);
@@ -621,11 +621,16 @@ class ShipmentManagementTest extends TestCase
         $done->update([...$dates, 'delivered_date' => '2026-11-02']);
 
         $this->assertSame([$done->id, $open->id], $this->listed(['month' => '2026-10']));
-        $this->assertSame([$done->id, $open->id], $this->listed(['month' => '2026-11']));
-        $this->assertSame([$open->id], $this->listed(['month' => '2026-12']));
-        $this->assertSame([], $this->listed(['month' => '2026-09']));
+        $carriedOver = fn (string $month): array => [
+            $this->listed(['month' => $month]),
+            $this->listed(['month' => $month, 'figure' => 'carried_over']),
+            $this->get(route('shipments.index', ['month' => $month]))->inertiaProps('carriedOver'),
+        ];
+        $this->assertSame([[], [$done->id, $open->id], 2], $carriedOver('2026-11'));
+        $this->assertSame([[], [$open->id], 1], $carriedOver('2026-12'));
+        $this->assertSame([[], [], 0], $carriedOver('2026-09'));
         $this->assertSame([$done->id, $open->id], $this->listed(['month' => 'all']));
-        $this->assertSame('October 2026', $this->get(route('shipments.index'))->inertiaProps('shipments.data.0.carriedFrom'));
+        $this->assertSame('October 2026', $this->get(route('shipments.index', ['figure' => 'carried_over']))->inertiaProps('shipments.data.0.carriedFrom'));
         $this->assertSame(2, Shipment::count());
     }
 
