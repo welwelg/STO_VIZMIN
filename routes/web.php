@@ -8,6 +8,7 @@ use App\Http\Controllers\DispatchPlanController;
 use App\Http\Controllers\DispatchPlanSaveController;
 use App\Http\Controllers\DispatchPlanUpdateController;
 use App\Http\Controllers\MonthController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ReplenController;
 use App\Http\Controllers\SameCvController;
 use App\Http\Controllers\SapConfirmationController;
@@ -26,6 +27,9 @@ Route::inertia('/', 'welcome')->name('home');
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::get('dashboard/export', DashboardExportController::class)->name('dashboard.export');
+
+    Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::patch('notifications', [NotificationController::class, 'update'])->name('notifications.update');
 
     Route::post('exports', [TableExportController::class, 'store'])->name('exports.store');
     Route::get('exports/{reportExport}', [TableExportController::class, 'download'])->whereNumber('reportExport')->name('exports.download');

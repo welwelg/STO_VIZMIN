@@ -1,7 +1,7 @@
-import { router, usePage } from '@inertiajs/react';
-import { echo, echoIsConfigured } from '@laravel/echo-react';
+import { router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { useIsTyping } from '@/hooks/use-hold-updates';
+import { useTripChanges } from '@/hooks/use-trip-changes';
 
 type Props = {
     /** The props to reload. Define this list outside the component. */
@@ -15,55 +15,17 @@ type Props = {
  * typing it only says so, and reloads after that.
  */
 export function LiveUpdates({ only, tripId }: Props) {
-    const { user, permissions } = usePage().props.auth;
     const isTyping = useIsTyping();
     const [changes, setChanges] = useState(0);
     const [shown, setShown] = useState(0);
     const [isGone, setIsGone] = useState(false);
     const isBehind = changes > shown;
 
-    // The server checks this again, in routes/channels.php.
-    const channel = permissions.includes('branches.view_all')
-        ? 'shipments'
-        : `shipments.branch.${user.branch_id}`;
-
-    useEffect(() => {
-        if (!echoIsConfigured()) {
-            return;
+    useTripChanges((ids) => {
+        if (ids === null || tripId === undefined || ids.includes(tripId)) {
+            setChanges((count) => count + 1);
         }
-
-        const live = echo();
-        const { channel: trips, release } = live.share(channel, 'private');
-        const addChange = () => setChanges((count) => count + 1);
-        const onChange = ({ ids }: { ids: number[] }) => {
-            if (tripId === undefined || ids.includes(tripId)) {
-                addChange();
-            }
-        };
-        let isConnected = live.connectionStatus() === 'connected';
-        let canHaveMissed = isConnected;
-
-        trips.listen('ShipmentChanged', onChange);
-
-        // Changes made while the connection was lost never arrive.
-        const stopWatching = live.connector.onConnectionChange((status) => {
-            const wasConnected = isConnected;
-            isConnected = status === 'connected';
-
-            if (isConnected && !wasConnected && canHaveMissed) {
-                addChange();
-            }
-
-            // Only the first connection of a new page has missed nothing.
-            canHaveMissed ||= status !== 'connecting';
-        });
-
-        return () => {
-            stopWatching();
-            trips.stopListening('ShipmentChanged', onChange);
-            release();
-        };
-    }, [channel, tripId]);
+    });
 
     useEffect(() => {
         if (!isBehind || isTyping) {

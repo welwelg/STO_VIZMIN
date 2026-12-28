@@ -5,6 +5,7 @@ export type * from './dashboard';
 export type * from './dispatch';
 export type * from './master-data';
 export type * from './navigation';
+export type * from './notifications';
 export type * from './sap';
 export type * from './shipments';
 export type * from './stos';

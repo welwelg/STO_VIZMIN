@@ -6,7 +6,8 @@ export type Appearance = ResolvedAppearance | 'system';
 export type UseAppearanceReturn = {
     readonly appearance: Appearance;
     readonly resolvedAppearance: ResolvedAppearance;
-    readonly updateAppearance: (mode: Appearance) => void;
+    /** With the button that was pressed, the change spreads from it. */
+    readonly updateAppearance: (mode: Appearance, from?: Element) => void;
 };
 
 const listeners = new Set<() => void>();
@@ -50,6 +51,35 @@ const applyTheme = (appearance: Appearance): void => {
 
     document.documentElement.classList.toggle('dark', isDark);
     document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+};
+
+/**
+ * Lets the new colors grow as a circle from the pressed button, so the screen
+ * does not flash. The animation itself is in app.css.
+ */
+const revealFrom = (from: Element, change: () => void): void => {
+    // An older browser changes at once.
+    if (!document.startViewTransition) {
+        change();
+
+        return;
+    }
+
+    const { left, top, width, height } = from.getBoundingClientRect();
+    const x = left + width / 2;
+    const y = top + height / 2;
+    // Up to the corner that is the farthest away.
+    const radius = Math.hypot(
+        Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y),
+    );
+
+    const { style } = document.documentElement;
+    style.setProperty('--reveal-x', `${x}px`);
+    style.setProperty('--reveal-y', `${y}px`);
+    style.setProperty('--reveal-radius', `${radius}px`);
+
+    document.startViewTransition(change);
 };
 
 const subscribe = (callback: () => void) => {
@@ -98,7 +128,7 @@ export function useAppearance(): UseAppearanceReturn {
         ? 'dark'
         : 'light';
 
-    const updateAppearance = (mode: Appearance): void => {
+    const updateAppearance = (mode: Appearance, from?: Element): void => {
         currentAppearance = mode;
 
         // Store in localStorage for client-side persistence...
@@ -107,8 +137,18 @@ export function useAppearance(): UseAppearanceReturn {
         // Store in cookie for SSR...
         setCookie('appearance', mode);
 
-        applyTheme(mode);
-        notify();
+        const change = (): void => {
+            applyTheme(mode);
+            notify();
+        };
+
+        const looksDark = document.documentElement.classList.contains('dark');
+
+        if (from && looksDark !== isDarkMode(mode)) {
+            revealFrom(from, change);
+        } else {
+            change();
+        }
     };
 
     return { appearance, resolvedAppearance, updateAppearance } as const;

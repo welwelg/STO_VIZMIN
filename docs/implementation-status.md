@@ -86,7 +86,7 @@ All three were fixed in phase 9B.
 - [x] An item can be split across trips, never above its quantity
 - [x] When the PRIMARY STO is taken off, the next STO becomes PRIMARY
 - [x] All STOs on a trip must go to the same branch
-- [x] The user chooses the month of a trip. Unfinished trips show as carry-over
+- [x] The user chooses the month of a trip. Unfinished trips are in a separate carry-over list of the next month
 - [x] Search by CV with or without spaces and hyphens, and by STO, DR or item
 - [x] Timeline and change history on each trip
 - [x] The container page has its progress across the top, its STOs with their dates on the left, and the truck and vessel on the right
@@ -313,3 +313,6 @@ Not checked: the SAP results against the VLOOKUP; the real old Excel files; two 
 | Dec 26, 2026 | STO monitoring shows the source plant of each container. The list, the full table and its export have a filter by plant   |
 | Dec 26, 2026 | The full table and its export have the remarks. A new permission hides the remarks from the Planner                       |
 | Dec 26, 2026 | The remarks of a toller’s loading plan, such as URGENT, are only on the dispatch plan as dispatch remarks                 |
+| Dec 28, 2026 | Closed months: a folder for each closed month. The month filter shows only its own month, carry-over is separate          |
+| Dec 28, 2026 | The dispatch plan ends at dispatched. In transit, at port and delivered are only in STO monitoring                        |
+| Dec 28, 2026 | A bell with what others changed, and a button for the light or dark screen                                                |

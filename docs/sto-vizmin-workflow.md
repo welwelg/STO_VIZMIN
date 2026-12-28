@@ -189,12 +189,13 @@ The dispatch plan shows one line per trip, and opening it shows its details and 
 - Changing the warehouse status on a trip changes it for every STO inside.
 - A truck can have more than one trip on the same day.
 - Changes on this page wait for **Save changes**, and all of them are saved or none. A trip leaves the list only after that.
-- **The same month as STO monitoring.** Both pages open with the current month, or with the next one after the current month is closed. Trips carried over are included, so an unfinished trip is never left behind.
+- **The same month as STO monitoring.** Both pages open with the current month, or with the next one after the current month is closed. Each month lists only its own trips.
 - The page opens with every trip of the month that did not leave yet, so the containers of a replen upload are there at once. It also says how many are waiting in another month.
 - The vessel, booking and STO details can also be changed here. The ATD and the branch dates are entered elsewhere.
 - Selected trips can get the same truck, status, dates and vessel in one save. All of them are saved, or none.
 - Late trips and trips without a schedule have their own lists, so they are not forgotten.
 - Dispatched trips have their own list of the days they left. Each day opens to show its trips.
+- The dispatch plan ends at dispatched. In transit, at port and delivered are only in STO monitoring.
 - Every trip shows its source plant, and every dispatched day its number of trips by source plant. A trip with STOs of two plants counts for both.
 - The plan of a day can be printed.
 
@@ -219,7 +220,9 @@ Each month is its own period, and past months stay open for viewing.
 - **Who closes it:** a user with `shipments.manage` and `branches.view_all`, such as Monitoring. The same user can reopen it at any time. Both are in the change history. An upcoming month cannot be closed.
 - **A closed month keeps its trips and quantities.** Containers cannot be added, loaded, moved to or from it, or deleted. This is also for the replen upload, SAP decisions and the old data import.
 - **Dates and details of a closed month can still be saved**, such as the ATD, the branch dates and the CV Ref., because an unfinished trip goes on. So its vessel status can still change.
-- An unfinished trip stays in its original month and also appears as carry-over in the next one.
+- **A closed month is a folder in Closed months**, with its STO monitoring, dispatch plan, full table and dashboard. It is reopened there.
+- **The month filter shows only the trips of that month.** A closed month stays in the filter until all its trips are delivered.
+- An unfinished trip stays in its original month. The next month says how many are carried over, and opens them as a separate list.
 - Carry-over is a view. The record is never copied.
 
 ## 6. Roles and history
@@ -266,10 +269,20 @@ Screen design is on hold, so build plain working screens first. The rules, data 
 | Replen upload   | Upload the Planner’s file, check it and import it. See section 12                                                                                                                                                                                                                                                                                   |
 | Full table      | Show the 35 columns and the remarks, for users who want the Excel layout                                                                                                                                                                                                                                                                            |
 | Dispatch plan   | Show trips by dispatch date, with their items                                                                                                                                                                                                                                                                                                       |
+| Closed months   | A folder for each closed month, with its pages. See section 5                                                                                                                                                                                                                                                                                       |
 | SAP upload      | Upload, preview, decide and confirm                                                                                                                                                                                                                                                                                                                 |
 | Branch arrivals | List what needs a date, and save it                                                                                                                                                                                                                                                                                                                 |
 | Admin           | Manage users, roles, branches, plants, destinations, products, shipping lines, truckers, shipment modes and statuses                                                                                                                                                                                                                                |
 | History         | Read-only list of changes, with filters for user, date and type                                                                                                                                                                                                                                                                                     |
+
+### Notifications
+
+The bell at the top of every page lists what other people changed in trips, for users with `shipments.view`.
+
+- One line for each trip, with its latest save, up to 15 trips. Own changes are not in it.
+- A branch user gets only the trips of their own branch.
+- The number counts the trips with changes since the user last opened the bell. It updates live, and also when another page is opened.
+- It reads the change log of the trips, so nothing is stored twice.
 
 ### Dashboard report
 

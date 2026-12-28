@@ -25,6 +25,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string $password
  * @property int|null $branch_id
  * @property bool $is_active
+ * @property int $seen_event_id The last step of a trip they saw in the bell.
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
@@ -33,7 +34,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $updated_at
  */
 #[Fillable(['name', 'email', 'password', 'branch_id', 'is_active'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'roles', 'permissions'])]
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'roles', 'permissions', 'seen_event_id'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
@@ -50,6 +51,14 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     protected $attributes = [
         'is_active' => true,
     ];
+
+    protected static function booted(): void
+    {
+        // What happened before the account was made is not new to its owner.
+        static::creating(function (User $user): void {
+            $user->seen_event_id = (int) ShipmentEvent::query()->max('id');
+        });
+    }
 
     /**
      * @return BelongsTo<Branch, $this>
@@ -96,6 +105,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'seen_event_id' => 'integer',
             /* @chisel-2fa */
             'two_factor_confirmed_at' => 'datetime',
             /* @end-chisel-2fa */

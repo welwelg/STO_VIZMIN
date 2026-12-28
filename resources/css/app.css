@@ -246,3 +246,33 @@
         color: var(--primary-foreground);
     }
 }
+
+/* Light and dark change as a circle that grows from the pressed button. */
+@keyframes theme-reveal {
+    from {
+        clip-path: circle(0 at var(--reveal-x) var(--reveal-y));
+    }
+
+    to {
+        clip-path: circle(
+            var(--reveal-radius) at var(--reveal-x) var(--reveal-y)
+        );
+    }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 1s;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    ::view-transition-old(root) {
+        animation: none;
+        mix-blend-mode: normal;
+    }
+
+    ::view-transition-new(root) {
+        animation: theme-reveal 1s ease-in-out;
+        mix-blend-mode: normal;
+    }
+}
