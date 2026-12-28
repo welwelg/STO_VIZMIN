@@ -1,7 +1,8 @@
 import { Link } from '@inertiajs/react';
 import { ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import { RowsShape } from '@/components/page-skeleton';
 import { formatDay } from '@/lib/format-day';
 import { cn } from '@/lib/utils';
 import type { DispatchedDay, NamedTotal } from '@/types';
@@ -68,6 +69,7 @@ function Day({
     children: ReactNode;
 }) {
     const item = useRef<HTMLLIElement>(null);
+    const [isLoading, setIsLoading] = useState(false);
 
     return (
         <li ref={item} className="grid min-w-0 gap-3">
@@ -82,6 +84,8 @@ function Day({
                         block: 'nearest',
                     })
                 }
+                onStart={() => setIsLoading(true)}
+                onFinish={() => setIsLoading(false)}
                 aria-expanded={isOpen}
                 className={cn(
                     'flex items-center justify-between gap-3 rounded-xl border bg-card p-4 text-sm hover:border-vessel hover:bg-vessel-soft/30',
@@ -106,6 +110,14 @@ function Day({
                     )}
                 />
             </Link>
+            {isLoading && !isOpen && (
+                <div
+                    aria-hidden="true"
+                    className="motion-reduce:**:animate-none"
+                >
+                    <RowsShape count={Math.min(trips, 5)} />
+                </div>
+            )}
             {children}
         </li>
     );
